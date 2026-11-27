@@ -1,6 +1,16 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Cog, FlaskConical, History, Info, Sparkles, Cpu } from "lucide-react";
+import {
+  Cog,
+  FlaskConical,
+  History,
+  Info,
+  KeyRound,
+  Palette,
+  Sparkles,
+  TextQuote,
+  Cpu,
+} from "lucide-react";
 import HandyTextLogo from "./icons/HandyTextLogo";
 import HandyHand from "./icons/HandyHand";
 import { useSettings } from "../hooks/useSettings";
@@ -11,6 +21,9 @@ import {
   AboutSettings,
   PostProcessingSettings,
   ModelsSettings,
+  StylesSettings,
+  SnippetsSettings,
+  LicenseSettings,
 } from "./settings";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
@@ -36,6 +49,18 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.general",
     icon: HandyHand,
     component: GeneralSettings,
+    enabled: () => true,
+  },
+  styles: {
+    labelKey: "sidebar.styles",
+    icon: Palette,
+    component: StylesSettings,
+    enabled: () => true,
+  },
+  snippets: {
+    labelKey: "sidebar.snippets",
+    icon: TextQuote,
+    component: SnippetsSettings,
     enabled: () => true,
   },
   history: {
@@ -67,6 +92,12 @@ export const SECTIONS_CONFIG = {
     icon: FlaskConical,
     component: null,
     enabled: (settings) => settings?.debug_mode ?? false,
+  },
+  license: {
+    labelKey: "sidebar.license",
+    icon: KeyRound,
+    component: LicenseSettings,
+    enabled: () => true,
   },
   about: {
     labelKey: "sidebar.about",

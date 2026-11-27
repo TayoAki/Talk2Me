@@ -3,6 +3,7 @@ import { useSettingsStore } from "../stores/settingsStore";
 import type {
   AppSettings as Settings,
   AudioDevice,
+  CategoryStyle,
   PostProcessApiFormat,
 } from "@/bindings";
 
@@ -50,6 +51,9 @@ interface UseSettingsReturn {
   ) => Promise<void>;
   updatePostProcessModel: (providerId: string, model: string) => Promise<void>;
   fetchPostProcessModels: (providerId: string) => Promise<string[]>;
+
+  // App-aware styles
+  setCategoryStyle: (style: CategoryStyle) => Promise<void>;
 }
 
 export const useSettings = (): UseSettingsReturn => {
@@ -85,5 +89,6 @@ export const useSettings = (): UseSettingsReturn => {
     updatePostProcessApiKey: store.updatePostProcessApiKey,
     updatePostProcessModel: store.updatePostProcessModel,
     fetchPostProcessModels: store.fetchPostProcessModels,
+    setCategoryStyle: store.setCategoryStyle,
   };
 };

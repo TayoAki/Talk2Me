@@ -11,8 +11,12 @@ const REFERENCE_LANG = "en";
 type TranslationData = Record<string, unknown>;
 
 interface ValidationResult {
+  /** The file loaded and has no keys English lacks. */
   valid: boolean;
+  /** Keys English has and this locale lacks. They fall back to English
+   * (`fallbackLng: "en"`), so they're reported but don't fail the check. */
   missing: string[][];
+  /** Keys this locale has and English lacks: stale or misspelled. */
   extra: string[][];
 }
 
@@ -107,8 +111,10 @@ function validateTranslations(): void {
   const referenceKeyPaths = getAllKeyPaths(referenceData);
   console.log(`Reference has ${referenceKeyPaths.length} keys\n`);
 
-  // Track validation results
+  // Track validation results. Only unreadable files and extra keys are
+  // errors; missing keys are warnings.
   let hasErrors = false;
+  let hasWarnings = false;
   const results: Record<string, ValidationResult> = {};
 
   // Validate each language
@@ -133,13 +139,16 @@ function validateTranslations(): void {
     );
 
     results[lang] = {
-      valid: missing.length === 0 && extra.length === 0,
+      valid: extra.length === 0,
       missing,
       extra,
     };
 
-    if (missing.length > 0 || extra.length > 0) {
+    if (extra.length > 0) {
       hasErrors = true;
+    }
+    if (missing.length > 0) {
+      hasWarnings = true;
     }
   }
 
@@ -150,16 +159,26 @@ function validateTranslations(): void {
   for (const lang of LANGUAGES) {
     const result = results[lang];
 
-    if (result.valid) {
+    if (result.valid && result.missing.length === 0) {
       console.log(
         colorize(`✓ ${lang.toUpperCase()}: All keys present`, "green"),
       );
     } else {
-      console.log(colorize(`✗ ${lang.toUpperCase()}: Issues found`, "red"));
+      console.log(
+        result.valid
+          ? colorize(
+              `⚠ ${lang.toUpperCase()}: Missing keys (English is shown instead)`,
+              "yellow",
+            )
+          : colorize(`✗ ${lang.toUpperCase()}: Issues found`, "red"),
+      );
 
       if (result.missing.length > 0) {
         console.log(
-          colorize(`  Missing ${result.missing.length} keys:`, "yellow"),
+          colorize(
+            `  Warning: missing ${result.missing.length} keys:`,
+            "yellow",
+          ),
         );
         result.missing.slice(0, 10).forEach((keyPath) => {
           console.log(`    - ${keyPath.join(".")}`);
@@ -177,8 +196,8 @@ function validateTranslations(): void {
       if (result.extra.length > 0) {
         console.log(
           colorize(
-            `  Extra ${result.extra.length} keys (not in reference):`,
-            "yellow",
+            `  Error: extra ${result.extra.length} keys (not in reference):`,
+            "red",
           ),
         );
         result.extra.slice(0, 10).forEach((keyPath) => {
@@ -199,6 +218,9 @@ function validateTranslations(): void {
 
   // Summary
   const validCount = Object.values(results).filter((r) => r.valid).length;
+  const completeCount = Object.values(results).filter(
+    (r) => r.valid && r.missing.length === 0,
+  ).length;
   const totalCount = LANGUAGES.length;
 
   if (hasErrors) {
@@ -209,6 +231,14 @@ function validateTranslations(): void {
       ),
     );
     process.exit(1);
+  } else if (hasWarnings) {
+    console.log(
+      colorize(
+        `\n✓ All ${totalCount} languages passed; ${totalCount - completeCount} are missing keys and fall back to English`,
+        "yellow",
+      ),
+    );
+    process.exit(0);
   } else {
     console.log(
       colorize(

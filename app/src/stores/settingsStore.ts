@@ -10,6 +10,8 @@ import type {
   ShortcutActivation,
   VadBackend,
   LanguageDetectionMode,
+  CategoryStyle,
+  Result,
 } from "@/bindings";
 import { commands } from "@/bindings";
 import { notify } from "@/stores/noticeStore";
@@ -65,6 +67,7 @@ interface SettingsStore {
   updatePostProcessModel: (providerId: string, model: string) => Promise<void>;
   fetchPostProcessModels: (providerId: string) => Promise<string[]>;
   setPostProcessModelOptions: (providerId: string, models: string[]) => void;
+  setCategoryStyle: (style: CategoryStyle) => Promise<void>;
 
   // Internal state setters
   setSettings: (settings: Settings | null) => void;
@@ -83,6 +86,14 @@ const DEFAULT_AUDIO_DEVICE: AudioDevice = {
   index: "default",
   name: "Default",
   is_default: true,
+};
+
+/** Throws a command's error, so updateSetting rolls the change back. */
+const orThrow = async (pending: Promise<Result<null, string>>) => {
+  const result = await pending;
+  if (result.status === "error") {
+    throw new Error(result.error);
+  }
 };
 
 const settingUpdaters: {
@@ -217,6 +228,14 @@ const settingUpdaters: {
     commands.changeLanguageDetectionSetting(value as LanguageDetectionMode),
   language_detection_window_secs: (value) =>
     commands.changeLanguageDetectionWindowSetting(value as number),
+  smart_formatting_enabled: (value) =>
+    orThrow(commands.changeSmartFormattingSetting(value as boolean)),
+  share_window_titles: (value) =>
+    orThrow(commands.changeShareWindowTitlesSetting(value as boolean)),
+  app_rules: (value) => orThrow(commands.setAppRules(value ?? [])),
+  snippets: (value) => orThrow(commands.setSnippets(value ?? [])),
+  text_replacements: (value) =>
+    orThrow(commands.setTextReplacements(value ?? [])),
 };
 
 export const useSettingsStore = create<SettingsStore>()(
@@ -651,6 +670,42 @@ export const useSettingsStore = create<SettingsStore>()(
           [providerId]: models,
         },
       })),
+
+    // Saves one category's style; the others are left as they are.
+    setCategoryStyle: async (style) => {
+      const { settings, setUpdating } = get();
+      const updateKey = `category_style:${style.category}`;
+      const previous = settings?.category_styles;
+
+      setUpdating(updateKey, true);
+
+      set((state) => {
+        if (!state.settings) return { settings: null };
+        const styles = state.settings.category_styles ?? [];
+        const exists = styles.some((s) => s.category === style.category);
+        return {
+          settings: {
+            ...state.settings,
+            category_styles: exists
+              ? styles.map((s) => (s.category === style.category ? style : s))
+              : [...styles, style],
+          },
+        };
+      });
+
+      try {
+        await orThrow(commands.setCategoryStyle(style));
+      } catch (error) {
+        console.error(`Failed to save the ${style.category} style:`, error);
+        set((state) => ({
+          settings: state.settings
+            ? { ...state.settings, category_styles: previous }
+            : null,
+        }));
+      } finally {
+        setUpdating(updateKey, false);
+      }
+    },
 
     // Load default settings from Rust
     loadDefaultSettings: async () => {

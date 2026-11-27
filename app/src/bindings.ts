@@ -1023,10 +1023,8 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
 }
 },
 /**
- * Checks if the Mac is a laptop by detecting battery presence
- * 
- * This uses pmset to check for battery information.
- * Returns true if a battery is detected (laptop), false otherwise (desktop)
+ * Stub implementation for non-macOS platforms
+ * Always returns false since laptop detection is macOS-specific
  */
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
@@ -1051,6 +1049,130 @@ async dismissNotice(source: NoticeSource, code: NoticeCode) : Promise<void> {
  */
 async dismissOverlayNotice() : Promise<void> {
     await TAURI_INVOKE("dismiss_overlay_notice");
+},
+async changeSmartFormattingSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_smart_formatting_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeShareWindowTitlesSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_share_window_titles_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Saves one category's preset and instruction.
+ */
+async setCategoryStyle(style: CategoryStyle) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_category_style", { style }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setAppRules(rules: AppRule[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_app_rules", { rules }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setSnippets(snippets: Snippet[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_snippets", { snippets }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setTextReplacements(rules: Replacement[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_text_replacements", { rules }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Waits `delay_ms` (so the user can switch to another app), then reports the
+ * frontmost app and the category Talk2Me gives it.
+ */
+async detectActiveApp(delayMs: number) : Promise<Result<DetectedApp | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("detect_active_app", { delayMs }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getLicenseStatus() : Promise<LicenseStatus> {
+    return await TAURI_INVOKE("get_license_status");
+},
+/**
+ * Checks and saves a license key. The error is a code the frontend
+ * translates: `malformed`, `bad_signature`, `unsupported_version`,
+ * `revoked`, `no_public_key` or `storage`.
+ */
+async activateLicense(key: string) : Promise<Result<LicenseStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("activate_license", { key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async removeLicense() : Promise<Result<LicenseStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_license") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getLocalAiStatus() : Promise<LocalAiStatus> {
+    return await TAURI_INVOKE("get_local_ai_status");
+},
+/**
+ * Downloads a model; returns when it finishes. Poll `get_local_ai_status`
+ * for progress.
+ */
+async downloadLocalAiModel(modelId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_local_ai_model", { modelId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelLocalAiDownload() : Promise<void> {
+    await TAURI_INVOKE("cancel_local_ai_download");
+},
+async deleteLocalAiModel(modelId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_local_ai_model", { modelId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Makes Local AI with `model_id` the AI cleanup provider and turns cleanup on.
+ */
+async useLocalAiModel(modelId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("use_local_ai_model", { modelId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1081,6 +1203,33 @@ transcriptionJob: "transcription-job"
 
 /** user-defined types **/
 
+/**
+ * What is known about the focused app.
+ */
+export type ActiveContext = { 
+/**
+ * Display name, such as "Slack" or "Google Chrome".
+ */
+app_name: string; 
+/**
+ * Stable identifier: the bundle id on macOS ("com.tinyspeck.slackmacgap"),
+ * the lowercased executable name on Windows ("slack.exe"), and the
+ * window class or app id on Linux ("slack").
+ */
+app_id: string; 
+/**
+ * Title of the focused window, possibly empty.
+ */
+window_title: string }
+/**
+ * Kind of app, which decides formatting.
+ */
+export type AppCategory = "email" | "work_chat" | "personal_chat" | "ai_chat" | "code" | "terminal" | "document" | "general"
+/**
+ * A user rule mapping apps to a category. `pattern` is matched,
+ * case-insensitively, against the app name, app id and window title.
+ */
+export type AppRule = { pattern: string; category: AppCategory }
 /**
  * The container-level `serde(default)` (backed by the `Default` impl below)
  * guarantees every field — including ones added in the future — falls back to
@@ -1170,7 +1319,28 @@ language_detection_window_secs?: number;
  * not gated on this — that follows model capability. Migrated from the old
  * `overlay_position` (position `none` → style `None`).
  */
-overlay_style?: OverlayStyle }
+overlay_style?: OverlayStyle; 
+/**
+ * Format each dictation for the app it goes into (email, chat, code...).
+ */
+smart_formatting_enabled?: boolean; 
+/**
+ * Include the focused window's title in the AI context. Titles can hold
+ * email subjects and document names, so this can be turned off.
+ */
+share_window_titles?: boolean; 
+/**
+ * Tone preset and extra instruction per app category.
+ */
+category_styles?: CategoryStyle[]; 
+/**
+ * The user's app-to-category rules, checked before the built-in tables.
+ */
+app_rules?: AppRule[]; snippets?: Snippet[]; 
+/**
+ * Find-and-replace rules applied to every dictation.
+ */
+text_replacements?: Replacement[] }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
@@ -1189,6 +1359,10 @@ export type AutoUnavailableReason =
 export type AvailableAccelerators = { transcribe: string[]; gpu_devices: GpuDeviceOption[] }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
 /**
+ * Per-category settings chosen by the user.
+ */
+export type CategoryStyle = { category: AppCategory; preset: StylePreset; custom_instruction?: string }
+/**
  * Script applied to Mandarin and Cantonese output. Traditional carries its region
  * (Taiwan vs Hong Kong forms, e.g. 裡/裏) rather than guessing it.
  */
@@ -1205,8 +1379,18 @@ export type ChineseScript =
  * Traditional, in Hong Kong's standard forms.
  */
 "traditional_hk"
+/**
+ * Where a classification came from, shown in the UI so users can see why an
+ * app got a style.
+ */
+export type ClassificationSource = "user_rule" | "built_in" | "fallback"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
+export type DetectedApp = { context: ActiveContext; category: AppCategory; source: ClassificationSource }
+/**
+ * What the user may use.
+ */
+export type Entitlement = { kind: "licensed"; license: LicensePayload } | { kind: "trial"; days_left: number } | { kind: "expired" }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
 /**
@@ -1301,6 +1485,38 @@ export type LanguageStatus =
  * Auto can't work here; `language` is used instead.
  */
 { kind: "auto_unavailable"; language: string; reason: AutoUnavailableReason }
+/**
+ * What a license key says.
+ */
+export type LicensePayload = { 
+/**
+ * Payload format version.
+ */
+v: number; 
+/**
+ * Unique license id (an order id, for example). Used for revocation.
+ */
+id: string; email: string; name?: string; 
+/**
+ * "lifetime" for the one-time purchase.
+ */
+plan: string; 
+/**
+ * Issue date, YYYY-MM-DD.
+ */
+issued: string }
+export type LicenseStatus = { entitlement: Entitlement; trial_days: number; buy_url: string; 
+/**
+ * False in builds made without a public key: no key can be activated.
+ */
+accepts_keys: boolean }
+export type LocalAiDownload = { model_id: string; done_bytes: number; total_bytes: number; error: string | null }
+export type LocalAiStatus = { 
+/**
+ * Whether this build includes the llama-server sidecar.
+ */
+available: boolean; running: boolean; models: LocalModelStatus[]; download: LocalAiDownload | null }
+export type LocalModelStatus = { id: string; name: string; size_bytes: number; license: string; downloaded: boolean }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 export type ModelInfo = { id: string; name: string; description: string; filename: string; source: ModelSource; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean; supports_streaming: boolean; supports_language_detection: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
@@ -1310,7 +1526,7 @@ export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null
  */
 export type ModelSource = 
 /**
- * Direct HTTP download from a URL (current blob.handy.computer hosting).
+ * Direct HTTP download from a URL.
  */
 { Url: { url: string; 
 /**
@@ -1337,7 +1553,19 @@ detail: string | null }
 /**
  * The frontend maps each code to its text in `src/lib/notices.ts`.
  */
-export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedElevated" | "NoMicrophone" | "MicrophoneSilent" | "MicPermissionDenied" | "RecordingFailed" | "ModelLoadFailed" | "NoModelSelected" | "PostProcessFailed" | "FileTranscriptionFailed" | "FilePostProcessFailed"
+export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedElevated" | "NoMicrophone" | "MicrophoneSilent" | "MicPermissionDenied" | "RecordingFailed" | "ModelLoadFailed" | "NoModelSelected" | "PostProcessFailed" | "FileTranscriptionFailed" | "FilePostProcessFailed" | 
+/**
+ * Command mode needs an AI provider, and none is set up.
+ */
+"CommandNeedsAi" | 
+/**
+ * Command mode's AI request failed, so nothing was pasted.
+ */
+"CommandFailed" | 
+/**
+ * The trial ended; Pro features are off until a license is entered.
+ */
+"TrialEnded"
 export type NoticeLevel = 
 /**
  * Nothing came out, or Handy can't do its job.
@@ -1410,6 +1638,7 @@ export type RecordingPhase =
 "cancelled"
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type RecordingStateEvent = { phase: RecordingPhase }
+export type Replacement = { from: string; to: string; enabled?: boolean }
 /**
  * A retired ONNX model found on disk.
  */
@@ -1466,6 +1695,16 @@ export type ShortcutActivation =
  */
 "hold_or_toggle"
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
+export type Snippet = { id: string; 
+/**
+ * What the user says, such as "my calendar link".
+ */
+trigger: string; 
+/**
+ * What gets typed. May contain variables: {date}, {time}, {weekday},
+ * {clipboard}.
+ */
+expansion: string; enabled?: boolean }
 export type SoundTheme = "marimba" | "pop" | "custom"
 /**
  * Phase of the streaming overlay card, emitted to drive its UI state.
@@ -1499,6 +1738,26 @@ export type StreamTextEvent = { committed: string; tentative: string }
  * Semantic kind of "working" phase, used to localize the spinner label.
  */
 export type StreamWorkKind = "transcribing" | "polishing"
+/**
+ * How much the text is polished, after Wispr Flow-style tone presets.
+ */
+export type StylePreset = 
+/**
+ * Proper capitalization and full punctuation.
+ */
+"formal" | 
+/**
+ * Proper capitalization, lighter punctuation.
+ */
+"casual" | 
+/**
+ * Lowercase and minimal punctuation, like a quick text.
+ */
+"very_casual" | 
+/**
+ * Only fix recognition errors and remove fillers.
+ */
+"verbatim"
 /**
  * UI appearance mode. `System` follows the OS `prefers-color-scheme`; `Light`
  * and `Dark` force one of the two palettes Handy already ships.

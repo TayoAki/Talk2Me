@@ -18,6 +18,15 @@ const keepSpace = (e: ReactKeyboardEvent<HTMLElement>) => {
 /** Spread on shortcut controls so a Space in the shortcut doesn't click them. */
 export const spaceDoesNotClick = { onKeyDown: keepSpace, onKeyUp: keepSpace };
 
+/** Enter leaves a field that saves on blur (not mid-IME composition). */
+export const blurOnEnter = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+  if (isComposingKeyEvent(e.nativeEvent)) return;
+  if (e.key === "Enter") {
+    e.preventDefault();
+    e.currentTarget.blur();
+  }
+};
+
 // Shortcut parsers require compact tokens; keep display labels separate.
 const COMPOUND_KEY_DISPLAY: Record<string, string> = {
   capslock: "Caps Lock",

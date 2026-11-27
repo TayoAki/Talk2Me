@@ -14,18 +14,21 @@
   },
   "sidebar": {
     "general": "General",
+    "styles": "Styles",
+    "snippets": "Snippets",
     "models": "Models",
     "advanced": "Advanced",
-    "postProcessing": "Post Process",
+    "postProcessing": "AI Cleanup",
     "history": "History",
     "debug": "Debug",
+    "license": "License",
     "about": "About"
   },
   "onboarding": {
     "customModelDescription": "Not officially supported",
     "migration": {
       "title": "Your models need an update",
-      "description": "Handy now uses a newer kind of model. Download the new version to keep transcribing. Old versions will be removed.",
+      "description": "Talk2Me now uses a newer kind of model. Download the new version to keep transcribing. Old versions will be removed.",
       "replaces": "Replaces {{name}}",
       "oldFormat": "Old format",
       "failed": "Download failed",
@@ -62,11 +65,11 @@
     "permissions": {
       "microphone": {
         "name": "Microphone",
-        "why": "So Handy can hear you. Audio is turned into text on this computer and never uploaded."
+        "why": "So Talk2Me can hear you. Audio is turned into text on this computer and never uploaded."
       },
       "accessibility": {
         "name": "Accessibility",
-        "why": "So your shortcut works in every app, and Handy can type the text where your cursor is."
+        "why": "So your shortcut works in every app, and Talk2Me can type the text where your cursor is."
       },
       "errors": {
         "checkFailed": "Failed to check permissions. Please try again.",
@@ -80,12 +83,12 @@
       "openSettings": "Open settings",
       "allowed": "Allowed",
       "waiting": "Waiting",
-      "turnOnMac": "Turn on Handy in System Settings, then come back here.",
+      "turnOnMac": "Turn on Talk2Me in System Settings, then come back here.",
       "turnOnWindows": "Turn on microphone access in Windows Settings, then come back here.",
       "hintBoth": "Allow both to continue",
       "hintMicrophone": "Allow the microphone to continue",
       "welcomeBack": "Welcome back. Picking up where you left off.",
-      "relaunch": "Shortcut not responding after this? <relaunch>Relaunch Handy</relaunch> and you'll land right back here."
+      "relaunch": "Shortcut not responding after this? <relaunch>Relaunch Talk2Me</relaunch> and you'll land right back here."
     },
     "shell": {
       "back": "Back",
@@ -96,11 +99,11 @@
       "title": "Speak instead of typing, in any app",
       "subtitle": "Pick the languages you will dictate in",
       "languagesLabel": "Languages",
-      "noMatch": "No language matches “{{query}}”. Handy's models cover about 100 languages; more are in settings.",
+      "noMatch": "No language matches “{{query}}”. Talk2Me's models cover about 100 languages; more are in settings.",
       "appLanguage": "App language",
       "menusIn": "Menus in <b>{{language}}</b>",
       "chinese": {
-        "question": "You speak {{languages}}. Which characters should Handy write?",
+        "question": "You speak {{languages}}. Which characters should Talk2Me write?",
         "label": "Chinese characters",
         "zh-Hans": "Simplified",
         "zh-Hant": "Taiwan",
@@ -170,7 +173,7 @@
     },
     "try": {
       "title": "Give it a try!",
-      "subtitle": "Handy's in the corner to help walk you through it",
+      "subtitle": "Talk2Me's in the corner to help walk you through it",
       "noteLabel": "Note",
       "placeholder": "New note",
       "hold": "Hold <keys/> and talk.",
@@ -198,14 +201,14 @@
     },
     "done": {
       "title": "You're all set",
-      "subMac": "Handy's in your menu bar now. Hold or tap <keys/> in any app to talk.",
-      "subTray": "Handy's in your system tray now. Hold or tap <keys/> in any app to talk.",
+      "subMac": "Talk2Me's in your menu bar now. Hold or tap <keys/> in any app to talk.",
+      "subTray": "Talk2Me's in your system tray now. Hold or tap <keys/> in any app to talk.",
       "hint": "You can change these later in Settings",
       "highFiveLabel": "High five",
-      "atLogin": "Start Handy when I log in",
+      "atLogin": "Start Talk2Me when I log in",
       "finish": "Done",
       "panel": {
-        "name": "Handy",
+        "name": "Talk2Me",
         "ready": "Ready",
         "languages": "Languages",
         "model": "Speech model",
@@ -330,7 +333,7 @@
     "general": {
       "title": "General",
       "shortcut": {
-        "title": "Handy Shortcuts",
+        "title": "Talk2Me Shortcuts",
         "description": "Configure keyboard shortcuts to trigger speech-to-text recording",
         "loading": "Loading shortcuts...",
         "none": "No shortcuts configured",
@@ -341,13 +344,17 @@
             "name": "Transcribe Shortcut",
             "description": "The keyboard shortcut to record and transcribe your voice."
           },
+          "command_mode": {
+            "name": "Command Mode Shortcut",
+            "description": "Select text in any app, press this and say what to do, like \"make this friendlier\", \"translate to Spanish\" or \"turn into bullet points\". The selection is replaced. With nothing selected, it writes what you ask for at the cursor. Needs an AI provider, set up in AI Cleanup."
+          },
           "cancel": {
             "name": "Cancel Shortcut",
             "description": "The keyboard shortcut to cancel the current recording."
           },
           "transcribe_with_post_process": {
-            "name": "Post-Processing Hotkey",
-            "description": "Optional: A dedicated hotkey that always applies AI post-processing to your transcription."
+            "name": "AI Cleanup Shortcut",
+            "description": "Optional: a second shortcut that always runs AI cleanup on your dictation."
           }
         },
         "errors": {
@@ -372,7 +379,7 @@
       },
       "preferredLanguages": {
         "title": "Preferred Languages",
-        "description": "The languages you speak. Handy uses them to recommend models.",
+        "description": "The languages you speak. Talk2Me uses them to recommend models.",
         "noMatch": "No language matches “{{query}}”",
         "weak": "No model recognizes {{languages}} well yet."
       },
@@ -399,17 +406,17 @@
         "fits": "For your languages",
         "untested": "Untested"
       },
-      "untestedNote": "Not tested with Handy. They may be slower or make more mistakes.",
+      "untestedNote": "Not tested with Talk2Me. They may be slower or make more mistakes.",
       "untestedHidden_one": "{{count}} more model isn’t tuned for dictation. Search to find it.",
       "untestedHidden_other": "{{count}} more models aren’t tuned for dictation. Search to find one.",
-      "emptyYours": "No models yet. Pick one below: it downloads, then Handy uses it.",
+      "emptyYours": "No models yet. Pick one below: it downloads, then Talk2Me uses it.",
       "showMore": "Show {{count}} more",
       "showFewer": "Show fewer",
       "download": "Download and use",
       "downloadingThenUse": "{{percent}}% of {{total}}, then switches",
       "loading": "Loading…",
       "deleteAsk": "Delete {{name}}? It frees {{size}}.",
-      "deleteAskActive": "Delete {{name}}? Handy can’t transcribe until you pick another.",
+      "deleteAskActive": "Delete {{name}}? Talk2Me can’t transcribe until you pick another.",
       "cancel": "Cancel",
       "deleteModel": "Delete {{name}}",
       "cancelDownload": "Stop downloading {{name}}",
@@ -423,14 +430,14 @@
         "marks": "? hasn’t been measured yet. — doesn’t hear that language."
       },
       "retiredNotice": {
-        "title": "Old models no longer work with Handy",
+        "title": "Old models no longer work with Talk2Me",
         "description": "They're taking up {{size}} on your computer.",
         "delete": "Delete models",
         "deleteFailed": "Some old models couldn't be deleted. Check the log for details."
       },
       "rescan": {
         "label": "Rescan",
-        "tooltip": "Rescan for models added to the models folder or Hugging Face cache outside Handy"
+        "tooltip": "Rescan for models added to the models folder or Hugging Face cache outside Talk2Me"
       }
     },
     "languages": {
@@ -500,11 +507,11 @@
       },
       "autostart": {
         "label": "Launch on Startup",
-        "description": "Automatically start Handy when you log in to your computer."
+        "description": "Automatically start Talk2Me when you log in to your computer."
       },
       "showTrayIcon": {
         "label": "Show Tray Icon",
-        "description": "Display the Handy icon in the system tray."
+        "description": "Display the Talk2Me icon in the system tray."
       },
       "overlay": {
         "style": {
@@ -687,7 +694,188 @@
         "createPrompt": "Create Prompt",
         "cancel": "Cancel",
         "selectToEdit": "Select a prompt above to view and edit its details.",
-        "createFirst": "Click 'Create New Prompt' above to create your first post-processing prompt."
+        "createFirst": "Click 'Create New Prompt' above to create your first AI cleanup prompt."
+      }
+    },
+    "styles": {
+      "trialEnded": "Your trial has ended, so AI cleanup and app styles are off. Dictation still works. Add a license key in License to turn them back on.",
+      "formatting": {
+        "title": "Formatting",
+        "description": "When you start dictating, Talk2Me notes the app you're in and formats the text for it."
+      },
+      "smartFormatting": {
+        "label": "Format for Each App",
+        "description": "Style each dictation for the kind of app it goes into: email, chat, code editor, terminal and so on. With AI cleanup off, a lighter rule-based version of each style still applies."
+      },
+      "shareWindowTitles": {
+        "label": "Share Window Titles",
+        "description": "Send the focused window's title to the AI model as context. Titles can contain email subjects or document names; turn this off to send only the app name."
+      },
+      "categories": {
+        "title": "Styles by App Type",
+        "description": "Pick a style for each kind of app. An extra instruction is passed to the AI model with every dictation in that kind of app.",
+        "email": {
+          "name": "Email",
+          "description": "Gmail, Outlook, Apple Mail, Thunderbird"
+        },
+        "work_chat": {
+          "name": "Work Chat",
+          "description": "Slack, Microsoft Teams, Linear, Jira"
+        },
+        "personal_chat": {
+          "name": "Personal Chat",
+          "description": "Messages, WhatsApp, Telegram, Signal, Discord"
+        },
+        "ai_chat": {
+          "name": "AI Chat",
+          "description": "ChatGPT, Claude, Gemini, Perplexity"
+        },
+        "code": {
+          "name": "Code Editor",
+          "description": "VS Code, Cursor, Xcode, JetBrains IDEs, GitHub"
+        },
+        "terminal": {
+          "name": "Terminal",
+          "description": "Terminal, iTerm2, Warp, Windows Terminal, PowerShell"
+        },
+        "document": {
+          "name": "Document",
+          "description": "Google Docs, Notion, Word, Pages, Obsidian"
+        },
+        "general": {
+          "name": "General",
+          "description": "Every other app, and apps Talk2Me can't detect"
+        }
+      },
+      "presets": {
+        "formal": {
+          "name": "Formal",
+          "description": "Proper caps and full punctuation"
+        },
+        "casual": {
+          "name": "Casual",
+          "description": "Proper caps, lighter punctuation, no final period on a one-line message"
+        },
+        "very_casual": {
+          "name": "Very Casual",
+          "description": "Lowercase and minimal punctuation, like a quick text"
+        },
+        "verbatim": {
+          "name": "Verbatim",
+          "description": "Only fixes recognition errors and removes filler words"
+        }
+      },
+      "instruction": {
+        "placeholder": "Extra instruction for the AI (optional)",
+        "label": "Extra instruction for {{category}}"
+      },
+      "rules": {
+        "title": "App Rules",
+        "description": "Choose the style for an app Talk2Me doesn't recognize, or override one it does. The text is matched against the app's name, ID and window title, ignoring case. Your rules are checked first, top to bottom.",
+        "patternPlaceholder": "App name, ID or window title, e.g. Figma",
+        "patternLabel": "App name, ID or window title",
+        "add": "Add Rule",
+        "remove": "Remove the rule for {{pattern}}",
+        "duplicate": "There's already a rule for \"{{pattern}}\"",
+        "empty": "No rules yet. Talk2Me uses its built-in list of apps."
+      },
+      "detect": {
+        "title": "Test App Detection",
+        "description": "Check which app Talk2Me sees and the style it would use there. After you press Test, switch to that app within 3 seconds.",
+        "button": "Test",
+        "again": "Test Again",
+        "countdown": "Switch to the app you want to test… {{seconds}}",
+        "app": "App",
+        "appId": "App ID",
+        "windowTitle": "Window title",
+        "noTitle": "No title",
+        "unknown": "Unknown",
+        "category": "Style",
+        "categoryValue": "{{category}} ({{preset}})",
+        "why": "Why",
+        "source": {
+          "user_rule": "Matched one of your app rules",
+          "built_in": "Recognized from Talk2Me's built-in list",
+          "fallback": "Not recognized, so the General style applies"
+        },
+        "unavailable": "Talk2Me couldn't read the active app. Some desktops, such as GNOME and KDE on Wayland, don't report it. Dictation there uses the General style.",
+        "failed": "Couldn't check the active app: {{error}}"
+      }
+    },
+    "snippets": {
+      "trialEnded": "Your trial has ended, so snippets are off. Replacements keep working. Add a license key in License to turn snippets back on.",
+      "snippets": {
+        "title": "Snippets",
+        "description": "Say a trigger phrase and Talk2Me types the saved text.",
+        "howTriggers": "Say just the trigger, or \"insert\" and the trigger, to type only the snippet. A trigger of two or more words also works inside a longer sentence.",
+        "howVariables": "The text can include <code>{date}</code>, <code>{time}</code>, <code>{weekday}</code> and <code>{clipboard}</code>, filled in when the snippet is typed.",
+        "triggerPlaceholder": "Trigger phrase, e.g. my calendar link",
+        "triggerLabel": "Trigger phrase",
+        "expansionPlaceholder": "Text to type",
+        "newExpansionLabel": "Text to type for the new snippet",
+        "expansionLabel": "Text to type for {{trigger}}",
+        "enabledLabel": "Use the snippet {{trigger}}",
+        "add": "Add Snippet",
+        "remove": "Delete the snippet {{trigger}}",
+        "duplicate": "There's already a snippet for \"{{trigger}}\"",
+        "empty": "No snippets yet."
+      },
+      "replacements": {
+        "title": "Replacements",
+        "description": "Find-and-replace rules applied to every dictation as the last step. They match whole words and ignore case.",
+        "fromPlaceholder": "Replace, e.g. gonna",
+        "toPlaceholder": "With, e.g. going to",
+        "fromLabel": "Words to replace",
+        "toLabel": "Replacement",
+        "enabledLabel": "Use the replacement for {{from}}",
+        "add": "Add",
+        "remove": "Delete the replacement for {{from}}",
+        "duplicate": "There's already a replacement for \"{{from}}\"",
+        "empty": "No replacements yet."
+      }
+    },
+    "license": {
+      "title": "License",
+      "description": "AI cleanup, app-aware styles, snippets and command mode are free for a {{days}}-day trial, then need a one-time $10 lifetime license. Plain dictation, history, custom words and replacements keep working without one.",
+      "loadFailed": "Couldn't load your license status.",
+      "activated": "License activated. Thank you!",
+      "removed": "License removed from this computer",
+      "status": {
+        "title": "Status",
+        "description": "Whether Pro features are on, and why.",
+        "trial_one": "Free trial: {{count}} day left of {{total}}",
+        "trial_other": "Free trial: {{count}} days left of {{total}}",
+        "licensedTo": "Licensed to {{name}}",
+        "issued": "Issued {{date}}",
+        "expired": "Trial ended"
+      },
+      "buy": {
+        "title": "Buy Talk2Me",
+        "description": "A one-time $10 payment for a lifetime license. Your key arrives by email.",
+        "button": "Buy for $10"
+      },
+      "key": {
+        "title": "License Key",
+        "description": "Paste the key from your purchase email.",
+        "placeholder": "Paste your license key",
+        "activate": "Activate",
+        "activating": "Activating…"
+      },
+      "remove": {
+        "title": "Remove License",
+        "description": "Removes the key from this computer, for example before you move to a new one. Keep your key to add it again.",
+        "button": "Remove",
+        "confirm": "Remove License",
+        "cancel": "Cancel"
+      },
+      "errors": {
+        "malformed": "That doesn't look like a Talk2Me license key. Copy the whole key from your purchase email and try again.",
+        "bad_signature": "This key isn't valid. Check that you copied all of it.",
+        "unsupported_version": "This key needs a newer version of Talk2Me. Update the app, then try again.",
+        "revoked": "This key has been deactivated. Contact support if you think that's a mistake.",
+        "no_public_key": "This build of Talk2Me can't accept license keys. Official releases can.",
+        "storage": "Talk2Me couldn't save the license on this computer. Try again.",
+        "unknown": "Something went wrong ({{error}}). Try again."
       }
     },
     "history": {
@@ -741,7 +929,7 @@
       },
       "updateChecks": {
         "label": "Check for Updates",
-        "description": "Automatically check for new versions of Handy",
+        "description": "Automatically check for new versions of Talk2Me",
         "lockedDescription": "Disabled by system configuration (HANDY_DISABLE_UPDATER)"
       },
       "whatsNewPreview": {
@@ -805,8 +993,8 @@
         "description": "Microphone to use when laptop lid is closed"
       },
       "postProcessingToggle": {
-        "label": "Post Processing",
-        "description": "Enable AI-powered text refinement after transcription"
+        "label": "AI Cleanup",
+        "description": "Clean up each dictation with an AI model: punctuation, filler words and formatting for the app you're in. Turning it on adds AI Cleanup to the sidebar, where you choose a provider and model."
       },
       "muteWhileRecording": {
         "label": "Mute While Recording",
@@ -847,7 +1035,7 @@
       },
       "keyboardDiagnostic": {
         "title": "Keyboard Diagnostic",
-        "description": "Checks whether keyboard events reach Handy. Only event counts are recorded — never which keys you press.",
+        "description": "Checks whether keyboard events reach Talk2Me. Only event counts are recorded — never which keys you press.",
         "run": "Run 10s diagnostic",
         "running": "Listening… press your shortcut a few times (e.g. Option+Space)",
         "secureInputLabel": "Secure Input",
@@ -861,7 +1049,7 @@
         "mouse": "Mouse",
         "verdictBlocked": "Secure Input is blocking key events — keyed shortcuts cannot work until it is resolved.",
         "verdictSuspicious": "Modifier events arrived but no key events — something is suppressing keys even though Secure Input reports disabled. Please report this on GitHub.",
-        "verdictOk": "Key events are reaching Handy normally.",
+        "verdictOk": "Key events are reaching Talk2Me normally.",
         "verdictNoEvents": "No events captured — did you press any keys during the test?",
         "failed": "Diagnostic failed: {{error}}"
       }
@@ -870,32 +1058,28 @@
       "title": "About",
       "version": {
         "title": "Version",
-        "description": "Current version of Handy"
+        "description": "Current version of Talk2Me"
       },
       "whatsNewUpdates": {
         "label": "Show What's New",
-        "description": "Show release notes after Handy updates"
+        "description": "Show release notes after Talk2Me updates"
       },
       "appDataDirectory": {
         "title": "App Data Directory",
-        "description": "Location where Handy stores its data"
-      },
-      "sourceCode": {
-        "title": "Source Code",
-        "description": "View source code and contribute",
-        "button": "View on GitHub"
-      },
-      "supportDevelopment": {
-        "title": "Support Development",
-        "description": "Help us continue building Handy",
-        "button": "Donate"
+        "description": "Location where Talk2Me stores its data"
       },
       "acknowledgments": {
         "title": "Acknowledgments",
+        "handy": {
+          "title": "Handy",
+          "description": "The open-source dictation app Talk2Me is built on",
+          "details": "Based on Handy by CJ Pais (MIT License). Thanks to CJ and everyone who contributes to Handy.",
+          "button": "View on GitHub"
+        },
         "ggml": {
           "title": "ggml",
           "description": "High-performance tensor library for on-device machine learning inference",
-          "details": "Handy's local speech-to-text is built on transcribe.cpp and ggml. Thanks to the amazing work by Georgi Gerganov and contributors."
+          "details": "Talk2Me's local speech-to-text is built on transcribe.cpp and ggml. Thanks to the amazing work by Georgi Gerganov and contributors."
         }
       }
     }
@@ -916,7 +1100,7 @@
     "portableUpdateBrowseButton": "Open GitHub Releases"
   },
   "whatsNew": {
-    "title": "New in Handy v{{version}}"
+    "title": "New in Talk2Me v{{version}}"
   },
   "common": {
     "playbackPosition": "Playback position",
@@ -943,7 +1127,7 @@
     "microphoneSilentTitle": "Microphone Is Silent",
     "microphoneSilent": "Your microphone sent only silence. Check that it isn't muted, or choose a different microphone in Settings.",
     "recordingFailedTitle": "Failed to Start Recording",
-    "modelLoadFailed": "Handy couldn't load this model. Try again or choose a different one.",
+    "modelLoadFailed": "Talk2Me couldn't load this model. Try again or choose a different one.",
     "modelLoadFailedTitle": "Failed to Load Model",
     "noModelSelected": "Download or select a model in Settings > Models.",
     "noModelSelectedTitle": "No Model Selected",
@@ -951,11 +1135,11 @@
     "pasteFailedTitle": "Failed to Paste Text",
     "pasteFailed": "Text could not be pasted into the active application.",
     "pasteBlockedElevatedTitle": "Can't Paste into Admin Apps",
-    "pasteBlockedElevated": "The active application is running as administrator, so Handy can't paste into it. You can copy the transcript from History.",
+    "pasteBlockedElevated": "The active application is running as administrator, so Talk2Me can't paste into it. You can copy the transcript from History.",
     "postProcessFailedTitle": "Pasted Without AI Cleanup",
     "postProcessFailed": "AI cleanup didn't finish or its result didn't look right, so the transcript was pasted as is.",
-    "filePostProcessFailedTitle": "Transcribed Without Post-Processing",
-    "filePostProcessFailed": "Post Process didn't finish, so the transcript was saved as is.",
+    "filePostProcessFailedTitle": "Transcribed Without AI Cleanup",
+    "filePostProcessFailed": "AI cleanup didn't finish, so the transcript was saved as is.",
     "fileTranscriptionFailedTitle": "File Transcription Failed",
     "transcriptionFailedTitle": "Transcription Failed",
     "commandNeedsAiTitle": "Command Mode Needs AI",
@@ -974,11 +1158,11 @@
   },
   "appLanguage": {
     "title": "Application Language",
-    "description": "Change the language of the Handy interface"
+    "description": "Change the language of the Talk2Me interface"
   },
   "theme": {
     "title": "Application Theme",
-    "description": "Choose whether Handy follows your system theme or stays light or dark",
+    "description": "Choose whether Talk2Me follows your system theme or stays light or dark",
     "options": {
       "system": "System",
       "light": "Light",
