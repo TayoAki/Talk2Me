@@ -1,6 +1,27 @@
 # AGENTS.md
 
-This file provides guidance to AI coding assistants working with code in this repository.
+Guidance for AI coding assistants (and people) working on the Talk2Me desktop app.
+
+Talk2Me is a paid, closed-source voice dictation app forked from the MIT-licensed
+[Handy](https://github.com/cjpais/Handy) (see `THIRD_PARTY_NOTICES.md`). Most of the
+platform code below is Handy's; Talk2Me's own logic lives in
+`src-tauri/crates/talk2me-core/` and the `smart.rs`, `licensing.rs` and `local_ai.rs`
+modules.
+
+## Rules specific to Talk2Me
+
+- Never copy code from GPL/AGPL or unlicensed projects, including the reference
+  clones under `../references/repos/`. Read them for ideas only; see
+  `../references/README.md`.
+- Never commit license signing keys, updater keys or API keys. The license
+  public key is injected at build time through `TALK2ME_LICENSE_PUBLIC_KEY`.
+- Put new dictation logic in `talk2me-core` when it doesn't need Tauri, with
+  unit tests, and check it still type-checks for other platforms:
+  `cargo check -p talk2me-core --all-targets --target x86_64-pc-windows-msvc`
+  and `--target aarch64-apple-darwin`.
+- After changing prompts or guards, run the cleanup eval against a local model:
+  `cargo run -p talk2me-core --example eval_cleanup -- http://127.0.0.1:8091`
+  (start `llama-server` first; see `src-tauri/src/local_ai.rs`).
 
 ## Development Commands
 
@@ -40,6 +61,21 @@ bun run format:frontend   # Prettier only
 bun run format:backend    # cargo fmt only
 ```
 
+**Talk2Me Local AI (optional for development):**
+
+```bash
+bun run build:local-ai   # builds src-tauri/binaries/llama-server-<triple>
+```
+
+Debug builds find that binary automatically; release builds bundle it with
+`bun run tauri build --config src-tauri/tauri.localai.conf.json`.
+
+**Tests:**
+
+```bash
+cd src-tauri && cargo test --workspace   # app + talk2me-core + talk2me-license
+```
+
 **Model Setup (Required for Development):**
 
 ```bash
@@ -51,7 +87,22 @@ For detailed platform-specific build setup, see [BUILD.md](BUILD.md).
 
 ## Architecture Overview
 
-Handy is a cross-platform desktop speech-to-text application built with Tauri 2.x (Rust backend + React/TypeScript frontend).
+Talk2Me is a cross-platform desktop dictation application built with Tauri 2.x (Rust backend + React/TypeScript frontend).
+
+### Talk2Me's dictation pipeline
+
+1. `actions.rs` `TranscribeAction::start`: the shortcut starts recording and
+   `smart::begin_context_capture` reads the frontmost app while it still has focus.
+2. `stop`: command mode copies the selection first (`clipboard::capture_selection`);
+   the audio is transcribed (Handy's engine).
+3. `smart::process`: snippets (whole-utterance or placeholder-protected), the app's
+   category and style (`talk2me_core::style`), AI cleanup with the layered prompt
+   (`talk2me_core::prompt`) and output guards (`talk2me_core::guard`), falling back
+   to the transcript with a light rule-based style; then replacement rules.
+4. Paste (Handy's `clipboard.rs`), history, notices.
+
+Pro features (AI cleanup, styles, snippets, command mode) are gated by
+`licensing::pro_available` (14-day trial, then an offline-verified license key).
 
 ### Backend Structure (src-tauri/src/)
 
@@ -72,6 +123,10 @@ Handy is a cross-platform desktop speech-to-text application built with Tauri 2.
 - `overlay.rs` - Recording overlay window (platform-specific)
 - `signal_handle.rs` - `send_transcription_input()` reusable function
 - `utils.rs` - Platform detection helpers
+- `smart.rs` - Talk2Me: snippets, app-aware styles, AI cleanup, command mode
+- `licensing.rs` - Talk2Me: trial and license key state
+- `local_ai.rs` - Talk2Me: bundled llama-server and local model downloads
+- `commands/talk2me.rs` - Talk2Me settings commands
 
 ### Frontend Structure (src/)
 
@@ -131,7 +186,7 @@ Settings are stored using Tauri's store plugin with reactive updates:
 
 ### Single Instance Architecture
 
-The app enforces single instance behavior — launching when already running brings the settings window to front rather than creating a new process. Remote control flags (`--toggle-transcription`, etc.) work by launching a second instance that sends args to the running instance via `tauri_plugin_single_instance`, then exits. If Handy isn't running, the toggle flags start it and begin recording; `--cancel` does nothing.
+The app enforces single instance behavior — launching when already running brings the settings window to front rather than creating a new process. Remote control flags (`--toggle-transcription`, etc.) work by launching a second instance that sends args to the running instance via `tauri_plugin_single_instance`, then exits. If Talk2Me isn't running, the toggle flags start it and begin recording; `--cancel` does nothing.
 
 ## Error notices
 
@@ -139,7 +194,7 @@ The app enforces single instance behavior — launching when already running bri
 
 **Adding a new error:**
 
-1. Add a `NoticeCode` in `src-tauri/src/notices.rs`, with its level in `NoticeCode::level` and its title in `NoticeCode::tray_title`. **Error** means nothing came out, or Handy can't do its job. **Warning** means the user got a result, but not the one they set up.
+1. Add a `NoticeCode` in `src-tauri/src/notices.rs`, with its level in `NoticeCode::level` and its title in `NoticeCode::tray_title`. **Error** means nothing came out, or Talk2Me can't do its job. **Warning** means the user got a result, but not the one they set up.
 2. Add the title as `errors.<name>Title` in `src/i18n/locales/en/translation.json`, in Title Case and using the app's terms, then add the key to the other locales (`bun run check:translations` fails otherwise). The `Title` suffix is what makes `build.rs` give the tray `strings.<name>_title`. A dictation title has to fit the overlay pill, at most 215px of 12px text.
 3. Map the code to its title and optional explanation in `NOTICE_DISPLAY` in `src/lib/notices.ts`. TypeScript won't compile until you do.
 4. Call `notices::raise` where the failure happens, and regenerate `bindings.ts` by running the app in debug:
@@ -154,8 +209,8 @@ notices::raise(
 **Rules:**
 
 - Rust sends codes, never display strings. Use `with_detail` for what only Rust knows, such as a model name or a raw error.
-- Handy keeps one notice per `NoticeSource`, and a newer one replaces it. A notice ends when its source next succeeds or when the user dismisses it in the footer. When a source next succeeds, call `notices::clear` before raising anything about that session, or the clear wipes the session's own notice.
-- A message from the frontend goes through `notify` in `stores/noticeStore.ts`, the app's only toast. Without a `key` it's a click's result and ends with its pop-up, such as a failed copy. With one it stays in the footer until dismissed or cleared, such as a file Handy can't read. It's text the frontend already translated, so it needs no `NoticeCode`, and it doesn't show in the tray.
+- Talk2Me keeps one notice per `NoticeSource`, and a newer one replaces it. A notice ends when its source next succeeds or when the user dismisses it in the footer. When a source next succeeds, call `notices::clear` before raising anything about that session, or the clear wipes the session's own notice.
+- A message from the frontend goes through `notify` in `stores/noticeStore.ts`, the app's only toast. Without a `key` it's a click's result and ends with its pop-up, such as a failed copy. With one it stays in the footer until dismissed or cleared, such as a file Talk2Me can't read. It's text the frontend already translated, so it needs no `NoticeCode`, and it doesn't show in the tray.
 - A dictation notice replaces the overlay, so call `raise` instead of hiding the overlay. If a newer session owns the overlay by then, call `raise_without_overlay`.
 - A raised notice pops up in the window as a toast. Its X dismisses the notice; otherwise the toast times out and the notice stays in the tray and footer, where the user can bring it back up. During onboarding it pops up below the top bar, and the footer lists it once onboarding ends. Only dictation notices show on the overlay.
 
@@ -167,6 +222,10 @@ All user-facing strings must use i18next translations. ESLint enforces this (no 
 
 1. Add key to `src/i18n/locales/en/translation.json`
 2. Use in component: `const { t } = useTranslation(); t('key.path')`
+
+Other locales may lag behind: a missing key falls back to English at run time
+(and in tray titles, see `build.rs`). `bun run check:translations` warns about
+missing keys and fails only on extra keys or invalid JSON.
 
 **File structure:**
 
@@ -199,13 +258,13 @@ For translation contribution guidelines, see [CONTRIBUTING_TRANSLATIONS.md](CONT
 
 ## CLI Parameters
 
-Handy supports command-line parameters on all platforms for integration with scripts, window managers, and autostart configurations.
+Talk2Me supports command-line parameters on all platforms for integration with scripts, window managers, and autostart configurations.
 
 **Implementation:** `cli.rs` (definitions), `main.rs` (parsing), `lib.rs` (applying), `signal_handle.rs` (shared logic)
 
 | Flag                     | Description                                                |
 | ------------------------ | ---------------------------------------------------------- |
-| `--toggle-transcription` | Toggle recording on/off; starts it if Handy isn't running  |
+| `--toggle-transcription` | Toggle recording on/off; starts it if Talk2Me isn't running |
 | `--toggle-post-process`  | Toggle recording with post-processing on/off               |
 | `--cancel`               | Cancel the current operation on a running instance         |
 | `--start-hidden`         | Launch without showing the main window (tray icon visible) |
@@ -225,22 +284,14 @@ Access debug features: `Cmd+Shift+D` (macOS) or `Ctrl+Shift+D` (Windows/Linux)
 ## Platform Notes
 
 - **macOS**: Metal acceleration, accessibility permissions required for keyboard shortcuts
-- **Windows**: Vulkan acceleration, code signing. Implicit Vulkan layers (overlays, capture hooks) are disabled for the Handy process via `VK_LOADER_LAYERS_DISABLE=~implicit~` set in `main.rs`; opt out with `HANDY_KEEP_VULKAN_IMPLICIT_LAYERS=1` or by setting `VK_LOADER_LAYERS_DISABLE` yourself
+- **Windows**: Vulkan acceleration, code signing. Implicit Vulkan layers (overlays, capture hooks) are disabled for the Talk2Me process via `VK_LOADER_LAYERS_DISABLE=~implicit~` set in `main.rs`; opt out with `HANDY_KEEP_VULKAN_IMPLICIT_LAYERS=1` or by setting `VK_LOADER_LAYERS_DISABLE` yourself
 - **Linux**: Vulkan, limited Wayland support, overlay uses GTK layer shell (disable with `HANDY_NO_GTK_LAYER_SHELL=1`)
-- **Nix/NixOS**: the Nix package sets `HANDY_DISABLE_UPDATER=1` to force-disable the self-updater at runtime without touching the persisted setting (self-update can't work against an immutable `/nix/store`)
+- `HANDY_*` environment variables keep their upstream names (for example `HANDY_DISABLE_UPDATER=1` force-disables the self-updater).
 
 ## Troubleshooting
 
 See the [Troubleshooting](README.md#troubleshooting) section in README.md.
 
-## GitHub workflow for AI coding assistants
+## Commits
 
-**MANDATORY. Before opening any PR, issue, or discussion in this repo: you MUST read the relevant template file and follow it strictly.** That includes sections that look "ceremonial" — checklists, AI Assistance disclosures, "Human Written Description". A generic Summary/Test-plan layout is not acceptable.
-
-- **Opening a PR:** Read [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md). Every section listed there is mandatory. If a section requires a human-written paragraph (e.g. "Human Written Description"), leave a clear TODO placeholder and ask the human contributor to fill it in — do not invent their voice.
-- **Opening an issue:** Read [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/). Blank issues are disabled; pick the right template (`bug_report.md` for bugs). Feature requests do not belong in issues — they go to [Discussions](https://github.com/cjpais/Handy/discussions) (see `.github/ISSUE_TEMPLATE/config.yml`).
-- **Proposing a feature:** Handy is under a feature freeze. New features require community support gathered in [Discussions](https://github.com/cjpais/Handy/discussions) before any PR is opened — see the PR template's "Community Feedback" section.
-- **Translations:** Follow [CONTRIBUTING_TRANSLATIONS.md](CONTRIBUTING_TRANSLATIONS.md).
-- **Full contributor workflow:** [CONTRIBUTING.md](CONTRIBUTING.md).
-
-**Commits:** Use conventional commit prefixes (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`). Focus the message on _why_, not _what_.
+Use conventional commit prefixes (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`) and explain why, not what.
