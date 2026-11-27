@@ -1,11 +1,13 @@
 [package]
-name = "handy"
-version = "0.10.2"
-description = "Handy"
-authors = ["cjpais"]
+name = "talk2me"
+version = "0.1.0"
+description = "Talk2Me: voice dictation that writes for the app you're in"
+authors = ["Talk2Me"]
 edition = "2021"
-license = "MIT"
-default-run = "handy"
+# Talk2Me is proprietary; it includes MIT-licensed code from Handy (see
+# THIRD_PARTY_NOTICES.md).
+license = "LicenseRef-Talk2Me-Proprietary"
+default-run = "talk2me"
 
 [profile.dev]
 incremental = true # Compile your binary in smaller steps.
@@ -19,7 +21,7 @@ members = [".", "crates/*"]
 # The `_lib` suffix may seem redundant but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "handy_app_lib"
+name = "talk2me_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

@@ -32,8 +32,9 @@ const SCHEMA: u32 = 2;
 /// Base URLs tried in order when the Hugging Face download fails. The full
 /// file URL is `{mirror}/{repo_id}/{revision}/{filename}` — the same three
 /// values that form the HF resolve URL, so a mirror is a plain static host.
-/// `scripts/mirror_models.py` populates it from this catalog.
-const MIRRORS: &[&str] = &["https://blob.handy.computer"];
+/// Talk2Me has no mirror of its own yet; add one here (for example an R2 or
+/// S3 bucket filled by `scripts/mirror_models.py`) to survive HF outages.
+const MIRRORS: &[&str] = &[];
 
 /// Handy's list order and onboarding set, keyed by catalog id. Kept from the
 /// previous generator until onboarding moves to the package's recommendations.
@@ -570,12 +571,17 @@ mod tests {
     }
 
     #[test]
-    fn every_offered_model_has_mirror_fallbacks_with_hashes() {
-        // The mirror fallback is the safety net for HF outages and blocked
-        // networks; an offered entry without one silently loses that net.
+    fn mirror_fallbacks_are_well_formed() {
+        // Talk2Me ships without a mirror (`MIRRORS` is empty), so a model may
+        // have no fallback; any fallback that is configured must be pinned.
         for d in CATALOG.iter() {
             let mirrors = mirror_fallbacks(&d.id);
-            assert!(!mirrors.is_empty(), "{}: no mirror fallbacks", d.id);
+            assert_eq!(
+                mirrors.len(),
+                MIRRORS.len(),
+                "{}: one fallback per mirror",
+                d.id
+            );
             for m in &mirrors {
                 assert_eq!(m.sha256.len(), 64, "{}: mirror entry lacks a sha256", d.id);
                 assert!(m.size_bytes > 0, "{}: mirror entry lacks a size", d.id);
@@ -604,7 +610,7 @@ mod tests {
         };
         assert!(
             parse(&ROOT.transcribe_cpp) <= parse(engine),
-            "catalog built for transcribe.cpp {} but Handy links {}",
+            "catalog built for transcribe.cpp {} but Talk2Me links {}",
             ROOT.transcribe_cpp,
             engine
         );
@@ -612,7 +618,7 @@ mod tests {
             if let Some(min) = &m.min_engine {
                 assert!(
                     parse(min) <= parse(engine),
-                    "{} needs transcribe.cpp {min}, Handy links {engine}",
+                    "{} needs transcribe.cpp {min}, Talk2Me links {engine}",
                     m.id
                 );
             }
