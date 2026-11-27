@@ -68,7 +68,8 @@ revoked instantly; that is the trade-off for keys that work forever without a se
 ## Other payment providers
 
 Stripe isn't a merchant of record, so you handle sales tax/VAT yourself (Stripe Tax
-can calculate it). To have a provider handle tax, use Lemon Squeezy, Polar or Paddle:
+can calculate it). To have a provider handle tax, use Polar or Paddle (Lemon Squeezy takes
+no new sign-ups and shuts down on 31 March 2027):
 call `issueKey()` from `src/index.js` in their order webhook or success redirect the
 same way `claim()` does here.
 

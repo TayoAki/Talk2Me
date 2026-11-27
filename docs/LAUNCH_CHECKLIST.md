@@ -14,8 +14,9 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
 - [ ] **you**: Pick a name you can own. Check the trademark and domain for "Talk2Me"
       (it's a common phrase) before printing it on a store page.
 - [ ] **you**: Merchant of record or not. Stripe Payment Links (supported by
-      `license-server/`) make you responsible for sales tax/VAT; Lemon Squeezy,
-      Polar or Paddle handle it for a few percent more. See `license-server/README.md`.
+      `license-server/`) make you responsible for sales tax/VAT; Polar or Paddle
+      handle it for a few percent more. Not Lemon Squeezy: it takes no new sign-ups
+      and shuts down on 31 March 2027. See `license-server/README.md`.
 - [ ] **you**: What the free tier keeps. Currently: after the 14-day trial,
       dictation, history, dictionary and replacements stay free; AI cleanup,
       app styles, snippets and command mode need the license

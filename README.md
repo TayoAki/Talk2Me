@@ -11,7 +11,7 @@ on your computer, AI cleanup can too, and it's a one-time $10 purchase.
 | [`app/src-tauri/crates/talk2me-core/`](app/src-tauri/crates/talk2me-core/) | Talk2Me's dictation logic: app detection, styles, prompts, output guards, snippets, license checks. |
 | [`app/src-tauri/crates/talk2me-license/`](app/src-tauri/crates/talk2me-license/) | The tool that creates the signing keypair and issues license keys. |
 | [`docs/RELEASING.md`](docs/RELEASING.md) | Signing, license keys, updater keys and cutting a release. |
-| [`docs/research/`](docs/research/) | The survey of open-source Wispr Flow alternatives the app was planned from. |
+| [`docs/research/`](docs/research/) | The survey of open-source Wispr Flow alternatives the app was planned from, and [who to sell it to first](docs/research/positioning.md). |
 | [`references/`](references/) | Manifest and fetch script for the reference projects (clones are not committed). |
 
 ## What makes it different
