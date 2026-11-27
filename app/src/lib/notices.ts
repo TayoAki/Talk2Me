@@ -51,6 +51,18 @@ const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
     title: "errors.postProcessFailedTitle",
     explanation: (t) => t("errors.postProcessFailed"),
   },
+  CommandNeedsAi: {
+    title: "errors.commandNeedsAiTitle",
+    explanation: (t) => t("errors.commandNeedsAi"),
+  },
+  CommandFailed: {
+    title: "errors.commandFailedTitle",
+    explanation: (t) => t("errors.commandFailed"),
+  },
+  TrialEnded: {
+    title: "errors.trialEndedTitle",
+    explanation: (t) => t("errors.trialEnded"),
+  },
   FileTranscriptionFailed: {
     title: "errors.fileTranscriptionFailedTitle",
   },

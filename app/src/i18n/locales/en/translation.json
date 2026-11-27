@@ -952,12 +952,18 @@
     "pasteFailed": "Text could not be pasted into the active application.",
     "pasteBlockedElevatedTitle": "Can't Paste into Admin Apps",
     "pasteBlockedElevated": "The active application is running as administrator, so Handy can't paste into it. You can copy the transcript from History.",
-    "postProcessFailedTitle": "Pasted Without Post-Processing",
-    "postProcessFailed": "Post Process didn't finish, so the transcript was pasted as is.",
+    "postProcessFailedTitle": "Pasted Without AI Cleanup",
+    "postProcessFailed": "AI cleanup didn't finish or its result didn't look right, so the transcript was pasted as is.",
     "filePostProcessFailedTitle": "Transcribed Without Post-Processing",
     "filePostProcessFailed": "Post Process didn't finish, so the transcript was saved as is.",
     "fileTranscriptionFailedTitle": "File Transcription Failed",
-    "transcriptionFailedTitle": "Transcription Failed"
+    "transcriptionFailedTitle": "Transcription Failed",
+    "commandNeedsAiTitle": "Command Mode Needs AI",
+    "commandNeedsAi": "Choose an AI provider and model in AI Cleanup settings to edit text by voice.",
+    "commandFailedTitle": "Command Mode Failed",
+    "commandFailed": "The AI request didn't finish, so your text was left unchanged.",
+    "trialEndedTitle": "Your Trial Has Ended",
+    "trialEnded": "Dictation still works. Enter a license key to keep AI cleanup, app styles, snippets and command mode."
   },
   "notices": {
     "errorOne": "{{n}} error",

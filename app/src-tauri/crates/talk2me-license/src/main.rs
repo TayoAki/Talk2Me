@@ -88,7 +88,10 @@ fn run(cli: Cli) -> Result<(), String> {
     match cli.command {
         Command::Keygen { out } => {
             if out.exists() {
-                return Err(format!("{} already exists; not overwriting it", out.display()));
+                return Err(format!(
+                    "{} already exists; not overwriting it",
+                    out.display()
+                ));
             }
             let (secret, public) = issue::generate_keypair();
             let mut options = fs::OpenOptions::new();
@@ -102,7 +105,10 @@ fn run(cli: Cli) -> Result<(), String> {
                 .open(&out)
                 .map_err(|e| format!("can't create {}: {e}", out.display()))?;
             writeln!(file, "{secret}").map_err(|e| e.to_string())?;
-            println!("Secret key written to {} (keep it private and backed up).", out.display());
+            println!(
+                "Secret key written to {} (keep it private and backed up).",
+                out.display()
+            );
             println!("Public key (set TALK2ME_LICENSE_PUBLIC_KEY to this when building releases):");
             println!("{public}");
             Ok(())
@@ -120,9 +126,8 @@ fn run(cli: Cli) -> Result<(), String> {
             let secret_hex = match (secret_file, secret_env) {
                 (Some(path), _) => fs::read_to_string(&path)
                     .map_err(|e| format!("can't read {}: {e}", path.display()))?,
-                (None, Some(var)) => {
-                    std::env::var(&var).map_err(|_| format!("environment variable {var} is not set"))?
-                }
+                (None, Some(var)) => std::env::var(&var)
+                    .map_err(|_| format!("environment variable {var} is not set"))?,
                 (None, None) => return Err("pass --secret-file or --secret-env".into()),
             };
             let secret = issue::parse_secret_key(&secret_hex)
@@ -143,10 +148,7 @@ fn run(cli: Cli) -> Result<(), String> {
             license::verify(&key, &secret.verifying_key(), &[])
                 .map_err(|e| format!("issued key failed its own check: {}", e.as_str()))?;
             if json {
-                println!(
-                    "{}",
-                    serde_json::json!({ "key": key, "payload": payload })
-                );
+                println!("{}", serde_json::json!({ "key": key, "payload": payload }));
             } else {
                 println!("{key}");
             }

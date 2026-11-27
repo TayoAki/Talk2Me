@@ -14,6 +14,7 @@ mod helpers;
 mod input;
 mod language_detection;
 mod languages;
+mod licensing;
 mod llm_client;
 mod managers;
 mod memory;
@@ -27,6 +28,7 @@ mod secure_input;
 mod settings;
 mod shortcut;
 mod signal_handle;
+mod smart;
 mod system_languages;
 mod transcription_coordinator;
 mod transcription_hook;
@@ -821,6 +823,16 @@ pub fn run(cli_args: CliArgs) {
             notices::get_active_notices,
             notices::dismiss_notice,
             notices::dismiss_overlay_notice,
+            commands::talk2me::change_smart_formatting_setting,
+            commands::talk2me::change_share_window_titles_setting,
+            commands::talk2me::set_category_style,
+            commands::talk2me::set_app_rules,
+            commands::talk2me::set_snippets,
+            commands::talk2me::set_text_replacements,
+            commands::talk2me::detect_active_app,
+            licensing::get_license_status,
+            licensing::activate_license,
+            licensing::remove_license,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,

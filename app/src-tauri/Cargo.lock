@@ -2570,6 +2570,7 @@ dependencies = [
  "symphonia",
  "symphonia-adapter-libopus",
  "sys-locale",
+ "talk2me-core",
  "tauri",
  "tauri-build",
  "tauri-nspanel",

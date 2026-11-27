@@ -42,6 +42,8 @@ or only filler, return an empty string.";
 #[derive(Debug, Clone, Default)]
 pub struct CleanupInput<'a> {
     pub transcript: &'a str,
+    /// Base rules replacing [`CLEANUP_RULES`], when the user edited them.
+    pub rules: Option<&'a str>,
     pub style: Option<&'a ResolvedStyle>,
     pub context: Option<&'a ActiveContext>,
     /// Names and terms the speaker uses (the custom word list).
@@ -61,7 +63,12 @@ fn quoted(value: &str) -> String {
 
 /// Builds the cleanup request for one dictation.
 pub fn cleanup_prompt(input: &CleanupInput<'_>) -> ChatPrompt {
-    let mut system = String::from(CLEANUP_RULES);
+    let rules = input
+        .rules
+        .map(str::trim)
+        .filter(|r| !r.is_empty())
+        .unwrap_or(CLEANUP_RULES);
+    let mut system = String::from(rules);
 
     if let Some(style) = input.style {
         system.push_str("\n\nStyle:\n");
@@ -227,6 +234,22 @@ mod tests {
         assert!(prompt
             .system
             .contains("spell it exactly like this: Talk2Me, Kubernetes"));
+    }
+
+    #[test]
+    fn edited_rules_replace_the_defaults() {
+        let prompt = cleanup_prompt(&CleanupInput {
+            transcript: "hi",
+            rules: Some("  Only fix typos.  "),
+            ..Default::default()
+        });
+        assert_eq!(prompt.system, "Only fix typos.");
+        let blank = cleanup_prompt(&CleanupInput {
+            transcript: "hi",
+            rules: Some("   "),
+            ..Default::default()
+        });
+        assert!(blank.system.starts_with("You are a dictation formatter."));
     }
 
     #[test]

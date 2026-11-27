@@ -51,6 +51,12 @@ pub enum NoticeCode {
     PostProcessFailed,
     FileTranscriptionFailed,
     FilePostProcessFailed,
+    /// Command mode needs an AI provider, and none is set up.
+    CommandNeedsAi,
+    /// Command mode's AI request failed, so nothing was pasted.
+    CommandFailed,
+    /// The trial ended; Pro features are off until a license is entered.
+    TrialEnded,
 }
 
 impl NoticeCode {
@@ -65,8 +71,12 @@ impl NoticeCode {
             | Self::RecordingFailed
             | Self::ModelLoadFailed
             | Self::NoModelSelected
-            | Self::FileTranscriptionFailed => NoticeLevel::Error,
-            Self::PostProcessFailed | Self::FilePostProcessFailed => NoticeLevel::Warning,
+            | Self::FileTranscriptionFailed
+            | Self::CommandNeedsAi
+            | Self::CommandFailed => NoticeLevel::Error,
+            Self::PostProcessFailed | Self::FilePostProcessFailed | Self::TrialEnded => {
+                NoticeLevel::Warning
+            }
         }
     }
 
@@ -85,6 +95,9 @@ impl NoticeCode {
             Self::PostProcessFailed => &strings.post_process_failed_title,
             Self::FileTranscriptionFailed => &strings.file_transcription_failed_title,
             Self::FilePostProcessFailed => &strings.file_post_process_failed_title,
+            Self::CommandNeedsAi => &strings.command_needs_ai_title,
+            Self::CommandFailed => &strings.command_failed_title,
+            Self::TrialEnded => &strings.trial_ended_title,
         }
     }
 }

@@ -164,6 +164,102 @@ fn paste_via_clipboard(
     })
 }
 
+/// Longest wait for the focused app to answer a copy request.
+const COPY_TIMEOUT: Duration = Duration::from_millis(450);
+
+/// Copies the focused app's selection and returns it, leaving the user's
+/// clipboard as it was. Returns `None` when nothing is selected.
+///
+/// A marker is put on the clipboard first, so an app that ignores the copy
+/// (nothing selected) is told apart from one that copies text identical to
+/// what the clipboard already held.
+pub fn capture_selection(app_handle: &AppHandle) -> Option<String> {
+    let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let clipboard = app_handle.clipboard();
+    let saved_text = clipboard.read_text().ok().filter(|t| !t.is_empty());
+    let saved_image = if saved_text.is_none() {
+        clipboard.read_image().ok().map(|image| image.to_owned())
+    } else {
+        None
+    };
+
+    let marker = format!(
+        "\u{2063}talk2me-selection-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or_default()
+    );
+    if let Err(e) = write_text_to_clipboard(app_handle, &marker) {
+        log::warn!("Could not prepare the clipboard to read the selection: {e}");
+        return None;
+    }
+
+    #[cfg(target_os = "linux")]
+    let sent = try_send_copy_combo_linux();
+    #[cfg(not(target_os = "linux"))]
+    let sent = false;
+    let sent = sent || with_enigo(app_handle, |enigo| input::send_copy_ctrl_c(enigo, 60)).is_ok();
+
+    let mut selection = None;
+    if sent {
+        let deadline = std::time::Instant::now() + COPY_TIMEOUT;
+        while std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(25));
+            match clipboard.read_text() {
+                Ok(text) if text != marker => {
+                    selection = Some(text);
+                    break;
+                }
+                _ => {}
+            }
+        }
+    } else {
+        log::warn!("Could not send the copy keys to read the selection");
+    }
+
+    if let Some(text) = saved_text {
+        let _ = write_text_to_clipboard(app_handle, &text);
+    } else if let Some(image) = saved_image {
+        let _ = clipboard.write_image(&image);
+    } else {
+        let _ = clipboard.clear();
+    }
+
+    selection.filter(|text| !text.trim().is_empty())
+}
+
+/// Sends Ctrl+C with the first Linux-native tool that works, like
+/// [`try_send_key_combo_linux`] does for paste.
+#[cfg(target_os = "linux")]
+fn try_send_copy_combo_linux() -> bool {
+    let attempts: Vec<(&str, Vec<&str>)> = if is_wayland() {
+        let mut v = Vec::new();
+        if !is_kde_wayland() && !is_gnome_wayland() && is_wtype_available() {
+            v.push(("wtype", vec!["-M", "ctrl", "-k", "c", "-m", "ctrl"]));
+        }
+        if is_dotool_available() {
+            v.push(("sh", vec!["-c", "echo key ctrl+c | dotool"]));
+        }
+        v
+    } else if is_xdotool_available() {
+        vec![("xdotool", vec!["key", "--clearmodifiers", "ctrl+c"])]
+    } else {
+        Vec::new()
+    };
+    for (program, args) in attempts {
+        match Command::new(program).args(&args).output() {
+            Ok(output) if output.status.success() => return true,
+            Ok(output) => log::warn!(
+                "{program} could not send the copy keys: {}",
+                String::from_utf8_lossy(&output.stderr)
+            ),
+            Err(e) => log::warn!("{program} could not run: {e}"),
+        }
+    }
+    false
+}
+
 /// Sends the paste key combination with the first Linux-native tool that works.
 /// A tool that is installed but fails (ydotool without its daemon, wtype on a
 /// compositor without the virtual-keyboard protocol) hands over to the next one.
