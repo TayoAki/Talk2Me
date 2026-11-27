@@ -122,6 +122,85 @@ edition at $99–$149 with setup included.
 
 ---
 
+## Should Talk2Me also write documents, meeting notes or run a CRM?
+
+This was a follow-up question, checked on 27 November 2026. The prices below come from search results and
+third-party pricing pages, not from each vendor's own page, so confirm them before quoting.
+
+| Idea | Verdict | Why |
+| --- | --- | --- |
+| **Templates: speak, get a formatted document** (follow-up email, call notes, intake memo, PR description) | **Yes. Build it after the translation mode** | Fits the app, offline and $10. See below |
+| Meeting recording and summaries | **No, not now** | Wispr Flow, free tools and consent laws, below |
+| A simple CRM | **No** | Hosting, liability, and free incumbents, below |
+| Speed-to-lead (instant replies to new leads) | **No** | A 24/7 server product, below |
+
+**Meeting recording and summaries:**
+
+- **Wispr Flow launched Notetaker on 5 August 2026.** It records without a bot, writes notes on decisions and
+  assigned work, and is coming to Windows
+  ([Wispr](https://wisprflow.ai/post/wispr-flow-notetaker),
+  [9to5Mac](https://9to5mac.com/2026/08/05/wispr-flow-takes-on-ai-meeting-assistants-with-notetaker-its-first-product-beyond-dictation/)).
+- **Free or cheap options are everywhere.**
+  - Granola is $0 or $14 per user a month ([Granola](https://www.granola.ai/pricing)).
+  - Fathom has a free plan ([Claap](https://www.claap.io/blog/fathom-pricing)).
+  - About 50 free open-source apps in [our own survey](all-candidates.csv) already combine dictation and meeting
+    notes.
+- **Consent law.** About 12 US states need every party's consent to record, and a cross-state call generally
+  follows the strictest rule ([Justia](https://justia.com/50-state-surveys/recording-phone-calls-and-conversations),
+  [RecordingLaw](https://recordinglaw.com/united-states-recording-laws/)).
+- **It is a large build.** It needs system-audio capture on three operating systems, speaker labels, and
+  summaries of hour-long transcripts on a small model.
+
+**A simple CRM:**
+
+- **$10 once can't pay for running servers forever.** A CRM needs sync, backups and uptime.
+- **It holds other people's personal data.** Breaches, privacy requests and security questionnaires follow. Law
+  intake adds client confidentiality.
+- **Buyers already have one, and the company picks it.** HubSpot's CRM is free for 2 users and 1,000 contacts
+  ([HubSpot](https://www.hubspot.com/pricing/crm)). Law firms pay $150–$400 a month for Lawmatics
+  ([TrustRadius](https://www.trustradius.com/products/lawmatics/pricing)). Clio's intake add-on is $59–$69 per user
+  a month ([Clio](https://www.clio.com/ie/pricing/)).
+
+**Speed-to-lead:**
+
+- It answers new leads by text or call within minutes, day and night, so it runs on a server, not a desktop app.
+- It needs SMS and phone accounts.
+- GoHighLevel already bundles it from $97 a month, plus usage fees
+  ([Automate the Journey](https://automatethejourney.com/blog/gohighlevel-pricing-plans-2026.html)).
+
+**What to build instead: templates.**
+
+- **How it works:** after a call, the user talks for 30 seconds. Talk2Me fills a saved structure and types the
+  result into whatever app is open: Gmail, HubSpot, Clio, Google Docs, Notion or GitHub. No integrations are needed.
+- **Why it fits:**
+  - **No recording of other people**, so no consent problem.
+  - **Nothing is stored on our servers**, so no CRM liability.
+  - **It runs offline** and fits the $10 price.
+- **The pain is real.** Salesforce's 2024 survey of 5,500 sales staff says non-selling work takes 70% of reps' time
+  ([Salesforce](https://www.salesforce.com/news/stories/sales-ai-statistics-2024/)). That is a vendor's own survey.
+- **It builds on what exists:**
+  - snippets (a spoken trigger picks the template);
+  - app rules (in HubSpot, use "call note"; in GitHub, use "PR description");
+  - command mode;
+  - the output guards.
+- **The guard rule that earns trust:** a template may never invent a fact. Every name, number and date must come from
+  the dictation. Anything not said is left as a visible blank, such as `[next step?]`.
+- **Starter templates:**
+  - Sales follow-up email.
+  - Call note, with the next step and date.
+  - Law intake memo: parties, dates, matter and conflicts to check.
+  - Meeting recap typed from your own summary.
+  - GitHub issue and PR description.
+  - SOAP note. Only with careful claims; see the privacy notes.
+- **It works with the pick.** "Speak Spanish after the call, get the English follow-up email."
+
+**How to test a sales focus against the pick.** Run a third pre-order page next to the translation page: "Talk for 30
+seconds after every call. Talk2Me writes the follow-up email and the CRM note." Use the same $10 price, the same
+refund promise and the same 20-pre-orders-in-30-days pass mark. Sales channels would be r/sales and LinkedIn sales
+creators. Whichever page reaches 20 first becomes the headline.
+
+---
+
 ## Product changes for the pick
 
 In build order. Rough effort is in brackets.
