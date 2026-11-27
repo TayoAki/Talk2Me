@@ -229,10 +229,10 @@ Without these tools, Talk2Me falls back to enigo which may have limited compatib
 
 - You can also trigger Talk2Me externally via Unix signals or the CLI flags, which lets Wayland window managers or other hotkey daemons keep ownership of keybindings:
 
-  | Action                                    | Trigger                                                  |
-  | ----------------------------------------- | -------------------------------------------------------- |
+  | Action                                    | Trigger                                                      |
+  | ----------------------------------------- | ------------------------------------------------------------ |
   | Toggle transcription                      | `pkill -USR2 -n talk2me` or `talk2me --toggle-transcription` |
-  | Toggle transcription with post-processing | `talk2me --toggle-post-process`                            |
+  | Toggle transcription with post-processing | `talk2me --toggle-post-process`                              |
 
   Example Sway config:
 
