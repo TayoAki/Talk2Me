@@ -22,3 +22,20 @@ export const formatModelSize = (sizeMb: number | null | undefined): string => {
 
   return `${formatter.format(sizeMb)} MB`;
 };
+
+/**
+ * A byte count in decimal units (1 GB = 10^9 bytes), as download pages and
+ * operating systems show file sizes: "1.1 GB", "450 MB".
+ */
+export const formatBytes = (bytes: number, locale?: string): string => {
+  const gb = bytes / 1e9;
+  if (gb >= 1) {
+    return `${new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(gb)} GB`;
+  }
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(
+    Math.max(0, bytes) / 1e6,
+  )} MB`;
+};

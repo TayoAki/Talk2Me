@@ -7,6 +7,11 @@ import {
 } from "@/bindings";
 import type { ModelOption } from "./types";
 import type { DropdownOption } from "../../ui/Dropdown";
+import {
+  LOCAL_AI_PROVIDER_ID,
+  RECOMMENDED_LOCAL_MODEL,
+  useLocalAiStore,
+} from "@/stores/localAiStore";
 
 type PostProcessProviderState = {
   providerOptions: DropdownOption[];
@@ -14,6 +19,8 @@ type PostProcessProviderState = {
   selectedProvider: PostProcessProvider | undefined;
   isCustomProvider: boolean;
   isAppleProvider: boolean;
+  /** Talk2Me Local AI: no key, no base URL, models come from its own card. */
+  isLocalProvider: boolean;
   appleIntelligenceUnavailable: boolean;
   baseUrl: string;
   handleBaseUrlChange: (value: string) => void;
@@ -65,6 +72,7 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
   }, [providers, selectedProviderId]);
 
   const isAppleProvider = selectedProvider?.id === APPLE_PROVIDER_ID;
+  const isLocalProvider = selectedProvider?.id === LOCAL_AI_PROVIDER_ID;
   const [appleIntelligenceUnavailable, setAppleIntelligenceUnavailable] =
     useState(false);
 
@@ -100,6 +108,19 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
 
       await setPostProcessProvider(providerId);
 
+      // Local AI lists its own models; pick one that's on disk if none is set.
+      if (providerId === LOCAL_AI_PROVIDER_ID) {
+        const current = settings?.post_process_models?.[providerId] ?? "";
+        const local = useLocalAiStore.getState().status?.models ?? [];
+        const onDisk = local.filter((m) => m.downloaded);
+        const pick =
+          onDisk.find((m) => m.id === RECOMMENDED_LOCAL_MODEL) ?? onDisk[0];
+        if (!current && pick) {
+          void updatePostProcessModel(providerId, pick.id);
+        }
+        return;
+      }
+
       // Auto-fetch available models for the new provider so the model dropdown
       // reflects what's actually valid. Without this, a stale model value from
       // a previous provider/base_url can persist and silently 404 at runtime.
@@ -120,6 +141,7 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
       selectedProviderId,
       setPostProcessProvider,
       fetchPostProcessModels,
+      updatePostProcessModel,
       providers,
       settings,
     ],
@@ -182,9 +204,14 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
   );
 
   const handleRefreshModels = useCallback(() => {
-    if (isAppleProvider) return;
+    if (isAppleProvider || isLocalProvider) return;
     void fetchPostProcessModels(selectedProviderId);
-  }, [fetchPostProcessModels, isAppleProvider, selectedProviderId]);
+  }, [
+    fetchPostProcessModels,
+    isAppleProvider,
+    isLocalProvider,
+    selectedProviderId,
+  ]);
 
   const availableModelsRaw = postProcessModelOptions[selectedProviderId] || [];
 
@@ -236,6 +263,7 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
     selectedProvider,
     isCustomProvider,
     isAppleProvider,
+    isLocalProvider,
     appleIntelligenceUnavailable,
     baseUrl,
     handleBaseUrlChange,

@@ -179,12 +179,8 @@
       "tapAgain": "Naciśnij <keys/> ponownie, gdy skończysz.",
       "watch": "Patrz na notatkę.",
       "changeKeys": "Zmień skrót, {{keys}}",
-      "doneHold": "Piątka! Tak działa przytrzymanie.",
       "doneHoldNext": "Teraz sposób bez rąk.",
-      "doneTap": "Piątka! Tak działa naciśnięcie.",
       "doneTapNext": "Teraz spróbuj przytrzymać je podczas mówienia.",
-      "giveFive": "Udało się! Przybij piątkę",
-      "highFive": "Piątka",
       "slowLine": "{{name}} potrzebował na tym komputerze: {{wait}}. <faster>Wypróbuj szybszy model</faster>",
       "nothingTyped": "Hmm, nic się nie pojawiło.",
       "nothingTypedSub": "Najpierw kliknij w notatkę, a potem spróbuj jeszcze raz.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me jest teraz na pasku menu. Przytrzymaj lub naciśnij <keys/> w dowolnej aplikacji, aby mówić.",
       "subTray": "Talk2Me jest teraz w zasobniku systemowym. Przytrzymaj lub naciśnij <keys/> w dowolnej aplikacji, aby mówić.",
       "hint": "Możesz to później zmienić w Ustawieniach",
-      "highFiveLabel": "Piątka",
       "atLogin": "Uruchamiaj Talk2Me po zalogowaniu",
       "finish": "Gotowe",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Skrót klawiszowy"
-      },
       "api": {
         "title": "API",
         "provider": {

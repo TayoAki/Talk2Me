@@ -179,12 +179,8 @@
       "tapAgain": "Až domluvíte, klepněte na <keys/> znovu.",
       "watch": "Sledujte poznámku.",
       "changeKeys": "Změnit zkratku, {{keys}}",
-      "doneHold": "Plácnem si! Tohle bylo podržení.",
       "doneHoldNext": "Teď to bez rukou.",
-      "doneTap": "Plácnem si! Tohle bylo klepnutí.",
       "doneTapNext": "Teď to zkuste s podržením, zatímco mluvíte.",
-      "giveFive": "Povedlo se! Plácněte si",
-      "highFive": "Plácnout si",
       "slowLine": "{{name}} to na tomto počítači trvalo {{wait}}. <faster>Zkuste rychlejší model</faster>",
       "nothingTyped": "Hmm, nic se nenapsalo.",
       "nothingTypedSub": "Nejdřív klikněte do poznámky a zkuste to znovu.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me je teď na řádku nabídek. Podržte nebo klepněte na <keys/> v jakékoli aplikaci a mluvte.",
       "subTray": "Talk2Me je teď v oznamovací oblasti. Podržte nebo klepněte na <keys/> v jakékoli aplikaci a mluvte.",
       "hint": "Tohle můžete později změnit v Nastavení",
-      "highFiveLabel": "Plácnout si",
       "atLogin": "Spustit Talk2Me po přihlášení",
       "finish": "Hotovo",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Klávesová zkratka"
-      },
       "api": {
         "title": "API",
         "provider": {

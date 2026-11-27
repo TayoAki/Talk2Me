@@ -10,6 +10,7 @@ export type OnboardingStep =
   | "welcome"
   | "permissions"
   | "model"
+  | "ai"
   | "demo"
   | "try"
   | "done";
@@ -18,10 +19,15 @@ export const STEP_ORDER: OnboardingStep[] = [
   "welcome",
   "permissions",
   "model",
+  "ai",
   "demo",
   "try",
   "done",
 ];
+
+/** How AI cleanup was set up on the AI step; null until it's answered. */
+export type AiChoice = "local" | "ownKey" | "skip";
+const AI_CHOICES: AiChoice[] = ["local", "ownKey", "skip"];
 
 /** What the flow remembers between screens, and across a relaunch. */
 interface Persisted {
@@ -41,8 +47,10 @@ interface Persisted {
   lessons: { hold: boolean; tap: boolean };
   /** Set when All set's panel jumps back to a screen; continuing returns here. */
   returnTo: OnboardingStep | null;
-  /** Start Handy at login: set on All set, saved when they finish. */
+  /** Start Talk2Me at login: set on All set, saved when they finish. */
   atLogin: boolean;
+  /** The AI step's answer; "local" downloads offline AI in the background. */
+  aiChoice: AiChoice | null;
 }
 
 interface OnboardingState extends Persisted {
@@ -70,6 +78,7 @@ const fresh = (): Persisted => ({
   lessons: { hold: false, tap: false },
   returnTo: null,
   atLogin: true,
+  aiChoice: null,
 });
 
 const isStringList = (v: unknown): v is string[] =>
@@ -104,6 +113,10 @@ const load = (): Persisted => {
         (v) => v === null || STEP_ORDER.includes(v as OnboardingStep),
       ),
       atLogin: pick("atLogin", isBool),
+      aiChoice: pick(
+        "aiChoice",
+        (v) => v === null || AI_CHOICES.includes(v as AiChoice),
+      ),
       lessons: pick(
         "lessons",
         (v) =>
@@ -131,6 +144,7 @@ const save = (state: OnboardingState) => {
     lessons: state.lessons,
     returnTo: state.returnTo,
     atLogin: state.atLogin,
+    aiChoice: state.aiChoice,
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));

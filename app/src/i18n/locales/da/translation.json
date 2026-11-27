@@ -179,12 +179,8 @@
       "tapAgain": "Tryk på <keys/> igen, når du er færdig.",
       "watch": "Se på noten.",
       "changeKeys": "Skift din genvej, {{keys}}",
-      "doneHold": "Highfive! Det var at holde nede.",
       "doneHoldNext": "Nu til den håndfri måde.",
-      "doneTap": "Highfive! Det var at trykke.",
       "doneTapNext": "Prøv nu at holde dem nede, mens du taler.",
-      "giveFive": "Du fik det til! Highfive",
-      "highFive": "Highfive",
       "slowLine": "{{name}} brugte {{wait}} på denne computer. <faster>Prøv en hurtigere model</faster>",
       "nothingTyped": "Hmm, der kom ikke noget.",
       "nothingTypedSub": "Klik først ind i noten, og prøv så igen.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me ligger nu i din menulinje. Hold eller tryk på <keys/> i en vilkårlig app for at tale.",
       "subTray": "Talk2Me ligger nu i dit meddelelsesområde. Hold eller tryk på <keys/> i en vilkårlig app for at tale.",
       "hint": "Du kan ændre disse senere i Indstillinger",
-      "highFiveLabel": "Highfive",
       "atLogin": "Start Talk2Me, når jeg logger ind",
       "finish": "Færdig",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Genvejstast"
-      },
       "api": {
         "title": "API",
         "provider": {

@@ -20,7 +20,42 @@ import { ApiKeyField } from "../PostProcessingSettingsApi/ApiKeyField";
 import { ModelSelect } from "../PostProcessingSettingsApi/ModelSelect";
 import { usePostProcessProviderState } from "../PostProcessingSettingsApi/usePostProcessProviderState";
 import { ShortcutInput } from "../ShortcutInput";
+import { PostProcessingToggle } from "../PostProcessingToggle";
 import { useSettings } from "../../../hooks/useSettings";
+import { useLocalAiStore } from "@/stores/localAiStore";
+import { LocalAiCard, useLocalModelInUse } from "./LocalAiCard";
+
+/** The Model row when Local AI is the provider: which local model it uses. */
+const LocalAiModelRow: React.FC = () => {
+  const { t } = useTranslation();
+  const status = useLocalAiStore((s) => s.status);
+  const modelId = useLocalModelInUse();
+  const model = status?.models.find((m) => m.id === modelId);
+
+  let text: string;
+  if (!modelId) text = t("settings.postProcessing.localAi.noModel");
+  else if (model && !model.downloaded)
+    text = t("settings.postProcessing.localAi.modelMissing", {
+      name: model.name,
+    });
+  else text = model?.name ?? modelId;
+
+  return (
+    <SettingContainer
+      title={t("settings.postProcessing.api.model.title")}
+      description={t("settings.postProcessing.localAi.modelDescription")}
+      descriptionMode="tooltip"
+      layout="horizontal"
+      grouped={true}
+    >
+      <p
+        className={`text-sm ${model?.downloaded ? "font-semibold" : "text-ink-3"}`}
+      >
+        {text}
+      </p>
+    </SettingContainer>
+  );
+};
 
 const PostProcessingSettingsApiComponent: React.FC = () => {
   const { t } = useTranslation();
@@ -50,6 +85,8 @@ const PostProcessingSettingsApiComponent: React.FC = () => {
             {t("settings.postProcessing.api.appleIntelligence.unavailable")}
           </Alert>
         ) : null
+      ) : state.isLocalProvider ? (
+        <LocalAiModelRow />
       ) : (
         <>
           {state.isCustomProvider && (
@@ -134,7 +171,7 @@ const PostProcessingSettingsApiComponent: React.FC = () => {
         </>
       )}
 
-      {!state.isAppleProvider && (
+      {!state.isAppleProvider && !state.isLocalProvider && (
         <SettingContainer
           title={t("settings.postProcessing.api.model.title")}
           description={
@@ -464,15 +501,29 @@ PostProcessingSettingsPrompts.displayName = "PostProcessingSettingsPrompts";
 
 export const PostProcessingSettings: React.FC = () => {
   const { t } = useTranslation();
+  const { getSetting } = useSettings();
+  const cleanupOn = getSetting("post_process_enabled") ?? false;
 
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
-      <SettingsGroup title={t("settings.postProcessing.hotkey.title")}>
+      <SettingsGroup
+        title={t("settings.postProcessing.cleanup.title")}
+        description={t("settings.postProcessing.cleanup.description")}
+      >
+        <PostProcessingToggle descriptionMode="tooltip" grouped={true} />
         <ShortcutInput
           shortcutId="transcribe_with_post_process"
           descriptionMode="tooltip"
           grouped={true}
+          disabled={!cleanupOn}
         />
+      </SettingsGroup>
+
+      <SettingsGroup
+        title={t("settings.postProcessing.localAi.title")}
+        description={t("settings.postProcessing.localAi.description")}
+      >
+        <LocalAiCard />
       </SettingsGroup>
 
       <SettingsGroup title={t("settings.postProcessing.api.title")}>

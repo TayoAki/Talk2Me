@@ -179,12 +179,8 @@
       "tapAgain": "Appuyez à nouveau sur <keys/> quand vous avez terminé.",
       "watch": "Regardez la note.",
       "changeKeys": "Modifier votre raccourci, {{keys}}",
-      "doneHold": "Tope là ! Ça, c'était en maintenant.",
       "doneHoldNext": "Place à la méthode mains libres.",
-      "doneTap": "Tope là ! Ça, c'était en appuyant.",
       "doneTapNext": "Essayez maintenant de les maintenir enfoncées pendant que vous parlez.",
-      "giveFive": "Bien joué ! Tope là",
-      "highFive": "Tope là",
       "slowLine": "{{name}} a mis {{wait}} sur cet ordinateur. <faster>Essayer un modèle plus rapide</faster>",
       "nothingTyped": "Hmm, rien n'est arrivé.",
       "nothingTypedSub": "Cliquez d'abord dans la note, puis réessayez.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me est maintenant dans votre barre des menus. Maintenez ou appuyez sur <keys/> dans n'importe quelle app pour parler.",
       "subTray": "Talk2Me est maintenant dans votre zone de notification. Maintenez ou appuyez sur <keys/> dans n'importe quelle app pour parler.",
       "hint": "Vous pourrez modifier tout cela plus tard dans les Paramètres",
-      "highFiveLabel": "Tope là",
       "atLogin": "Lancer Talk2Me à l'ouverture de ma session",
       "finish": "Terminé",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Raccourci clavier"
-      },
       "api": {
         "title": "API",
         "provider": {

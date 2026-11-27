@@ -243,6 +243,103 @@ fn lowercase_first_word(text: &str) -> String {
     first.unwrap_or_default() + chars.as_str()
 }
 
+/// Greetings that open an email ("Hi Sam,").
+const GREETINGS: &[&str] = &[
+    "hi",
+    "hello",
+    "hey",
+    "dear",
+    "good morning",
+    "good afternoon",
+];
+/// Sign-offs that close one ("Best, Ana").
+const SIGN_OFFS: &[&str] = &[
+    "best regards",
+    "kind regards",
+    "warm regards",
+    "many thanks",
+    "thanks again",
+    "thank you",
+    "regards",
+    "best",
+    "thanks",
+    "cheers",
+    "sincerely",
+    "talk soon",
+];
+
+/// Whether `word` looks like a name: capitalized letters, apostrophes or hyphens.
+fn is_name_word(word: &str) -> bool {
+    let mut chars = word.chars();
+    chars.next().is_some_and(char::is_uppercase)
+        && chars.all(|c| c.is_alphabetic() || c == '\'' || c == '-')
+}
+
+/// Puts a dictated greeting and sign-off on their own lines, as an email
+/// client would show them: "Hi Sam, thanks for... Best, Ana" becomes
+/// "Hi Sam,\n\nThanks for...\n\nBest,\nAna". Text that already has line
+/// breaks is left alone.
+pub fn format_email_layout(text: &str) -> String {
+    let text = text.trim();
+    if text.contains('\n') || text.is_empty() {
+        return text.to_string();
+    }
+    let mut body = text.to_string();
+    let mut head = String::new();
+    let mut tail = String::new();
+
+    // Greeting: "<greeting> <Name...>," then the rest.
+    let lower = body.to_lowercase();
+    if let Some(greeting) = GREETINGS
+        .iter()
+        .find(|g| lower.starts_with(*g) && lower[g.len()..].starts_with([' ', ',']))
+    {
+        if let Some(comma) = body.find(',') {
+            let name_part = body[greeting.len()..comma].trim();
+            let names_ok = name_part.split_whitespace().count() <= 3
+                && name_part.split_whitespace().all(is_name_word);
+            if names_ok && comma + 1 < body.len() {
+                head = body[..=comma].trim().to_string();
+                let rest = body[comma + 1..].trim_start();
+                let mut chars = rest.chars();
+                body = match chars.next() {
+                    Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                    None => String::new(),
+                };
+            }
+        }
+    }
+
+    // Sign-off: "... . <sign-off>, <Name>[.]" at the end.
+    let trimmed = body.trim_end_matches('.').to_string();
+    if let Some(comma) = trimmed.rfind(',') {
+        let name = trimmed[comma + 1..].trim();
+        let before = &trimmed[..comma];
+        let names_ok = !name.is_empty()
+            && name.split_whitespace().count() <= 3
+            && name.split_whitespace().all(is_name_word);
+        if names_ok {
+            let before_lower = before.to_lowercase();
+            if let Some(sign_off) = SIGN_OFFS.iter().find(|s| {
+                before_lower.ends_with(*s)
+                    && before[..before.len() - s.len()]
+                        .trim_end()
+                        .ends_with(['.', '!', '?'])
+            }) {
+                let start = before.len() - sign_off.len();
+                tail = format!("{},\n{}", before[start..].trim(), name);
+                body = before[..start].trim_end().to_string();
+            }
+        }
+    }
+
+    [head, body, tail]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
 /// A user rule mapping apps to a category. `pattern` is matched,
 /// case-insensitively, against the app name, app id and window title.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -698,6 +795,37 @@ mod tests {
             StylePreset::Verbatim
         );
         assert_eq!(default_category_styles().len(), AppCategory::ALL.len());
+    }
+
+    #[test]
+    fn email_layout_separates_greeting_and_sign_off() {
+        assert_eq!(
+            format_email_layout(
+                "Hi Sam, thanks for sending the contract over. I'll review it tonight. Best, Ana."
+            ),
+            "Hi Sam,\n\nThanks for sending the contract over. I'll review it tonight.\n\nBest,\nAna"
+        );
+        assert_eq!(
+            format_email_layout("Dear Dr Lee, the results are in. Kind regards, Mary Jane Smith"),
+            "Dear Dr Lee,\n\nThe results are in.\n\nKind regards,\nMary Jane Smith"
+        );
+        // A bare "Hi," still opens the email; lowercase words after it don't.
+        assert_eq!(
+            format_email_layout("Hi, I wanted to check in."),
+            "Hi,\n\nI wanted to check in."
+        );
+        assert_eq!(
+            format_email_layout("Hey there, quick question."),
+            "Hey there, quick question."
+        );
+        // A sentence that ends with "thanks, everyone" isn't a sign-off without a name.
+        assert_eq!(
+            format_email_layout("Great work. Thanks, everyone."),
+            "Great work. Thanks, everyone."
+        );
+        // Already laid out: unchanged.
+        let laid_out = "Hi Sam,\n\nSee you.\n\nBest,\nAna";
+        assert_eq!(format_email_layout(laid_out), laid_out);
     }
 
     #[test]

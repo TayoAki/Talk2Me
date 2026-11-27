@@ -179,12 +179,8 @@
       "tapAgain": "İşiniz bitince <keys/> tuşlarına tekrar dokunun.",
       "watch": "Nota göz atın.",
       "changeKeys": "Kısayolunuzu değiştirin, {{keys}}",
-      "doneHold": "Çak bir beşlik! Bu, basılı tutmaydı.",
       "doneHoldNext": "Sıradaki: eller serbest yöntem.",
-      "doneTap": "Çak bir beşlik! Bu, dokunmaydı.",
       "doneTapNext": "Şimdi konuşurken basılı tutmayı deneyin.",
-      "giveFive": "Tamamdır! Çak bir beşlik",
-      "highFive": "Çak bir beşlik",
       "slowLine": "{{name}} bu bilgisayarda {{wait}} sürdü. <faster>Daha hızlı bir model deneyin</faster>",
       "nothingTyped": "Hmm, hiçbir şey yazılmadı.",
       "nothingTypedSub": "Önce nota tıklayın, sonra tekrar deneyin.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me artık menü çubuğunuzda. Konuşmak için herhangi bir uygulamada <keys/> tuşlarını basılı tutun veya dokunun.",
       "subTray": "Talk2Me artık sistem tepsinizde. Konuşmak için herhangi bir uygulamada <keys/> tuşlarını basılı tutun veya dokunun.",
       "hint": "Bunları daha sonra Ayarlar'dan değiştirebilirsiniz",
-      "highFiveLabel": "Çak bir beşlik",
       "atLogin": "Oturum açtığımda Talk2Me'yi başlat",
       "finish": "Bitti",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Kısayol Tuşu"
-      },
       "api": {
         "title": "API",
         "provider": {

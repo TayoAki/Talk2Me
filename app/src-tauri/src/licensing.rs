@@ -12,7 +12,7 @@ use specta::Type;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use talk2me_core::license::{self, Entitlement};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_plugin_store::StoreExt;
 
 const LICENSE_STORE_PATH: &str = "license_store.json";
@@ -97,7 +97,9 @@ pub fn entitlement(app: &AppHandle) -> Entitlement {
 /// first time a Pro feature is refused in this launch.
 pub fn pro_available(app: &AppHandle) -> bool {
     let pro = entitlement(app).pro();
-    if !pro && !TRIAL_NOTICE_SHOWN.swap(true, Ordering::SeqCst) {
+    // Headless runs (--transcribe-file) have no notice store to raise into.
+    let can_notify = app.try_state::<crate::notices::NoticeStore>().is_some();
+    if !pro && can_notify && !TRIAL_NOTICE_SHOWN.swap(true, Ordering::SeqCst) {
         notices::raise_without_overlay(
             app,
             Notice::new(NoticeCode::TrialEnded, NoticeSource::Dictation),

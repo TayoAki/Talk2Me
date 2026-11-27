@@ -179,12 +179,8 @@
       "tapAgain": "Tik nogmaals op <keys/> als je klaar bent.",
       "watch": "Kijk naar de notitie.",
       "changeKeys": "Wijzig je sneltoets, {{keys}}",
-      "doneHold": "High five! Dat was ingedrukt houden.",
       "doneHoldNext": "Nu de handsfree manier.",
-      "doneTap": "Top! Dat was tikken.",
       "doneTapNext": "Probeer ze nu ingedrukt te houden terwijl je praat.",
-      "giveFive": "Gelukt! Geef me een high five",
-      "highFive": "High five",
       "slowLine": "{{name}} deed er {{wait}} over op deze computer. <faster>Probeer een sneller model</faster>",
       "nothingTyped": "Hm, er is niets aangekomen.",
       "nothingTypedSub": "Klik eerst in de notitie en probeer het dan opnieuw.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me staat nu in je menubalk. Houd <keys/> ingedrukt of tik erop in elke app om te praten.",
       "subTray": "Talk2Me staat nu in je systeemvak. Houd <keys/> ingedrukt of tik erop in elke app om te praten.",
       "hint": "Je kunt dit later wijzigen in de instellingen",
-      "highFiveLabel": "High five",
       "atLogin": "Talk2Me starten als ik inlog",
       "finish": "Klaar",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Sneltoets"
-      },
       "api": {
         "title": "API",
         "provider": {

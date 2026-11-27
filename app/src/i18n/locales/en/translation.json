@@ -153,6 +153,33 @@
       "resumeLater": "Pick it again to pick up where it left off",
       "hint": "Downloads while you finish setup"
     },
+    "ai": {
+      "title": "Polish your words with AI",
+      "subtitle": "AI cleanup fixes punctuation, drops filler words and matches the app you're typing in. It's optional, and you can change it later.",
+      "label": "AI cleanup",
+      "recommended": "Recommended",
+      "local": {
+        "title": "Download offline AI",
+        "titleReady": "Use offline AI",
+        "detail": "{{size}}. Runs on this computer: nothing you say leaves it, and there's no API key.",
+        "detailNoSize": "Runs on this computer: nothing you say leaves it, and there's no API key.",
+        "downloading": "Downloading in the background. AI Cleanup in Settings shows its progress.",
+        "ready": "Already downloaded. Talk2Me will use it.",
+        "unavailable": "Not included in this build of Talk2Me."
+      },
+      "ownKey": {
+        "title": "Use my own API key",
+        "detail": "OpenAI, Anthropic, Groq and others. You'll add your key in AI Cleanup when setup is done."
+      },
+      "skip": {
+        "title": "Skip for now",
+        "detail": "Dictation works without it. Turn on AI cleanup any time in Settings."
+      },
+      "downloadContinue": "Download and Continue",
+      "hint": "It downloads in the background, after your speech model",
+      "failedTitle": "Offline AI Didn't Download",
+      "failed": "The download stopped ({{error}}). Try again in Settings → AI Cleanup."
+    },
     "demo": {
       "title": "Talk in any app, with one shortcut",
       "hold": "<0>Click where you’d type.</0> <1>Hold your shortcut and talk.</1> <2>Let go, and your words appear.</2>",
@@ -182,12 +209,12 @@
       "tapAgain": "Tap <keys/> again when you're done.",
       "watch": "Watch the note.",
       "changeKeys": "Change your shortcut, {{keys}}",
-      "doneHold": "High five! That's holding.",
+      "doneHold": "Nice! That's holding.",
       "doneHoldNext": "Next, the hands-free way.",
-      "doneTap": "Up top! That's tapping.",
+      "doneTap": "Got it! That's tapping.",
       "doneTapNext": "Now try holding them while you talk.",
-      "giveFive": "You got it! Give me five",
-      "highFive": "High five",
+      "giveFive": "You've got it!",
+      "highFive": "Let's go",
       "slowLine": "{{name}} took {{wait}} on this computer. <faster>Try a faster model</faster>",
       "nothingTyped": "Hmm, nothing landed.",
       "nothingTypedSub": "Click into the note first, then try again.",
@@ -204,7 +231,7 @@
       "subMac": "Talk2Me's in your menu bar now. Hold or tap <keys/> in any app to talk.",
       "subTray": "Talk2Me's in your system tray now. Hold or tap <keys/> in any app to talk.",
       "hint": "You can change these later in Settings",
-      "highFiveLabel": "High five",
+      "highFiveLabel": "Celebrate",
       "atLogin": "Start Talk2Me when I log in",
       "finish": "Done",
       "panel": {
@@ -635,11 +662,35 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Hotkey"
+      "cleanup": {
+        "title": "Cleanup",
+        "description": "AI cleanup fixes punctuation, removes filler words and formats each dictation for the app you're in. Command mode uses the AI provider below even when cleanup is off."
+      },
+      "localAi": {
+        "title": "Offline AI (no API key)",
+        "description": "Runs a small AI model on this computer. Everything stays here; nothing you say is sent anywhere. The first cleanup after a break takes a few seconds while the model loads, and it unloads after 10 idle minutes to free memory.",
+        "unavailable": "This build of Talk2Me doesn't include offline AI. Choose an API provider below instead.",
+        "loadFailed": "Couldn't check offline AI.",
+        "recommended": "Recommended",
+        "details": "{{size}} · {{license}} license",
+        "loaded": "loaded and ready",
+        "loadsOnUse": "loads on first use",
+        "download": "Download ({{size}})",
+        "cancel": "Cancel",
+        "use": "Use This Model",
+        "inUse": "In use",
+        "delete": "Delete {{name}}",
+        "confirmDelete": "Delete {{size}}",
+        "keep": "Keep",
+        "progress": "Downloading… {{percent}}% ({{done}} of {{total}})",
+        "starting": "Starting the download…",
+        "failed": "Download failed: {{error}}",
+        "noModel": "None yet: download one in Offline AI above",
+        "modelMissing": "{{name}}, not downloaded: download it in Offline AI above",
+        "modelDescription": "Talk2Me Local AI runs the model you chose in Offline AI above. It needs no API key."
       },
       "api": {
-        "title": "API",
+        "title": "AI Provider",
         "provider": {
           "title": "Provider",
           "description": "Select an OpenAI-compatible or Anthropic-compatible provider."
@@ -946,6 +997,7 @@
           "welcome": "Welcome",
           "permissions": "Permissions",
           "model": "Model",
+          "ai": "Offline AI",
           "demo": "Demo",
           "try": "Try it",
           "done": "All set"
@@ -994,7 +1046,7 @@
       },
       "postProcessingToggle": {
         "label": "AI Cleanup",
-        "description": "Clean up each dictation with an AI model: punctuation, filler words and formatting for the app you're in. Turning it on adds AI Cleanup to the sidebar, where you choose a provider and model."
+        "description": "Clean up each dictation with an AI model: punctuation, filler words and formatting for the app you're in. Choose the AI model in AI Cleanup."
       },
       "muteWhileRecording": {
         "label": "Mute While Recording",

@@ -179,12 +179,8 @@
       "tapAgain": "Nhấn <keys/> lần nữa khi bạn nói xong.",
       "watch": "Nhìn vào ghi chú nhé.",
       "changeKeys": "Đổi phím tắt của bạn, {{keys}}",
-      "doneHold": "Đập tay nào! Đó là cách giữ phím.",
       "doneHoldNext": "Tiếp theo, cách rảnh tay.",
-      "doneTap": "Đập tay nào! Đó là cách nhấn phím.",
       "doneTapNext": "Giờ thử giữ phím trong lúc nói nhé.",
-      "giveFive": "Bạn làm được rồi! Đập tay nào",
-      "highFive": "Đập tay",
       "slowLine": "{{name}} mất {{wait}} trên máy tính này. <faster>Thử mô hình nhanh hơn</faster>",
       "nothingTyped": "Ơ, chẳng có gì hiện ra cả.",
       "nothingTypedSub": "Hãy nhấp vào ghi chú trước, rồi thử lại.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me giờ đã ở trên thanh menu. Giữ hoặc nhấn <keys/> trong bất kỳ ứng dụng nào để nói.",
       "subTray": "Talk2Me giờ đã ở trong khay hệ thống. Giữ hoặc nhấn <keys/> trong bất kỳ ứng dụng nào để nói.",
       "hint": "Bạn có thể thay đổi những mục này sau trong Cài đặt",
-      "highFiveLabel": "Đập tay",
       "atLogin": "Khởi động Talk2Me khi tôi đăng nhập",
       "finish": "Xong",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Phím tắt"
-      },
       "api": {
         "title": "API",
         "provider": {

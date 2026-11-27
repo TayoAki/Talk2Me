@@ -85,7 +85,8 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.postProcessing",
     icon: Sparkles,
     component: PostProcessingSettings,
-    enabled: (settings) => settings?.post_process_enabled ?? false,
+    // Always shown: command mode needs a provider even with cleanup off.
+    enabled: () => true,
   },
   debug: {
     labelKey: "sidebar.debug",

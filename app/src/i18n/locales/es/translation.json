@@ -179,12 +179,8 @@
       "tapAgain": "Toca <keys/> de nuevo cuando termines.",
       "watch": "Mira la nota.",
       "changeKeys": "Cambiar tu atajo, {{keys}}",
-      "doneHold": "¡Choca esos cinco! Eso era mantener pulsado.",
       "doneHoldNext": "Ahora, la forma manos libres.",
-      "doneTap": "¡Esos cinco! Eso era tocar.",
       "doneTapNext": "Ahora prueba a mantenerlas pulsadas mientras hablas.",
-      "giveFive": "¡Lo lograste! Choca esos cinco",
-      "highFive": "Choca esos cinco",
       "slowLine": "{{name}} tardó {{wait}} en este equipo. <faster>Prueba un modelo más rápido</faster>",
       "nothingTyped": "Mmm, no llegó nada.",
       "nothingTypedSub": "Haz clic primero en la nota y vuelve a intentarlo.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me ya está en la barra de menús. Mantén pulsado o toca <keys/> en cualquier app para hablar.",
       "subTray": "Talk2Me ya está en la bandeja del sistema. Mantén pulsado o toca <keys/> en cualquier app para hablar.",
       "hint": "Puedes cambiar esto más tarde en Configuración",
-      "highFiveLabel": "Choca esos cinco",
       "atLogin": "Iniciar Talk2Me al iniciar sesión",
       "finish": "Listo",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Tecla de acceso rápido"
-      },
       "api": {
         "title": "API",
         "provider": {

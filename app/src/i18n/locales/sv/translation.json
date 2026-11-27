@@ -179,12 +179,8 @@
       "tapAgain": "Tryck på <keys/> igen när du är klar.",
       "watch": "Titta på anteckningen.",
       "changeKeys": "Ändra din genväg, {{keys}}",
-      "doneHold": "Femman! Så fungerar det att hålla in.",
       "doneHoldNext": "Nu till det handsfree-sättet.",
-      "doneTap": "Klappa till! Så fungerar det att trycka.",
       "doneTapNext": "Prova nu att hålla in dem medan du talar.",
-      "giveFive": "Du klarade det! Ge mig en femma",
-      "highFive": "Femman",
       "slowLine": "{{name}} tog {{wait}} på den här datorn. <faster>Prova en snabbare modell</faster>",
       "nothingTyped": "Hmm, ingenting dök upp.",
       "nothingTypedSub": "Klicka i anteckningen först och försök sedan igen.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me finns nu i menyraden. Håll in eller tryck på <keys/> i valfri app för att tala.",
       "subTray": "Talk2Me finns nu i systemfältet. Håll in eller tryck på <keys/> i valfri app för att tala.",
       "hint": "Du kan ändra detta senare i Inställningar",
-      "highFiveLabel": "Femman",
       "atLogin": "Starta Talk2Me när jag loggar in",
       "finish": "Klar",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Snabbkommando"
-      },
       "api": {
         "title": "API",
         "provider": {

@@ -179,12 +179,8 @@
       "tapAgain": "Toque em <keys/> de novo quando terminar.",
       "watch": "Olhe a nota.",
       "changeKeys": "Alterar seu atalho, {{keys}}",
-      "doneHold": "Toca aqui! Isso foi segurar.",
       "doneHoldNext": "Agora, o jeito sem as mãos.",
-      "doneTap": "Toca aqui! Isso foi tocar.",
       "doneTapNext": "Agora tente segurá-las enquanto fala.",
-      "giveFive": "Mandou bem! Toca aqui",
-      "highFive": "Toca aqui",
       "slowLine": "{{name}} levou {{wait}} neste computador. <faster>Experimente um modelo mais rápido</faster>",
       "nothingTyped": "Hmm, nada foi digitado.",
       "nothingTypedSub": "Clique primeiro na nota e tente de novo.",
@@ -201,7 +197,6 @@
       "subMac": "O Talk2Me agora está na barra de menus. Mantenha pressionado ou toque em <keys/> em qualquer app para falar.",
       "subTray": "O Talk2Me agora está na bandeja do sistema. Mantenha pressionado ou toque em <keys/> em qualquer app para falar.",
       "hint": "Você pode alterar isso depois nos Ajustes",
-      "highFiveLabel": "Toca aqui",
       "atLogin": "Abrir o Talk2Me quando eu entrar",
       "finish": "Concluído",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Tecla de atalho"
-      },
       "api": {
         "title": "API",
         "provider": {

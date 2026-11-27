@@ -1,11 +1,19 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { commands, type ChineseScript } from "@/bindings";
 import { useSettings } from "@/hooks/useSettings";
+import { notify } from "@/stores/noticeStore";
+import {
+  RECOMMENDED_LOCAL_MODEL,
+  isDownloading,
+  useLocalAiStore,
+} from "@/stores/localAiStore";
 import {
   STEP_ORDER,
   clearOnboardingProgress,
   useOnboardingStore,
+  type AiChoice,
   type OnboardingStep,
 } from "./onboardingStore";
 import { usePermissions } from "./usePermissions";
@@ -14,6 +22,7 @@ import { isChinese } from "@/lib/utils/languageSuggestions";
 import { Welcome } from "./screens/Welcome";
 import { Permissions } from "./screens/Permissions";
 import { Model } from "./screens/Model";
+import { OfflineAi } from "./screens/OfflineAi";
 import { Demo } from "./screens/Demo";
 import { TryIt } from "./screens/TryIt";
 import { useOsType } from "@/hooks/useOsType";
@@ -29,9 +38,40 @@ interface OnboardingFlowProps {
   preview?: boolean;
   /** The screen a preview opens on. */
   previewStep?: OnboardingStep;
-  /** Called after the last screen, to show Settings. */
-  onComplete: () => void;
+  /**
+   * Called after the last screen, to show Settings; `openAiCleanup` lands on
+   * AI Cleanup (to add an API key, or to watch offline AI download).
+   */
+  onComplete: (next?: { openAiCleanup: boolean }) => void;
 }
+
+/**
+ * Downloads the recommended offline AI model in the background and makes it
+ * the AI cleanup provider, or just uses it if it's already on disk. Keeps
+ * going after onboarding ends; a failure stays in the footer.
+ */
+const startOfflineAi = async (t: TFunction) => {
+  const local = useLocalAiStore.getState();
+  await local.refresh();
+  const { status, pending } = useLocalAiStore.getState();
+  if (!status?.available) return;
+  const model =
+    status.models.find((m) => m.id === RECOMMENDED_LOCAL_MODEL) ??
+    status.models[0];
+  if (!model) return;
+  const error = model.downloaded
+    ? await local.use(model.id)
+    : isDownloading(status, pending)
+      ? null
+      : await local.download(model.id, { useWhenDone: true });
+  if (error) {
+    notify({
+      title: t("onboarding.ai.failedTitle"),
+      detail: t("onboarding.ai.failed", { error }),
+      key: "offline-ai-download",
+    });
+  }
+};
 
 // The backend's chinese_script values for the script picked on Welcome.
 const SCRIPT_SETTING: Record<ChineseScriptChoice, ChineseScript> = {
@@ -46,7 +86,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   previewStep,
   onComplete,
 }) => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const store = useOnboardingStore();
   const { settings, updateSetting } = useSettings();
   const permissions = usePermissions(preview);
@@ -104,6 +144,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       updateSetting("shortcut_activation", "hold_or_toggle");
   }, [preview, activation]);
 
+  // Offline AI downloads once the speech model is in, so the two don't
+  // compete for bandwidth; it carries on in the background from there.
+  const offlineAiStarted = useRef(false);
+  const speechModelReady =
+    !preview && models.downloadState(downloaded).state === "ready";
+  useEffect(() => {
+    if (store.aiChoice !== "local" || !speechModelReady) return;
+    if (offlineAiStarted.current) return;
+    offlineAiStarted.current = true;
+    void startOfflineAi(t);
+  }, [store.aiChoice, speechModelReady]);
+
   // Before first paint so a preview never shows the saved step.
   useLayoutEffect(() => {
     store.reset(preview);
@@ -154,7 +206,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       await updateSetting("autostart_enabled", store.atLogin);
       await commands.completeOnboarding();
     }
-    onComplete();
+    const { status, pending } = useLocalAiStore.getState();
+    onComplete({
+      openAiCleanup:
+        store.aiChoice === "ownKey" ||
+        (store.aiChoice === "local" && isDownloading(status, pending)),
+    });
     // After Settings replaces the flow, so Welcome doesn't flash.
     if (!preview) clearOnboardingProgress();
   };
@@ -175,6 +232,24 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     ? ({ state: "ready" } as const)
     : models.downloadState(downloaded);
   const modelReady = downloadNow.state === "ready";
+
+  const chooseAi = (choice: AiChoice) => {
+    if (!preview) {
+      const before = store.aiChoice;
+      if (choice === "ownKey") updateSetting("post_process_enabled", true);
+      else if (before === "ownKey")
+        updateSetting("post_process_enabled", false);
+      // Changed their mind after picking offline AI: stop its download, and
+      // start it again if they pick it once more.
+      if (choice !== "local") {
+        offlineAiStarted.current = false;
+        if (useLocalAiStore.getState().pending)
+          void useLocalAiStore.getState().cancel();
+      }
+    }
+    store.set({ aiChoice: choice });
+    onward();
+  };
 
   const saveLanguages = () => {
     if (preview) return;
@@ -212,6 +287,15 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           models={models}
           onBack={store.returnTo ? () => go(store.returnTo!) : back}
           onChoose={chooseModel}
+        />
+      );
+    case "ai":
+      return (
+        <OfflineAi
+          progress={progress}
+          initial={store.aiChoice}
+          onBack={back}
+          onChoose={chooseAi}
         />
       );
     case "demo":

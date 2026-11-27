@@ -179,12 +179,8 @@
       "tapAgain": "Tippe erneut auf <keys/>, wenn du fertig bist.",
       "watch": "Schau auf die Notiz.",
       "changeKeys": "Tastenkürzel ändern, {{keys}}",
-      "doneHold": "Abklatschen! Das war Halten.",
       "doneHoldNext": "Als Nächstes: freihändig.",
-      "doneTap": "Hoch die Hände! Das war Tippen.",
       "doneTapNext": "Probier jetzt, sie beim Sprechen gedrückt zu halten.",
-      "giveFive": "Geschafft! Gib mir fünf",
-      "highFive": "High Five",
       "slowLine": "{{name}} hat auf diesem Computer {{wait}} gebraucht. <faster>Probier ein schnelleres Modell</faster>",
       "nothingTyped": "Hmm, nichts angekommen.",
       "nothingTypedSub": "Klicke zuerst in die Notiz und versuche es dann erneut.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me ist jetzt in deiner Menüleiste. Halte <keys/> gedrückt oder tippe darauf, um in jeder App zu sprechen.",
       "subTray": "Talk2Me ist jetzt in deinem Infobereich. Halte <keys/> gedrückt oder tippe darauf, um in jeder App zu sprechen.",
       "hint": "Du kannst das später in den Einstellungen ändern",
-      "highFiveLabel": "High Five",
       "atLogin": "Talk2Me beim Anmelden starten",
       "finish": "Fertig",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Tastenkürzel"
-      },
       "api": {
         "title": "API",
         "provider": {

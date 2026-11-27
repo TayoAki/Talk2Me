@@ -1,10 +1,16 @@
+import { useId } from "react";
+
 /** The product name, drawn as text. */
 const PRODUCT_NAME = "Talk2Me";
 
+/** Brand gradient, as in scripts/generate-icons.py. */
+const INDIGO = "#5B5BF6";
+const VIOLET = "#A855F7";
+
 /**
- * Talk2Me's wordmark (the name is kept from Handy, which this app is built
- * on, to avoid churn). It fills `width`; `textLength` keeps it inside the box
- * whichever system font draws it.
+ * Talk2Me's wordmark in the brand gradient (the name is kept from Handy, which
+ * this app is built on, to avoid churn). It fills `width`; `textLength` keeps
+ * it inside the box whichever system font draws it.
  */
 const HandyTextLogo = ({
   width,
@@ -15,6 +21,8 @@ const HandyTextLogo = ({
   height?: number;
   className?: string;
 }) => {
+  // useId has colons, which url(#…) references don't accept everywhere.
+  const gradient = `t2m-wordmark-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
     <svg
       width={width}
@@ -26,20 +34,21 @@ const HandyTextLogo = ({
       role="img"
       aria-label={PRODUCT_NAME}
     >
+      <defs>
+        <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor={INDIGO} />
+          <stop offset="1" stopColor={VIOLET} />
+        </linearGradient>
+      </defs>
       <text
         x="2"
         y="34"
         textLength="176"
         lengthAdjust="spacing"
-        className="logo-primary font-display"
+        className="font-display"
         fontSize="36"
         fontWeight="800"
-        style={{
-          stroke: "var(--color-wordmark-stroke)",
-          strokeWidth: 2.5,
-          strokeLinejoin: "round",
-          paintOrder: "stroke",
-        }}
+        fill={`url(#${gradient})`}
       >
         {PRODUCT_NAME}
       </text>

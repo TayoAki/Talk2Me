@@ -179,12 +179,8 @@
       "tapAgain": "Ketuk <keys/> lagi kalau sudah selesai.",
       "watch": "Perhatikan catatannya.",
       "changeKeys": "Ubah pintasan Anda, {{keys}}",
-      "doneHold": "Tos! Itu cara menahan.",
       "doneHoldNext": "Selanjutnya, cara tanpa tangan.",
-      "doneTap": "Tos! Itu cara mengetuk.",
       "doneTapNext": "Sekarang coba tahan tombolnya sambil bicara.",
-      "giveFive": "Berhasil! Tos dong",
-      "highFive": "Tos",
       "slowLine": "{{name}} butuh {{wait}} di komputer ini. <faster>Coba model yang lebih cepat</faster>",
       "nothingTyped": "Hmm, tidak ada yang masuk.",
       "nothingTypedSub": "Klik dulu ke dalam catatan, lalu coba lagi.",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me kini ada di bilah menu Anda. Tahan atau ketuk <keys/> di aplikasi apa pun untuk bicara.",
       "subTray": "Talk2Me kini ada di baki sistem Anda. Tahan atau ketuk <keys/> di aplikasi apa pun untuk bicara.",
       "hint": "Anda dapat mengubahnya nanti di Pengaturan",
-      "highFiveLabel": "Tos",
       "atLogin": "Jalankan Talk2Me saat saya masuk",
       "finish": "Selesai",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Pintasan"
-      },
       "api": {
         "title": "API",
         "provider": {

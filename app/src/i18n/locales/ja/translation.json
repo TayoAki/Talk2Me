@@ -179,12 +179,8 @@
       "tapAgain": "話し終えたら、もう一度 <keys/> をタップしてください。",
       "watch": "メモを見てみましょう。",
       "changeKeys": "ショートカットを変更、{{keys}}",
-      "doneHold": "ハイタッチ! 押したまま話す方法はバッチリ。",
       "doneHoldNext": "次は、手を使わない方法です。",
-      "doneTap": "イェイ! タップして話す方法もバッチリ。",
       "doneTapNext": "今度は、押したまま話してみましょう。",
-      "giveFive": "できた! ハイタッチ!",
-      "highFive": "ハイタッチ",
       "slowLine": "このコンピューターでは {{name}} に {{wait}} かかりました。<faster>より高速なモデルを試す</faster>",
       "nothingTyped": "あれ、何も入力されませんでした。",
       "nothingTypedSub": "まずメモをクリックしてから、もう一度試してください。",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me はメニューバーにいます。どのアプリでも <keys/> を押したまま、またはタップして話してください。",
       "subTray": "Talk2Me はシステムトレイにいます。どのアプリでも <keys/> を押したまま、またはタップして話してください。",
       "hint": "これらは後から設定で変更できます",
-      "highFiveLabel": "ハイタッチ",
       "atLogin": "ログイン時に Talk2Me を起動する",
       "finish": "完了",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "ショートカット"
-      },
       "api": {
         "title": "API",
         "provider": {

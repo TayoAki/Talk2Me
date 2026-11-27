@@ -143,9 +143,12 @@ fn main() {
                 let verdict = guard::check_cleanup(&protected.text, &tidied, &tokens);
                 let restored =
                     snippets::restore(&tidied, &protected, &library, &Default::default());
-                let shown = style
+                let mut shown = style
                     .preset
                     .finalize(&restored.unwrap_or_else(|| tidied.clone()));
+                if category == talk2me_core::AppCategory::Email {
+                    shown = talk2me_core::style::format_email_layout(&shown);
+                }
                 if verdict.is_ok() {
                     accepted += 1;
                 }

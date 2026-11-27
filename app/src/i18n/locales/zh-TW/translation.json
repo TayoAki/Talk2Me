@@ -179,12 +179,8 @@
       "tapAgain": "說完後再按一次 <keys/>。",
       "watch": "看看備忘錄。",
       "changeKeys": "變更快捷鍵，{{keys}}",
-      "doneHold": "擊掌！這就是按住的用法。",
       "doneHoldNext": "接下來，試試免持的方式。",
-      "doneTap": "擊掌！這就是輕按的用法。",
       "doneTapNext": "現在試試邊說話邊按住。",
-      "giveFive": "你學會了！擊個掌吧",
-      "highFive": "擊掌",
       "slowLine": "{{name}} 在這台電腦上花了 {{wait}}。<faster>試試更快的模型</faster>",
       "nothingTyped": "嗯，什麼都沒有輸入進去。",
       "nothingTypedSub": "請先點一下備忘錄，再試一次。",
@@ -201,7 +197,6 @@
       "subMac": "Talk2Me 現在位於選單列中。在任何應用程式中按住或輕按 <keys/> 即可開口說話。",
       "subTray": "Talk2Me 現在位於系統匣中。在任何應用程式中按住或輕按 <keys/> 即可開口說話。",
       "hint": "之後可以隨時在「設定」中變更",
-      "highFiveLabel": "擊掌",
       "atLogin": "登入時啟動 Talk2Me",
       "finish": "完成",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "快捷鍵"
-      },
       "api": {
         "title": "API",
         "provider": {

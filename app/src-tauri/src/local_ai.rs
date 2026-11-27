@@ -615,9 +615,9 @@ pub fn use_local_ai_model(app: tauri::AppHandle, model_id: String) -> Result<(),
     settings
         .post_process_models
         .insert(LOCAL_AI_PROVIDER_ID.to_string(), m.id.to_string());
-    settings.post_process_enabled = true;
     crate::settings::write_settings(&app, settings);
-    Ok(())
+    // Turn cleanup on the same way the toggle does, so its shortcut registers.
+    crate::shortcut::change_post_process_enabled_setting(app, true)
 }
 
 #[cfg(test)]

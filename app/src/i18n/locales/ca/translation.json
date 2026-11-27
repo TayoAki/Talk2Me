@@ -179,12 +179,8 @@
       "tapAgain": "Torneu a prémer <keys/> quan acabeu.",
       "watch": "Mireu la nota.",
       "changeKeys": "Canvia la drecera, {{keys}}",
-      "doneHold": "Xoqueu-la! Això era mantenir premut.",
       "doneHoldNext": "Ara, la manera sense mans.",
-      "doneTap": "Xoqueu-la! Això era prémer una vegada.",
       "doneTapNext": "Ara proveu de mantenir-les premudes mentre parleu.",
-      "giveFive": "Ho heu aconseguit! Xoqueu-la",
-      "highFive": "Xoqueu-la",
       "slowLine": "{{name}} ha trigat {{wait}} en aquest ordinador. <faster>Proveu un model més ràpid</faster>",
       "nothingTyped": "Mmm, no ha arribat res.",
       "nothingTypedSub": "Feu clic primer a la nota i torneu-ho a provar.",
@@ -201,7 +197,6 @@
       "subMac": "El Talk2Me ja és a la barra de menús. Manteniu premut o premeu <keys/> a qualsevol aplicació per parlar.",
       "subTray": "El Talk2Me ja és a la safata del sistema. Manteniu premut o premeu <keys/> a qualsevol aplicació per parlar.",
       "hint": "Podeu canviar-ho més tard a la configuració",
-      "highFiveLabel": "Xoqueu-la",
       "atLogin": "Inicia el Talk2Me quan entri a la sessió",
       "finish": "Fet",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Drecera de teclat"
-      },
       "api": {
         "title": "API",
         "provider": {

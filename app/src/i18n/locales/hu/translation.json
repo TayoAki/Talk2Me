@@ -179,12 +179,8 @@
       "tapAgain": "Koppints újra: <keys/>, ha végeztél.",
       "watch": "Figyeld a jegyzetet.",
       "changeKeys": "Billentyűparancs módosítása: {{keys}}",
-      "doneHold": "Pacsi! Ez volt a nyomva tartás.",
       "doneHoldNext": "Jöhet a kézmentes mód.",
-      "doneTap": "Csapj bele! Ez volt a koppintás.",
       "doneTapNext": "Most próbáld nyomva tartani beszéd közben.",
-      "giveFive": "Megy ez! Adj egy pacsit!",
-      "highFive": "Pacsi!",
       "slowLine": "{{name}} ezen a számítógépen {{wait}} alatt végzett. <faster>Próbálj gyorsabb modellt</faster>",
       "nothingTyped": "Hmm, nem jelent meg semmi.",
       "nothingTypedSub": "Előbb kattints a jegyzetbe, aztán próbáld újra.",
@@ -201,7 +197,6 @@
       "subMac": "A Talk2Me mostantól a menüsorban van. Bármelyik alkalmazásban tartsd lenyomva vagy koppints: <keys/>, és beszélj.",
       "subTray": "A Talk2Me mostantól a tálcán van. Bármelyik alkalmazásban tartsd lenyomva vagy koppints: <keys/>, és beszélj.",
       "hint": "Ezeket később módosíthatod a Beállításokban",
-      "highFiveLabel": "Pacsi",
       "atLogin": "A Talk2Me indítása bejelentkezéskor",
       "finish": "Kész",
       "panel": {
@@ -628,9 +623,6 @@
       }
     },
     "postProcessing": {
-      "hotkey": {
-        "title": "Billentyűparancs"
-      },
       "api": {
         "title": "API",
         "provider": {

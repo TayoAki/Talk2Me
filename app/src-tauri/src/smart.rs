@@ -264,13 +264,22 @@ pub struct SmartOutput {
     pub notice: Option<NoticeCode>,
 }
 
-fn snippet_variables(app: &AppHandle) -> snippets::Variables {
+fn snippet_variables(app: &AppHandle, library: &[snippets::Snippet]) -> snippets::Variables {
+    let uses_clipboard = library
+        .iter()
+        .any(|s| s.enabled && s.expansion.contains("{clipboard}"));
     let now = chrono::Local::now();
     snippets::Variables {
         date: now.format("%Y-%m-%d").to_string(),
         time: now.format("%H:%M").to_string(),
         weekday: now.format("%A").to_string(),
-        clipboard: app.clipboard().read_text().unwrap_or_default(),
+        // Only read the clipboard when a snippet uses it: on Wayland a read
+        // starts a helper process.
+        clipboard: if uses_clipboard {
+            app.clipboard().read_text().unwrap_or_default()
+        } else {
+            String::new()
+        },
     }
 }
 
@@ -304,7 +313,10 @@ async fn run_dictation(
     if pro {
         if let Some(snippet) = snippets::whole_match(transcript, &settings.snippets) {
             info!("Dictation matched snippet '{}'", snippet.id);
-            let text = snippets::expand_variables(&snippet.expansion, &snippet_variables(app));
+            let text = snippets::expand_variables(
+                &snippet.expansion,
+                &snippet_variables(app, &settings.snippets),
+            );
             return SmartOutput {
                 text,
                 ..Default::default()
@@ -330,7 +342,7 @@ async fn run_dictation(
         }
     };
     let placeholders = protected.placeholder_tokens();
-    let vars = snippet_variables(app);
+    let vars = snippet_variables(app, &settings.snippets);
     let restore_plain = |text: &str| {
         snippets::restore(text, &protected, &settings.snippets, &vars)
             .unwrap_or_else(|| text.to_string())
@@ -357,7 +369,7 @@ async fn run_dictation(
                     match snippets::restore(&text, &protected, &settings.snippets, &vars) {
                         Some(restored) => {
                             let restored = match &resolved_style {
-                                Some(style) => style.preset.finalize(&restored),
+                                Some(style) => style_text(style, &restored, true),
                                 None => restored,
                             };
                             output.ai_text = Some(restored.clone());
@@ -383,13 +395,28 @@ async fn run_dictation(
         None => {
             let plain = restore_plain(&protected.text);
             match &resolved_style {
-                Some(style) => style.preset.apply_light(&plain),
+                Some(style) => style_text(style, &plain, false),
                 None => plain,
             }
         }
     };
     output.text = replacements::apply(&text, &settings.text_replacements);
     output
+}
+
+/// The deterministic part of a style: sentence case after AI cleanup (or the
+/// light preset rules without it), and greeting/sign-off lines in emails.
+fn style_text(style: &style::ResolvedStyle, text: &str, from_ai: bool) -> String {
+    let text = if from_ai {
+        style.preset.finalize(text)
+    } else {
+        style.preset.apply_light(text)
+    };
+    if style.category == style::AppCategory::Email && style.preset != style::StylePreset::Verbatim {
+        style::format_email_layout(&text)
+    } else {
+        text
+    }
 }
 
 /// Runs AI cleanup on `text` and checks the result. Returns the cleaned text
@@ -534,6 +561,25 @@ mod tests {
             .post_process_models
             .insert(provider, "gpt-test".to_string());
         assert!(ai_configured(&settings));
+    }
+
+    #[test]
+    fn emails_get_greeting_and_sign_off_lines() {
+        let email = style::resolve(style::AppCategory::Email, &[]);
+        assert_eq!(
+            style_text(&email, "hi sam, see you soon. best, ana", false),
+            "hi sam, see you soon. best, ana",
+            "lowercase names aren't treated as a layout"
+        );
+        assert_eq!(
+            style_text(&email, "Hi Sam, see you soon. Best, Ana.", true),
+            "Hi Sam,\n\nSee you soon.\n\nBest,\nAna"
+        );
+        let chat = style::resolve(style::AppCategory::WorkChat, &[]);
+        assert_eq!(
+            style_text(&chat, "Hi Sam, see you soon. Best, Ana.", true),
+            "Hi Sam, see you soon. Best, Ana."
+        );
     }
 
     #[test]
