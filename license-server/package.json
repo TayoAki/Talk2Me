@@ -1,0 +1,9 @@
+{
+  "name": "talk2me-license-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/claim.test.mjs",
+    "deploy": "npx wrangler deploy"
+  }
+}
