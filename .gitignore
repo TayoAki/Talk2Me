@@ -1,2 +1,8 @@
 references/repos/
 .DS_Store
+
+# Rust build output for workspace crates
+app/src-tauri/target/
+# Never commit license signing keys
+*.key
+*signing*.key

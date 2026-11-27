@@ -1,0 +1,22 @@
+//! Talk2Me's dictation intelligence, kept free of Tauri so it can be unit
+//! tested and type-checked for every desktop target from any machine.
+//!
+//! - [`context`]: which app the user is dictating into.
+//! - [`style`]: what kind of app that is and how text should look there.
+//! - [`prompt`]: the system and user messages sent to the language model.
+//! - [`guard`]: checks that the model cleaned the text instead of rewriting,
+//!   answering or truncating it.
+//! - [`snippets`] and [`replacements`]: user-defined text expansion and fixes.
+//! - [`license`]: offline verification of signed license keys and the trial.
+
+pub mod context;
+pub mod guard;
+pub mod license;
+pub mod prompt;
+pub mod replacements;
+pub mod snippets;
+pub mod style;
+mod text;
+
+pub use context::ActiveContext;
+pub use style::{AppCategory, StylePreset};
