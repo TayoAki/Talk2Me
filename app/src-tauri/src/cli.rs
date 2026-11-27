@@ -64,4 +64,15 @@ pub struct CliArgs {
     /// Emit --transcribe-file results as JSON.
     #[arg(long)]
     pub json: bool,
+
+    /// With --transcribe-file: also run snippets, app formatting and AI
+    /// cleanup on the transcript, exactly as a dictation would, and print the
+    /// result. Uses the AI provider set in the app (or Talk2Me Local AI).
+    #[arg(long, requires = "transcribe_file")]
+    pub polish: bool,
+
+    /// With --polish: format as if dictating into this app, given as
+    /// "App name|app id|window title" (for example "Slack|slack|#general").
+    #[arg(long, requires = "polish", value_name = "APP")]
+    pub app_context: Option<String>,
 }

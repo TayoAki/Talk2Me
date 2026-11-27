@@ -631,10 +631,36 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
         0.0
     };
 
+    let polished = args.polish.then(|| {
+        let context = args.app_context.as_deref().map(|spec| {
+            let mut parts = spec.splitn(3, '|');
+            let name = parts.next().unwrap_or_default();
+            let id = parts.next().unwrap_or(name);
+            let title = parts.next().unwrap_or_default();
+            talk2me_core::context::ActiveContext::new(name, id, title)
+        });
+        let inputs = smart::DictationInputs {
+            context,
+            selection: None,
+        };
+        let started = Instant::now();
+        let out = tauri::async_runtime::block_on(smart::process(
+            app,
+            &get_settings(app),
+            &text,
+            smart::DictationMode::Dictate { ai: true },
+            &inputs,
+        ));
+        (out, started.elapsed().as_millis() as u64)
+    });
+
     if args.json {
         println!(
             "{}",
             serde_json::json!({
+                "polished": polished.as_ref().map(|(o, _)| o.text.clone()),
+                "polish_ms": polished.as_ref().map(|(_, ms)| *ms),
+                "polish_used_ai": polished.as_ref().map(|(o, _)| o.ai_text.is_some()),
                 "model": model_id,
                 "requested_device": requested_device,
                 "bound_backend": bound_backend,
@@ -658,6 +684,17 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
             rtf,
         );
         println!("text: {}", text);
+        if let Some((out, ms)) = &polished {
+            println!(
+                "polished ({}ms, {}): {}",
+                ms,
+                if out.ai_text.is_some() { "AI" } else { "no AI" },
+                out.text
+            );
+            if let Some(code) = out.notice {
+                println!("notice: {code:?}");
+            }
+        }
     }
     0
 }
@@ -1000,6 +1037,7 @@ pub fn run(cli_args: CliArgs) {
             // signal handlers, and autostart that initialize_core_logic sets up.
             if headless_mode {
                 let app_handle = app.handle().clone();
+                local_ai::init(&app_handle);
                 let model_manager = Arc::new(
                     ModelManager::new(&app_handle).expect("Failed to initialize model manager"),
                 );
