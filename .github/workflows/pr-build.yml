@@ -1,0 +1,78 @@
+name: "PR Build"
+
+# Unsigned test builds, uploaded as workflow artifacts (kept 30 days).
+# Replaces Handy's pr-test-build.yml, build-test.yml and main-build.yml:
+# - pull requests build the main platforms (macOS arm64, Linux x64 deb and
+#   AppImage/rpm, Windows x64);
+# - a manual run builds the chosen branch, on the main platforms or on every
+#   release platform.
+# Nothing here is signed and no secrets are passed to the build.
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "!app/**/*.md"
+      - "!app/docs/**"
+      - "!app/tests/**"
+      - "!app/LICENSES/**"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/pr-build.yml"
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Platforms to build"
+        type: choice
+        options:
+          - main
+          - all
+        default: main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Choose platforms
+        id: plan
+        env:
+          PLATFORMS: ${{ inputs.platforms || 'main' }}
+        run: |
+          set -euo pipefail
+          # Same entries as release.yml; "main" marks the per-PR subset.
+          all='[
+            {"platform": "macos-26", "args": "--target aarch64-apple-darwin", "target": "aarch64-apple-darwin", "main": true},
+            {"platform": "macos-latest", "args": "--target x86_64-apple-darwin", "target": "x86_64-apple-darwin", "main": false},
+            {"platform": "ubuntu-22.04", "args": "--bundles deb", "target": "x86_64-unknown-linux-gnu", "main": true},
+            {"platform": "ubuntu-24.04", "args": "--bundles appimage,rpm", "target": "x86_64-unknown-linux-gnu", "main": true},
+            {"platform": "ubuntu-24.04-arm", "args": "--bundles appimage,deb,rpm", "target": "aarch64-unknown-linux-gnu", "main": false},
+            {"platform": "windows-latest", "args": "", "target": "x86_64-pc-windows-msvc", "main": true},
+            {"platform": "windows-11-arm", "args": "--target aarch64-pc-windows-msvc", "target": "aarch64-pc-windows-msvc", "main": false}
+          ]'
+          if [ "$PLATFORMS" = "all" ]; then filter='.'; else filter='map(select(.main))'; fi
+          matrix="$(jq -c "{include: ($filter | map(del(.main)))}" <<<"$all")"
+          echo "$matrix" | jq .
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: ${{ matrix.platform }}
+      target: ${{ matrix.target }}
+      build-args: ${{ matrix.args }}
+      sign-binaries: false
+      asset-prefix: ${{ github.event.pull_request.number && format('talk2me-pr-{0}', github.event.pull_request.number) || 'talk2me-test' }}
+      upload-artifacts: true
+      is-debug-build: ${{ contains(matrix.args, '--debug') }}

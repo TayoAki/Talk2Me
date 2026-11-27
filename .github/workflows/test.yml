@@ -1,0 +1,76 @@
+name: "test"
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/src-tauri/**"
+      - ".github/workflows/test.yml"
+  pull_request:
+    paths:
+      - "app/src-tauri/**"
+      - ".github/workflows/test.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust-tests:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app/src-tauri
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          # libvulkan-dev + glslc + spirv-headers let transcribe-cpp-sys build
+          # ggml's Vulkan backend (the Linux `vulkan` feature). Mirrors the apt
+          # set transcribe.cpp's native-ci uses to build -DTRANSCRIBE_VULKAN=ON.
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libasound2-dev libssl-dev libgtk-layer-shell-dev \
+            libvulkan-dev glslc spirv-headers
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./app/src-tauri -> target"
+
+      # The app plus the talk2me-core and talk2me-license crates.
+      - name: Run Rust tests
+        run: cargo test --workspace
+
+  # talk2me-core has no system dependencies, so this job is quick. It holds
+  # Talk2Me's own code to clippy (the Handy-derived app crate isn't gated on
+  # it) and type-checks the macOS and Windows code paths from Linux.
+  talk2me-core:
+    name: talk2me-core (clippy, cross-target check)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/src-tauri
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,aarch64-apple-darwin
+          components: clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./app/src-tauri -> target"
+          key: talk2me-core
+
+      - name: Clippy
+        run: cargo clippy -p talk2me-core --all-targets -- -D warnings
+
+      - name: Check for Windows (x86_64-pc-windows-msvc)
+        run: cargo check -p talk2me-core --all-targets --target x86_64-pc-windows-msvc
+
+      - name: Check for macOS (aarch64-apple-darwin)
+        run: cargo check -p talk2me-core --all-targets --target aarch64-apple-darwin

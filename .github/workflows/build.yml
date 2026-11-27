@@ -1,5 +1,16 @@
 name: "Build"
 
+# Reusable build of one platform/target, called by release.yml (signed,
+# uploaded to a draft release) and pr-build.yml (unsigned, uploaded as
+# workflow artifacts).
+#
+# The app lives in app/ of this repository, so every `run:` step starts in
+# app/ (see `defaults` below); `uses:` steps spell the app/ prefix out.
+#
+# Signing is opt-in per platform: with `sign-binaries: true`, each signer runs
+# only when its secrets/variables are set (see docs/RELEASING.md), so forks and
+# unconfigured repositories still get working unsigned builds.
+
 on:
   workflow_call:
     inputs:
@@ -19,7 +30,7 @@ on:
       asset-prefix:
         required: false
         type: string
-        default: "handy"
+        default: "talk2me"
       asset-name-pattern:
         required: false
         type: string
@@ -53,9 +64,12 @@ env:
 
 jobs:
   build:
-    permissions:
-      contents: write
+    # No `permissions` here: the job inherits the caller's token, which is
+    # contents: write for releases (asset upload) and read-only for PR builds.
     runs-on: ${{ inputs.platform }}
+    defaults:
+      run:
+        working-directory: app
     steps:
       # Kept for git checkout and general tooling headroom. The native
       # transcribe-cpp-sys build no longer needs path help: since 0.1.3 its
@@ -65,6 +79,8 @@ jobs:
       # deep-path build with long paths forced OFF.
       - name: Enable long paths (Windows)
         if: runner.os == 'Windows'
+        # app/ doesn't exist before checkout.
+        working-directory: ${{ github.workspace }}
         shell: pwsh
         run: |
           New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" `
@@ -98,6 +114,105 @@ jobs:
             echo "Build profile: release"
           fi
 
+      # The license public key and buy URL are compiled in with option_env!,
+      # so they're exported only when set: an empty TALK2ME_BUY_URL would
+      # replace the app's default link with "". A release without the public
+      # key could never accept a license key, so it stops here instead.
+      - name: Configure license public key and buy URL
+        shell: bash
+        env:
+          LICENSE_PUBLIC_KEY: ${{ vars.TALK2ME_LICENSE_PUBLIC_KEY }}
+          BUY_URL: ${{ vars.TALK2ME_BUY_URL }}
+          IS_RELEASE: ${{ inputs.release-id != '' }}
+        run: |
+          set -eo pipefail # optional variables may be empty
+          key="$(printf '%s' "$LICENSE_PUBLIC_KEY" | tr -d '[:space:]')"
+          if [ -z "$key" ]; then
+            if [ "$IS_RELEASE" = "true" ]; then
+              echo "::error title=TALK2ME_LICENSE_PUBLIC_KEY is not set::Set the repository variable TALK2ME_LICENSE_PUBLIC_KEY to the license public key (see docs/RELEASING.md). A release built without it can't accept license keys."
+              exit 1
+            fi
+            echo "::notice::TALK2ME_LICENSE_PUBLIC_KEY is not set, so this build can't accept license keys."
+          elif ! [[ "$key" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error title=TALK2ME_LICENSE_PUBLIC_KEY is malformed::The repository variable TALK2ME_LICENSE_PUBLIC_KEY must be the 64 hex characters printed by 'talk2me-license keygen'."
+            exit 1
+          else
+            echo "TALK2ME_LICENSE_PUBLIC_KEY=$key" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$BUY_URL" ]; then
+            echo "TALK2ME_BUY_URL=$BUY_URL" >> "$GITHUB_ENV"
+          elif [ "$IS_RELEASE" = "true" ]; then
+            echo "::warning::TALK2ME_BUY_URL is not set, so Buy opens the app's built-in default link."
+          fi
+
+      # Decides which signers run. Secrets can't be tested in `if:`, so this
+      # step turns them into booleans; the secrets themselves reach only the
+      # steps that use them.
+      - name: Detect signing configuration
+        id: signing
+        shell: bash
+        env:
+          SIGN: ${{ inputs.sign-binaries }}
+          IS_RELEASE: ${{ inputs.release-id != '' }}
+          IS_MACOS: ${{ contains(inputs.platform, 'macos') }}
+          IS_WINDOWS: ${{ contains(inputs.platform, 'windows') }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ vars.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT: ${{ vars.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          AZURE_TRUSTED_SIGNING_PROFILE: ${{ vars.AZURE_TRUSTED_SIGNING_PROFILE }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          set -eo pipefail # optional secrets may be empty
+          apple=false notarize=false windows=false updater=false
+          # Release builds warn; other builds just note what they skipped.
+          level=notice
+          if [ "$IS_RELEASE" = "true" ]; then level=warning; fi
+
+          if [ "$SIGN" = "true" ]; then
+            if [ "$IS_MACOS" = "true" ]; then
+              if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_CERTIFICATE_PASSWORD" ]; then
+                apple=true
+                if [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+                  notarize=true
+                else
+                  echo "::$level::APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID are not all set: the macOS app is signed but not notarized, so Gatekeeper will block it."
+                fi
+              else
+                echo "::$level::APPLE_CERTIFICATE and APPLE_CERTIFICATE_PASSWORD are not set: the macOS app is ad-hoc signed only."
+              fi
+            fi
+            if [ "$IS_WINDOWS" = "true" ]; then
+              if [ -n "$AZURE_CLIENT_ID" ] && [ -n "$AZURE_CLIENT_SECRET" ] && [ -n "$AZURE_TENANT_ID" ] \
+                && [ -n "$AZURE_TRUSTED_SIGNING_ENDPOINT" ] && [ -n "$AZURE_TRUSTED_SIGNING_ACCOUNT" ] \
+                && [ -n "$AZURE_TRUSTED_SIGNING_PROFILE" ]; then
+                windows=true
+              else
+                echo "::$level::Azure Trusted Signing is not fully configured (AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID secrets; AZURE_TRUSTED_SIGNING_ENDPOINT, AZURE_TRUSTED_SIGNING_ACCOUNT, AZURE_TRUSTED_SIGNING_PROFILE variables): Windows binaries are unsigned."
+              fi
+            fi
+            if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_UPDATER_PUBKEY" ]; then
+              updater=true
+            else
+              echo "::$level::TAURI_SIGNING_PRIVATE_KEY (secret) and TAURI_UPDATER_PUBKEY (variable) are not both set: no updater artifacts or latest.json."
+            fi
+          fi
+
+          echo "Signing: apple=$apple notarize=$notarize windows=$windows updater=$updater"
+          {
+            echo "apple=$apple"
+            echo "notarize=$notarize"
+            echo "windows=$windows"
+            echo "updater=$updater"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
@@ -114,7 +229,7 @@ jobs:
         if: ${{ !inputs.no-cache }}
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: "./src-tauri -> target"
+          workspaces: "./app/src-tauri -> target"
           key: ${{ inputs.platform }}-${{ inputs.target }}-no-bin-v2
           cache-bin: false
 
@@ -159,7 +274,7 @@ jobs:
           cache: true
 
       - name: Cache trusted-signing-cli
-        if: contains(inputs.platform, 'windows') && inputs.sign-binaries
+        if: steps.signing.outputs.windows == 'true'
         id: cache-tsc
         uses: actions/cache@v5
         with:
@@ -167,7 +282,7 @@ jobs:
           key: trusted-signing-cli-${{ env.TSC_VERSION }}-${{ runner.os }}-${{ runner.arch }}
 
       - name: Install trusted-signing-cli
-        if: contains(inputs.platform, 'windows') && inputs.sign-binaries && steps.cache-tsc.outputs.cache-hit != 'true'
+        if: steps.signing.outputs.windows == 'true' && steps.cache-tsc.outputs.cache-hit != 'true'
         run: cargo install --locked --force trusted-signing-cli@${{ env.TSC_VERSION }}
 
       - name: Prepare Vulkan SDK for Ubuntu 24.04
@@ -214,27 +329,36 @@ jobs:
         run: rustup target add ${{ inputs.target }}
 
       - name: import Apple Developer Certificate
-        if: contains(inputs.platform, 'macos') && inputs.sign-binaries
+        if: steps.signing.outputs.apple == 'true'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
         run: |
-          echo $APPLE_CERTIFICATE | base64 --decode > certificate.p12
+          # The keychain only lives as long as this runner, so a random
+          # password is fine when KEYCHAIN_PASSWORD isn't set.
+          KEYCHAIN_PASSWORD="${KEYCHAIN_PASSWORD:-$(openssl rand -base64 32)}"
+          CERT_FILE="$RUNNER_TEMP/certificate.p12"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$CERT_FILE"
           security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
           security default-keychain -s build.keychain
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
           security set-keychain-settings -t 3600 -u build.keychain
-          security import certificate.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security import "$CERT_FILE" -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$CERT_FILE"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" build.keychain
           security find-identity -v -p codesigning build.keychain
 
       - name: verify certificate
-        if: contains(inputs.platform, 'macos') && inputs.sign-binaries
+        if: steps.signing.outputs.apple == 'true'
         run: |
-          CERT_INFO=$(security find-identity -v -p codesigning build.keychain | grep "Developer ID Application")
-          CERT_ID=$(echo "$CERT_INFO" | awk -F'"' '{print $2}')
-          echo "CERT_ID=$CERT_ID" >> $GITHUB_ENV
+          CERT_INFO=$(security find-identity -v -p codesigning build.keychain | grep "Developer ID Application" || true)
+          CERT_ID=$(echo "$CERT_INFO" | awk -F'"' '{print $2}' | head -1)
+          if [ -z "$CERT_ID" ]; then
+            echo "::error::APPLE_CERTIFICATE holds no 'Developer ID Application' identity. Export that certificate with its private key as .p12 (see docs/RELEASING.md)."
+            exit 1
+          fi
+          echo "CERT_ID=$CERT_ID" >> "$GITHUB_ENV"
           echo "Certificate imported."
 
       - name: Patch asset name pattern
@@ -243,12 +367,140 @@ jobs:
         if: ${{ inputs.release-id != '' && inputs.asset-name-pattern != '' }}
         run: |
           platform="${{ inputs.platform }}"
-          replacement="$(echo ${platform} | sed -E 's/-latest//')"
+          replacement="$(echo "${platform}" | sed -E 's/-latest//')"
           patched_platform=$(echo '${{ inputs.asset-name-pattern }}' | sed -E "s/\[platform\]/${replacement}/")
           if [[ -n "${{ inputs.asset-prefix }}" ]]; then
             patched_platform="${{ inputs.asset-prefix }}_${patched_platform}"
           fi
-          echo "platform=${patched_platform}" >> $GITHUB_OUTPUT
+          echo "platform=${patched_platform}" >> "$GITHUB_OUTPUT"
+
+      # ggml-vulkan (built by transcribe-cpp-sys when the Vulkan backend is on)
+      # does `find_package(SPIRV-Headers CONFIG REQUIRED)` for <spirv-headers/
+      # spirv.hpp>. ggml's CMake appends $VULKAN_SDK to CMAKE_PREFIX_PATH first,
+      # but the CI Vulkan SDK install does not expose a findable
+      # SPIRV-HeadersConfig.cmake, so the configure fails. Provide the
+      # header-only package via vcpkg and put its prefix on CMAKE_PREFIX_PATH
+      # (the cmake crate forwards it as -DCMAKE_PREFIX_PATH). x86_64 only — the
+      # Windows ARM64 build is CPU-only, so ggml-vulkan is never built there.
+      # SPIRV-Headers is header-only, so the triplet is immaterial;
+      # SPIRV-HeadersConfig.cmake is a CONFIG package, so plain CMAKE_PREFIX_PATH
+      # resolves it with no vcpkg toolchain.
+      # (Runs before the llama-server build, whose ggml-vulkan needs it too:
+      # CMake reads CMAKE_PREFIX_PATH from the environment.)
+      - name: Install SPIRV-Headers for transcribe-cpp Vulkan build (Windows x64)
+        if: contains(inputs.platform, 'windows') && !contains(inputs.target, 'aarch64')
+        shell: pwsh
+        run: |
+          vcpkg install spirv-headers:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install spirv-headers failed" }
+          $prefix = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\','/'
+          $combined = if ($env:CMAKE_PREFIX_PATH) { "$prefix;$env:CMAKE_PREFIX_PATH" } else { $prefix }
+          Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
+          Write-Host "CMAKE_PREFIX_PATH=$combined"
+
+      # Local AI sidecar: scripts/build-llama-server.sh builds a static
+      # llama-server into src-tauri/binaries/llama-server-<target>[.exe], which
+      # the build bundles via --config src-tauri/tauri.localai.conf.json (and,
+      # on macOS, signs with the app). Vulkan is built where its SDK is already
+      # installed for transcribe-cpp (Linux x64, Windows x64); Apple Silicon
+      # uses Metal; everything else is CPU-only. Runs before the Windows ARM64
+      # compiler setup below so that setup doesn't leak into this build.
+      - name: Plan llama-server sidecar build
+        id: llama
+        shell: bash
+        env:
+          WANT_VULKAN: ${{ (contains(inputs.platform, 'ubuntu') || contains(inputs.platform, 'windows')) && !contains(inputs.target, 'aarch64') }}
+        run: |
+          set -euo pipefail
+          gpu=""
+          if [ "$WANT_VULKAN" = "true" ]; then gpu=vulkan; fi
+          # A short scratch dir outside app/: keeps Windows' MSBuild paths short
+          # and the checkout clean. cygpath -m gives D:/a/_temp-style paths
+          # that both Git Bash and native tools accept.
+          tmp="$RUNNER_TEMP"
+          if command -v cygpath >/dev/null 2>&1; then tmp="$(cygpath -m "$RUNNER_TEMP")"; fi
+          echo "gpu=$gpu" >> "$GITHUB_OUTPUT"
+          echo "build-dir=$tmp/llama-build" >> "$GITHUB_OUTPUT"
+
+      # Caches only the finished binary (tens of MB): the script pins the
+      # llama.cpp tag, so its hash (plus this file's, for the build flags set
+      # here) and platform/target/GPU identify the output. Releases skip it
+      # and build from scratch like the Rust build.
+      - name: Cache llama-server sidecar
+        id: llama-cache
+        if: ${{ !inputs.no-cache }}
+        uses: actions/cache@v5
+        with:
+          path: |
+            app/src-tauri/binaries/llama-server-${{ inputs.target }}*
+            app/src-tauri/binaries/llama-server.version
+          key: llama-server-${{ inputs.platform }}-${{ inputs.target }}-${{ steps.llama.outputs.gpu || 'cpu' }}-${{ hashFiles('app/scripts/build-llama-server.sh', '.github/workflows/build.yml') }}
+
+      - name: Build llama-server sidecar
+        if: steps.llama-cache.outputs.cache-hit != 'true' && !(contains(inputs.platform, 'windows') && contains(inputs.target, 'aarch64'))
+        shell: bash
+        env:
+          LLAMA_GPU: ${{ steps.llama.outputs.gpu }}
+          LLAMA_BUILD_DIR: ${{ steps.llama.outputs.build-dir }}
+          # Without this, CMake targets the runner's own macOS, and the sidecar
+          # would refuse to start on anything older. 13.3 is what llama.cpp's
+          # own macOS releases target (the app itself supports 10.15+).
+          # Ignored off macOS.
+          MACOSX_DEPLOYMENT_TARGET: ${{ contains(inputs.platform, 'macos') && '13.3' || '' }}
+        run: bash scripts/build-llama-server.sh "${{ inputs.target }}"
+
+      # ggml's ARM CPU backend can't be built by MSVC's cl.exe with
+      # GGML_NATIVE=OFF (which the script sets for a portable binary), so use
+      # clang-cl + Ninja, as llama.cpp's own Windows ARM64 release does. Unlike
+      # the cmake crate, a plain CMake run has no MSVC environment (headers,
+      # libs, link.exe, mt.exe), so enter the VS developer shell for arm64 and
+      # run the script with Git Bash from there.
+      - name: Build llama-server sidecar (Windows ARM64)
+        if: steps.llama-cache.outputs.cache-hit != 'true' && contains(inputs.platform, 'windows') && contains(inputs.target, 'aarch64')
+        shell: pwsh
+        env:
+          LLAMA_BUILD_DIR: ${{ steps.llama.outputs.build-dir }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsRoot = & $vswhere -latest -products * -property installationPath
+          if (-not $vsRoot) { throw "vswhere found no Visual Studio installation" }
+          Import-Module (Join-Path $vsRoot "Common7\Tools\Microsoft.VisualStudio.DevShell.dll")
+          Enter-VsDevShell -VsInstallPath $vsRoot -SkipAutomaticLocation -DevCmdArguments "-arch=arm64 -host_arch=arm64"
+          if (-not (Get-Command clang-cl -ErrorAction SilentlyContinue)) {
+            $llvm = @(
+              "$env:ProgramFiles\LLVM\bin",
+              "$vsRoot\VC\Tools\Llvm\ARM64\bin",
+              "$vsRoot\VC\Tools\Llvm\x64\bin"
+            ) | Where-Object { Test-Path (Join-Path $_ "clang-cl.exe") } | Select-Object -First 1
+            if (-not $llvm) { throw "clang-cl.exe not found (install LLVM or the VS Clang tools)" }
+            $env:PATH = "$llvm;$env:PATH"
+          }
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
+            choco install ninja -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "ninja is not on PATH and choco could not install it" }
+          }
+          $env:CMAKE_GENERATOR = "Ninja"
+          $env:CC = "clang-cl"
+          $env:CXX = "clang-cl"
+          # Git Bash explicitly: a bare `bash` can resolve to WSL's launcher.
+          & (Join-Path $env:ProgramFiles "Git\bin\bash.exe") scripts/build-llama-server.sh "${{ inputs.target }}"
+          if ($LASTEXITCODE -ne 0) { throw "build-llama-server.sh failed with exit code $LASTEXITCODE" }
+
+      - name: Check llama-server sidecar
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe=""
+          case "${{ inputs.target }}" in *windows*) exe=".exe" ;; esac
+          bin="src-tauri/binaries/llama-server-${{ inputs.target }}${exe}"
+          if [ ! -s "$bin" ]; then
+            echo "::error::$bin is missing; tauri.localai.conf.json can't bundle the Local AI sidecar."
+            ls -la src-tauri/binaries >&2 || true
+            exit 1
+          fi
+          ls -la "$bin"
+          echo "llama.cpp $(cat src-tauri/binaries/llama-server.version 2>/dev/null || echo '(unknown tag)')"
 
       # ggml refuses to build its ARM CPU backend under MSVC (upstream check in
       # ggml/src/ggml-cpu/CMakeLists.txt: "MSVC is not supported for ARM, use
@@ -294,10 +546,11 @@ jobs:
           #     statically linking libomp.
           echo "TRANSCRIBE_CMAKE_ARGS=-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF" >> $env:GITHUB_ENV
 
-      # Bundle the VC++ runtime app-local so Handy starts on machines without a
+      # Bundle the VC++ runtime app-local so Talk2Me starts on machines without a
       # current Microsoft redistributable. build.rs stages DLLs from these dirs
       # into transcribe-libs/, using the same VS install that compiled the code.
       # x64 also needs vcomp140.dll for ggml OpenMP; ARM64 disables OpenMP.
+      # (build.rs still reads the variable under Handy's name.)
       - name: Locate VC++ runtime redist for app-local bundling (Windows)
         if: contains(inputs.platform, 'windows')
         shell: pwsh
@@ -329,11 +582,11 @@ jobs:
           Write-Host "HANDY_VC_REDIST_DIRS=$dirs"
           Add-Content -Path $env:GITHUB_ENV -Value "HANDY_VC_REDIST_DIRS=$dirs"
 
-      # MSI packaging verifies bundled .dll/.exe resources with signtool before
-      # custom signing. Tauri's SDK lookup has no ARM64 host mapping, so pass
-      # the tool explicitly once ARM64 starts bundling runtime DLLs.
+      # When signing, the bundler verifies each bundled .dll/.exe with signtool
+      # before signing it (skipped entirely when unsigned). Tauri's SDK lookup
+      # has no ARM64 host mapping, so pass the tool explicitly.
       - name: Point tauri-bundler at signtool.exe (Windows ARM64)
-        if: contains(inputs.platform, 'windows') && contains(inputs.target, 'aarch64')
+        if: contains(inputs.platform, 'windows') && contains(inputs.target, 'aarch64') && steps.signing.outputs.windows == 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -353,34 +606,12 @@ jobs:
           Write-Host "TAURI_WINDOWS_SIGNTOOL_PATH=$($signtool.FullName)"
           Add-Content -Path $env:GITHUB_ENV -Value "TAURI_WINDOWS_SIGNTOOL_PATH=$($signtool.FullName)"
 
-      # ggml-vulkan (built by transcribe-cpp-sys when the Vulkan backend is on)
-      # does `find_package(SPIRV-Headers CONFIG REQUIRED)` for <spirv-headers/
-      # spirv.hpp>. ggml's CMake appends $VULKAN_SDK to CMAKE_PREFIX_PATH first,
-      # but the CI Vulkan SDK install does not expose a findable
-      # SPIRV-HeadersConfig.cmake, so the configure fails. Provide the
-      # header-only package via vcpkg and put its prefix on CMAKE_PREFIX_PATH
-      # (the cmake crate forwards it as -DCMAKE_PREFIX_PATH). x86_64 only — the
-      # Windows ARM64 build is CPU-only, so ggml-vulkan is never built there.
-      # SPIRV-Headers is header-only, so the triplet is immaterial;
-      # SPIRV-HeadersConfig.cmake is a CONFIG package, so plain CMAKE_PREFIX_PATH
-      # resolves it with no vcpkg toolchain.
-      - name: Install SPIRV-Headers for transcribe-cpp Vulkan build (Windows x64)
-        if: contains(inputs.platform, 'windows') && !contains(inputs.target, 'aarch64')
-        shell: pwsh
-        run: |
-          vcpkg install spirv-headers:x64-windows
-          if ($LASTEXITCODE -ne 0) { throw "vcpkg install spirv-headers failed" }
-          $prefix = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\','/'
-          $combined = if ($env:CMAKE_PREFIX_PATH) { "$prefix;$env:CMAKE_PREFIX_PATH" } else { $prefix }
-          Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
-          Write-Host "CMAKE_PREFIX_PATH=$combined"
-
       # transcribe-cpp ships as a shared libtranscribe + loadable ggml backend
       # modules on Linux (the `dynamic-backends` posture). They are produced by
       # transcribe-cpp-sys's CMake install during the cargo build, but nothing
       # ships them. Pre-build the app so that install dir exists, then expose it
       # via LD_LIBRARY_PATH so the AppImage's linuxdeploy can resolve
-      # libtranscribe.so (a NEEDED of `handy`) while bundling. tauri-action
+      # libtranscribe.so (a NEEDED of `talk2me`) while bundling. tauri-action
       # reuses this compile incrementally. build.rs stages the runtime and
       # dlopen'd modules into transcribe-libs/, which tauri.conf.json includes.
       - name: Pre-build and locate transcribe-cpp backend libs (Linux)
@@ -409,7 +640,7 @@ jobs:
           echo "Located transcribe-cpp libs in: $LIBDIR"
           ls -la "$LIBDIR"
           echo "LD_LIBRARY_PATH=$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
-          # linuxdeploy resolves `handy`'s NEEDED libs via `ldd` and HARD-FAILS
+          # linuxdeploy resolves `talk2me`'s NEEDED libs via `ldd` and HARD-FAILS
           # on an unresolved one (it does not warn-and-skip). libtranscribe.so
           # lives only in the cargo build tree, so also publish it (and the ggml
           # libs it pulls in) to the system linker cache — belt-and-suspenders
@@ -441,22 +672,85 @@ jobs:
           chmod +x "$tools_dir/linuxdeploy-${arch}.AppImage"
           "$tools_dir/linuxdeploy-${arch}.AppImage" --appimage-extract-and-run --version
 
+      # Exports the credentials of the signers that run (and only those: Tauri
+      # treats a set-but-empty APPLE_CERTIFICATE or APPLE_SIGNING_IDENTITY as
+      # real), right before the build that needs them, and writes the extra
+      # Tauri configs: Windows signCommand and updater pubkey/artifacts.
+      - name: Prepare signing and Tauri config
+        id: tauri-config
+        shell: bash
+        env:
+          SIGN_APPLE: ${{ steps.signing.outputs.apple }}
+          NOTARIZE: ${{ steps.signing.outputs.notarize }}
+          SIGN_WINDOWS: ${{ steps.signing.outputs.windows }}
+          UPDATER: ${{ steps.signing.outputs.updater }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ vars.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT: ${{ vars.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          AZURE_TRUSTED_SIGNING_PROFILE: ${{ vars.AZURE_TRUSTED_SIGNING_PROFILE }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          set -eo pipefail # optional secrets may be empty
+          # Multi-line safe: base64 secrets are often pasted with line breaks.
+          add_env() {
+            local delim="ghadelim_${RANDOM}${RANDOM}${RANDOM}"
+            { printf '%s<<%s\n' "$1" "$delim"; printf '%s\n' "$2"; printf '%s\n' "$delim"; } >> "$GITHUB_ENV"
+          }
+          tmp="$RUNNER_TEMP"
+          if command -v cygpath >/dev/null 2>&1; then tmp="$(cygpath -m "$RUNNER_TEMP")"; fi
+          args="--config src-tauri/tauri.localai.conf.json"
+
+          if [ "$SIGN_APPLE" = "true" ]; then
+            add_env APPLE_CERTIFICATE "$APPLE_CERTIFICATE"
+            add_env APPLE_CERTIFICATE_PASSWORD "$APPLE_CERTIFICATE_PASSWORD"
+            add_env APPLE_SIGNING_IDENTITY "$CERT_ID"
+            if [ "$NOTARIZE" = "true" ]; then
+              add_env APPLE_ID "$APPLE_ID"
+              add_env APPLE_PASSWORD "$APPLE_PASSWORD"
+              add_env APPLE_TEAM_ID "$APPLE_TEAM_ID"
+            fi
+          fi
+
+          if [ "$SIGN_WINDOWS" = "true" ]; then
+            add_env AZURE_CLIENT_ID "$AZURE_CLIENT_ID"
+            add_env AZURE_CLIENT_SECRET "$AZURE_CLIENT_SECRET"
+            add_env AZURE_TENANT_ID "$AZURE_TENANT_ID"
+            conf="$tmp/tauri.windows-signing.conf.json"
+            # Object form, so no value is split on spaces.
+            bun -e 'const e = process.env; process.stdout.write(JSON.stringify({ bundle: { windows: { signCommand: {
+              cmd: "trusted-signing-cli",
+              args: ["-e", e.AZURE_TRUSTED_SIGNING_ENDPOINT.trim(), "-a", e.AZURE_TRUSTED_SIGNING_ACCOUNT.trim(),
+                     "-c", e.AZURE_TRUSTED_SIGNING_PROFILE.trim(), "-d", "Talk2Me", "%1"] } } } }, null, 2))' > "$conf"
+            cat "$conf"
+            args="$args --config $conf"
+          fi
+
+          if [ "$UPDATER" = "true" ]; then
+            add_env TAURI_SIGNING_PRIVATE_KEY "$TAURI_SIGNING_PRIVATE_KEY"
+            add_env TAURI_SIGNING_PRIVATE_KEY_PASSWORD "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+            conf="$tmp/tauri.updater.conf.json"
+            bun -e 'process.stdout.write(JSON.stringify({ bundle: { createUpdaterArtifacts: true },
+              plugins: { updater: { pubkey: process.env.TAURI_UPDATER_PUBKEY.trim() } } }, null, 2))' > "$conf"
+            cat "$conf"
+            args="$args --config $conf"
+          fi
+
+          echo "Extra tauri build args: $args"
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
       - name: Build with Tauri
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_ID: ${{ inputs.sign-binaries && secrets.APPLE_ID || '' }}
-          APPLE_ID_PASSWORD: ${{ inputs.sign-binaries && secrets.APPLE_ID_PASSWORD || '' }}
-          APPLE_PASSWORD: ${{ inputs.sign-binaries && secrets.APPLE_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ inputs.sign-binaries && secrets.APPLE_TEAM_ID || '' }}
-          APPLE_CERTIFICATE: ${{ inputs.sign-binaries && secrets.APPLE_CERTIFICATE || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ inputs.sign-binaries && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_SIGNING_IDENTITY: ${{ inputs.sign-binaries && env.CERT_ID || '' }}
-          AZURE_CLIENT_ID: ${{ inputs.sign-binaries && secrets.AZURE_CLIENT_ID || '' }}
-          AZURE_CLIENT_SECRET: ${{ inputs.sign-binaries && secrets.AZURE_CLIENT_SECRET || '' }}
-          AZURE_TENANT_ID: ${{ inputs.sign-binaries && secrets.AZURE_TENANT_ID || '' }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.sign-binaries && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.sign-binaries && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
           # The Vulkan loader and Wayland client library must come from the host
           # graphics stack. Bundling Ubuntu's copies ahead of the system libraries can
           # prevent a newer distro's Vulkan ICD or Mesa stack from loading.
@@ -468,11 +762,12 @@ jobs:
           # X-AppImage-Version for desktop integration tools such as Gear Lever.
           LINUXDEPLOY_OUTPUT_VERSION: ${{ contains(inputs.platform, 'ubuntu') && steps.get-version.outputs.version || '' }}
         with:
+          projectPath: app
           tagName: ${{ inputs.release-id && format('v{0}', steps.get-version.outputs.version) || '' }}
           releaseName: ${{ inputs.release-id && format('v{0}', steps.get-version.outputs.version) || '' }}
           releaseId: ${{ inputs.release-id }}
           assetNamePattern: ${{ steps.patch-release-name.outputs.platform }}
-          args: ${{ inputs.build-args }}
+          args: ${{ inputs.build-args }} ${{ steps.tauri-config.outputs.args }}
 
       # tauri-action uploads release assets before returning. All AppImage
       # filtering therefore happens inside linuxdeploy above; this verifies the
@@ -508,14 +803,33 @@ jobs:
             fi
           )
 
+      - name: Audit macOS app bundle
+        if: contains(inputs.platform, 'macos')
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE_DIR="src-tauri/target/${{ inputs.target }}/${{ steps.build-profile.outputs.profile }}/bundle/macos"
+          app_bundle="$(find "$BUNDLE_DIR" -maxdepth 1 -name '*.app' -print -quit)"
+          if [ -z "$app_bundle" ]; then
+            echo "ERROR: no .app bundle under $BUNDLE_DIR" >&2
+            exit 1
+          fi
+          if [ ! -x "$app_bundle/Contents/MacOS/llama-server" ]; then
+            echo "ERROR: $app_bundle is missing the llama-server sidecar" >&2
+            ls -la "$app_bundle/Contents/MacOS" >&2
+            exit 1
+          fi
+          codesign -dv "$app_bundle/Contents/MacOS/llama-server" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|Signature)' || true
+          vtool -show-build "$app_bundle/Contents/MacOS/llama-server" 2>/dev/null | grep -E 'platform|minos' || true
+
       - name: Upload artifacts (macOS)
         if: inputs.upload-artifacts && contains(inputs.platform, 'macos')
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.asset-prefix }}-${{ inputs.target }}
           path: |
-            src-tauri/target/${{ inputs.target }}/${{ steps.build-profile.outputs.profile }}/bundle/dmg/*.dmg
-            src-tauri/target/${{ inputs.target }}/${{ steps.build-profile.outputs.profile }}/bundle/macos/*.app
+            app/src-tauri/target/${{ inputs.target }}/${{ steps.build-profile.outputs.profile }}/bundle/dmg/*.dmg
+            app/src-tauri/target/${{ inputs.target }}/${{ steps.build-profile.outputs.profile }}/bundle/macos/*.app
           retention-days: 30
 
       - name: Audit Linux package runtime contents
@@ -524,7 +838,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          # The runtime smoke test launches the packaged handy binary, which links
+          # The runtime smoke test launches the packaged talk2me binary, which links
           # GTK (via tao) even for the headless --list-devices path and therefore
           # needs a display to start. CI runners are headless, so provide a virtual
           # X server via xvfb-run.
@@ -561,17 +875,18 @@ jobs:
             local root="$1"
             local label="$2"
             local vulkan_icd="${3:-}"
-            # Run under a virtual X server: handy initializes GTK on startup even
+            # Run under a virtual X server: talk2me initializes GTK on startup even
             # on the headless --list-devices path, which fails without a display.
             # An AppImage audit supplies Mesa's software ICD so GPU registration
             # is deterministic even on a runner without physical graphics.
+            # (The app still reads HANDY_NO_GTK_LAYER_SHELL under Handy's name.)
             if [ -n "$vulkan_icd" ]; then
               export VK_ICD_FILENAMES="$vulkan_icd"
             fi
             HANDY_NO_GTK_LAYER_SHELL=1 \
-            LD_LIBRARY_PATH="${root}/usr/lib/Handy:${root}/usr/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
-              xvfb-run -a "${root}/usr/bin/handy" --list-devices \
-                >/tmp/handy-package-smoke.log 2>&1
+            LD_LIBRARY_PATH="${root}/usr/lib/Talk2Me:${root}/usr/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+              xvfb-run -a "${root}/usr/bin/talk2me" --list-devices \
+                >/tmp/talk2me-package-smoke.log 2>&1
             echo "${label} --list-devices smoke passed"
           }
 
@@ -585,14 +900,15 @@ jobs:
               fi
               listing="$(mktemp)"
               dpkg-deb -c "$deb" > "$listing"
-              require_pattern "$listing" 'usr/bin/handy$' "handy binary"
-              require_pattern "$listing" 'usr/lib/Handy/libtranscribe\.so(\.[0-9]+)+$' "transcribe runtime library (SONAME)"
-              require_pattern "$listing" 'usr/lib/Handy/libggml-cpu.*\.so' "ggml CPU backend module"
-              # Handy's libs must stay out of the ldconfig-scanned /usr/lib
-              # (issue #1639): app-private libs belong in /usr/lib/Handy only.
-              # `[^/]+` excludes the Handy/ subdir, so only direct hits match.
+              require_pattern "$listing" 'usr/bin/talk2me$' "talk2me binary"
+              require_pattern "$listing" 'usr/bin/llama-server$' "llama-server sidecar"
+              require_pattern "$listing" 'usr/lib/Talk2Me/libtranscribe\.so(\.[0-9]+)+$' "transcribe runtime library (SONAME)"
+              require_pattern "$listing" 'usr/lib/Talk2Me/libggml-cpu.*\.so' "ggml CPU backend module"
+              # The app's libs must stay out of the ldconfig-scanned /usr/lib
+              # (Handy issue #1639): app-private libs belong in /usr/lib/Talk2Me
+              # only. `[^/]+` excludes the Talk2Me/ subdir, so only direct hits match.
               if grep -Eq 'usr/lib/[^/]+\.so' "$listing"; then
-                echo "ERROR: libraries installed directly into /usr/lib (issue #1639):" >&2
+                echo "ERROR: libraries installed directly into /usr/lib (Handy issue #1639):" >&2
                 grep -E 'usr/lib/[^/]+\.so' "$listing" >&2
                 exit 1
               fi
@@ -612,12 +928,13 @@ jobs:
               echo "Auditing rpm package: ${rpm_pkg}"
               listing="$(mktemp)"
               rpm -qpl "$rpm_pkg" > "$listing"
-              require_pattern "$listing" '/usr/bin/handy$' "handy binary"
-              require_pattern "$listing" '/usr/lib/Handy/libtranscribe\.so(\.[0-9]+)+$' "transcribe runtime library (SONAME)"
-              require_pattern "$listing" '/usr/lib/Handy/libggml-cpu.*\.so' "ggml CPU backend module"
-              # Same /usr/lib pollution guard as the deb audit (issue #1639).
+              require_pattern "$listing" '/usr/bin/talk2me$' "talk2me binary"
+              require_pattern "$listing" '/usr/bin/llama-server$' "llama-server sidecar"
+              require_pattern "$listing" '/usr/lib/Talk2Me/libtranscribe\.so(\.[0-9]+)+$' "transcribe runtime library (SONAME)"
+              require_pattern "$listing" '/usr/lib/Talk2Me/libggml-cpu.*\.so' "ggml CPU backend module"
+              # Same /usr/lib pollution guard as the deb audit (Handy issue #1639).
               if grep -Eq 'usr/lib/[^/]+\.so' "$listing"; then
-                echo "ERROR: libraries installed directly into /usr/lib (issue #1639):" >&2
+                echo "ERROR: libraries installed directly into /usr/lib (Handy issue #1639):" >&2
                 grep -E 'usr/lib/[^/]+\.so' "$listing" >&2
                 exit 1
               fi
@@ -629,12 +946,13 @@ jobs:
             for appimage in "${BUNDLE_DIR}"/appimage/*.AppImage; do
               echo "Auditing AppImage package: ${appimage}"
               workdir="$(mktemp -d)"
-              cp "$appimage" "${workdir}/Handy.AppImage"
-              chmod +x "${workdir}/Handy.AppImage"
+              cp "$appimage" "${workdir}/Talk2Me.AppImage"
+              chmod +x "${workdir}/Talk2Me.AppImage"
               (
                 cd "$workdir"
-                ./Handy.AppImage --appimage-extract >/dev/null
-                require_path "squashfs-root/usr/bin/handy" "AppImage handy binary"
+                ./Talk2Me.AppImage --appimage-extract >/dev/null
+                require_path "squashfs-root/usr/bin/talk2me" "AppImage talk2me binary"
+                require_path "squashfs-root/usr/bin/llama-server" "AppImage llama-server sidecar"
                 # Gear Lever and other integration tools consume the root entry;
                 # appimagetool does not update the copy under usr/share/applications.
                 desktop_file="$(find squashfs-root -maxdepth 1 -type f -name '*.desktop' -print -quit)"
@@ -680,9 +998,9 @@ jobs:
                 # llvmpipe is intentionally not exposed as a compute device by
                 # ggml, but reaching this log proves the module loaded against a
                 # usable system Vulkan loader/ICD instead of failing silently.
-                if ! grep -q 'load_backend: loaded Vulkan backend' /tmp/handy-package-smoke.log; then
+                if ! grep -q 'load_backend: loaded Vulkan backend' /tmp/talk2me-package-smoke.log; then
                   echo "ERROR: AppImage could not initialize its Vulkan backend with a usable system ICD" >&2
-                  cat /tmp/handy-package-smoke.log >&2
+                  cat /tmp/talk2me-package-smoke.log >&2
                   exit 1
                 fi
               )
@@ -696,9 +1014,9 @@ jobs:
         with:
           name: ${{ inputs.asset-prefix }}-${{ inputs.platform }}-${{ inputs.target }}
           path: |
-            src-tauri/target/${{ steps.build-profile.outputs.profile }}/bundle/deb/*.deb
-            src-tauri/target/${{ steps.build-profile.outputs.profile }}/bundle/appimage/*.AppImage
-            src-tauri/target/${{ steps.build-profile.outputs.profile }}/bundle/rpm/*.rpm
+            app/src-tauri/target/${{ steps.build-profile.outputs.profile }}/bundle/deb/*.deb
+            app/src-tauri/target/${{ steps.build-profile.outputs.profile }}/bundle/appimage/*.AppImage
+            app/src-tauri/target/${{ steps.build-profile.outputs.profile }}/bundle/rpm/*.rpm
           retention-days: 30
 
       # Run on Windows releases too; upload-artifacts only controls retention.
@@ -718,7 +1036,7 @@ jobs:
           # VC++ runtime staging is mandatory for every Windows build.
           $stagedDlls = Get-ChildItem "src-tauri/transcribe-libs" -Filter "*.dll" -ErrorAction SilentlyContinue
           if (-not $stagedDlls) {
-            throw "src-tauri/transcribe-libs contains no DLLs; every Windows build must stage the app-local VC++ runtime (issue #1527)"
+            throw "src-tauri/transcribe-libs contains no DLLs; every Windows build must stage the app-local VC++ runtime (Handy issue #1527)"
           }
 
           # x64 also ships dynamic transcribe/ggml DLLs; ARM64 is otherwise static.
@@ -738,13 +1056,17 @@ jobs:
             }
           }
 
-          # Both installer types must contain every staged DLL and launch.
+          # Both installer types must contain every staged DLL and the
+          # llama-server sidecar, and launch.
           function Assert-PackageContents {
             param([string]$Root, [string]$Label)
 
-            $handy = Get-ChildItem $Root -Filter "handy.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-            if (-not $handy) {
-              throw "$Label package is missing handy.exe"
+            $app = Get-ChildItem $Root -Filter "talk2me.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $app) {
+              throw "$Label package is missing talk2me.exe"
+            }
+            if (-not (Get-ChildItem $Root -Filter "llama-server.exe" -Recurse -ErrorAction SilentlyContinue)) {
+              throw "$Label package is missing the llama-server.exe sidecar"
             }
             foreach ($dll in $stagedDlls) {
               if (-not (Get-ChildItem $Root -Filter $dll.Name -Recurse -ErrorAction SilentlyContinue)) {
@@ -752,10 +1074,10 @@ jobs:
               }
             }
 
-            $deviceOutput = (& $handy.FullName --list-devices | Out-String)
+            $deviceOutput = (& $app.FullName --list-devices | Out-String)
             $deviceOutput | Write-Host
             if ($LASTEXITCODE -ne 0) {
-              throw "$Label handy.exe --list-devices failed"
+              throw "$Label talk2me.exe --list-devices failed"
             }
             if ("${{ inputs.target }}" -like "aarch64*" -and $deviceOutput -match "kind=(vulkan|cuda|metal|gpu)") {
               throw "$Label Windows ARM64 package unexpectedly exposed a GPU compute device"
@@ -810,6 +1132,6 @@ jobs:
         with:
           name: ${{ inputs.asset-prefix }}-${{ inputs.target }}
           path: |
-            src-tauri/target/${{ inputs.target != '' && inputs.target != 'x86_64-pc-windows-msvc' && format('{0}/{1}', inputs.target, steps.build-profile.outputs.profile) || steps.build-profile.outputs.profile }}/bundle/msi/*.msi
-            src-tauri/target/${{ inputs.target != '' && inputs.target != 'x86_64-pc-windows-msvc' && format('{0}/{1}', inputs.target, steps.build-profile.outputs.profile) || steps.build-profile.outputs.profile }}/bundle/nsis/*.exe
+            app/src-tauri/target/${{ inputs.target != '' && inputs.target != 'x86_64-pc-windows-msvc' && format('{0}/{1}', inputs.target, steps.build-profile.outputs.profile) || steps.build-profile.outputs.profile }}/bundle/msi/*.msi
+            app/src-tauri/target/${{ inputs.target != '' && inputs.target != 'x86_64-pc-windows-msvc' && format('{0}/{1}', inputs.target, steps.build-profile.outputs.profile) || steps.build-profile.outputs.profile }}/bundle/nsis/*.exe
           retention-days: 30

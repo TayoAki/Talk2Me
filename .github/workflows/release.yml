@@ -1,6 +1,15 @@
 name: "Release"
 
+# Manual: builds every platform from scratch, signed where configured, into a
+# draft GitHub release tagged v<version> (version from
+# app/src-tauri/tauri.conf.json). Review and publish the draft by hand; see
+# docs/RELEASING.md.
+
 on: workflow_dispatch
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   create-release:
@@ -14,12 +23,36 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      # Checked here as well as in build.yml so a misconfigured release fails
+      # before it creates a draft or starts seven builds.
+      - name: Check license public key
+        env:
+          LICENSE_PUBLIC_KEY: ${{ vars.TALK2ME_LICENSE_PUBLIC_KEY }}
+        run: |
+          key="$(printf '%s' "$LICENSE_PUBLIC_KEY" | tr -d '[:space:]')"
+          if [ -z "$key" ]; then
+            echo "::error title=TALK2ME_LICENSE_PUBLIC_KEY is not set::Set the repository variable TALK2ME_LICENSE_PUBLIC_KEY to the license public key (see docs/RELEASING.md). A release built without it can't accept license keys."
+            exit 1
+          fi
+          if ! [[ "$key" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error title=TALK2ME_LICENSE_PUBLIC_KEY is malformed::The repository variable TALK2ME_LICENSE_PUBLIC_KEY must be the 64 hex characters printed by 'talk2me-license keygen'."
+            exit 1
+          fi
+
       - name: Get version from tauri.conf.json
         id: get-version
         shell: bash
         run: |
-          VERSION=$(grep -o '"version": "[^"]*"' src-tauri/tauri.conf.json | cut -d'"' -f4)
+          VERSION=$(grep -o '"version": "[^"]*"' app/src-tauri/tauri.conf.json | cut -d'"' -f4)
           echo "Application version from tauri.conf.json: $VERSION"
+          # Installers and the About screen use tauri.conf.json's version, the
+          # tray menu Cargo's; a half-done bump would ship mismatched numbers.
+          CARGO_VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' app/src-tauri/Cargo.toml | head -1)
+          PACKAGE_VERSION=$(jq -r .version app/package.json)
+          if [ "$VERSION" != "$CARGO_VERSION" ] || [ "$VERSION" != "$PACKAGE_VERSION" ]; then
+            echo "::error::Version mismatch: tauri.conf.json=$VERSION, Cargo.toml=$CARGO_VERSION, package.json=$PACKAGE_VERSION. Bump all three (see docs/RELEASING.md)."
+            exit 1
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Create Draft Release
@@ -32,6 +65,9 @@ jobs:
               repo: context.repo.repo,
               tag_name: `v${{ steps.get-version.outputs.version }}`,
               name: `v${{ steps.get-version.outputs.version }}`,
+              // The tag is created when the draft is published; point it at
+              // the commit these builds come from, not the branch's later head.
+              target_commitish: context.sha,
               draft: true,
               prerelease: false,
               generate_release_notes: true
@@ -74,9 +110,11 @@ jobs:
       target: ${{ matrix.target }}
       build-args: ${{ matrix.args }}
       sign-binaries: true
-      asset-prefix: "handy"
+      asset-prefix: "talk2me"
       upload-artifacts: false
       release-id: ${{ needs.create-release.outputs.release-id }}
+      # Every platform builds the commit the draft release points at.
+      ref: ${{ github.sha }}
       # Releases always build from scratch — never restore the Rust cache, so a
       # stale cached native lib can never be linked into a shipped artifact.
       no-cache: true
