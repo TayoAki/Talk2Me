@@ -12,7 +12,7 @@ scripts/fetch-references.sh
 ```
 
 That shallow-clones every project in [`manifest.tsv`](manifest.tsv) into
-`references/repos/<owner>__<repo>/` (gitignored, roughly 10 GB for everything).
+`references/repos/<owner>__<repo>/` (gitignored, roughly 13 GB for everything).
 Useful flags:
 
 | Flag | Effect |

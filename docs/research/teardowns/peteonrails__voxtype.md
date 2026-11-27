@@ -13,26 +13,26 @@ Idle → Recording → Transcribing → Outputting (`src/state.rs`), driven by `
 ## Hotkey capture
 - Linux built-in: raw evdev on `/dev/input` with inotify hotplug (`src/hotkey/evdev_listener.rs`). Needs the `input` group; the code itself treats this as a fallback because that group can read every keystroke.
 - Recommended: compositor keybindings run the CLI, which sends SIGUSR1/SIGUSR2 to the daemon (`src/app/record.rs`). `voxtype setup compositor` writes Hyprland/Sway/River config that blocks modifier interference (`src/setup/compositor.rs`).
-- Hold vs toggle: `ActivationMode::{PushToTalk, Toggle}` (`src/config/hotkey.rs`). A single key works alone (ScrollLock default, RIGHTALT, F24). Also: cancel key, paste-last key, modifiers that pick a secondary model or a profile.
+- Hold vs toggle: `ActivationMode::{PushToTalk, Toggle}` (`src/config/hotkey.rs`). A single key works alone (ScrollLock default, RIGHTALT). Also: cancel key, paste-last key, modifiers that pick a model or profile.
 - XDG GlobalShortcuts portal: not found.
 - macOS: `rdev` event tap, default key Fn; a watcher re-execs the process once Accessibility is granted because a dead tap cannot be revived (`src/hotkey_macos.rs`).
 
 ## Audio capture and VAD
 - cpal, resampled to 16 kHz mono (`src/audio/resampler.rs`); MPRIS pause over D-Bus (`src/audio/media.rs`).
 - VAD is a post-recording silence gate, off by default: RMS energy or Silero via whisper-rs (`src/vad/`).
-- "Eager" mode cuts at quiet points and transcribes chunks while recording continues (`src/eager.rs`).
+- "Eager" mode transcribes chunks cut at quiet points while recording continues (`src/eager.rs`).
 
 ## Speech-to-text engines and model management
 - Local: Whisper (whisper.cpp; Vulkan/CUDA/Metal), Parakeet, Moonshine, SenseVoice, Paraformer, Dolphin, Omnilingual, Cohere Transcribe (ONNX), OpenVINO Whisper, and GGUF engines in a separate worker process (`crates/gguf-worker`).
-- Cloud: any OpenAI-compatible endpoint (`src/transcribe/remote.rs`); Soniox WebSocket (`src/transcribe/soniox.rs`).
+- Cloud: any OpenAI-compatible endpoint (`remote.rs`); Soniox WebSocket (`soniox.rs`), both under `src/transcribe/`.
 - Streaming: `StreamingTranscriber` trait (`src/transcribe/streaming.rs`) and a sliding-window wrapper that makes batch engines emit partials (`sliding_window.rs`). Gemini Live appears in comments and `STATUS.md`: claimed, not found.
-- Models: catalog in `src/setup/model.rs`, downloaded from the project's mirror `models.voxtype.io` with pinned SHA-256, stored in `~/.local/share/voxtype/models`, LRU load/evict (`src/model_manager.rs`).
+- Models: catalog in `src/setup/model.rs`, downloaded from the project's mirror `models.voxtype.io` with pinned SHA-256, LRU load/evict (`src/model_manager.rs`).
 
 ## Text insertion
 - Type mode, Linux: wtype → eitype (libei) → dotool → ydotool → wl-copy → xclip (`src/output/mod.rs`). macOS: CGEvent unicode typing → osascript → pbcopy.
 - Paste mode: wl-copy plus a paste keystroke; `auto` sends Ctrl+Shift+V to terminals, detected through Hyprland/Sway/niri IPC (`src/output/paste.rs`, `active_window.rs`).
 - Clipboard restore with read deadlines, "a failed read is not an empty clipboard", and "a newer copy wins" (`src/output/clipboard_restore.rs`).
-- Edge cases: waits for held modifiers (`modifier_guard.rs`), curly-quote normalisation, a notice when text silently fell back to clipboard (`fallback.rs`), backspace rewind on streaming cancel (`output/streaming.rs`).
+- Edge cases: waits for held modifiers (`modifier_guard.rs`), a notice when text fell back to clipboard (`fallback.rs`), backspace rewind on streaming cancel (`output/streaming.rs`).
 
 ## AI cleanup / formatting
 Optional, off by default. `[output.post_process]` backend is `command` (any shell command), `openai` (any OpenAI-compatible server: llama-server, LM Studio, Ollama) or `omarchy` (auto-discovered local model). Client: `src/llm/mod.rs`. Prompt, in `src/output/post_process.rs`:
@@ -53,7 +53,7 @@ The focused app is read only to choose the paste key and to tag or exclude histo
 ## Product plumbing
 - Onboarding: `voxtype setup` (doctor, model download, GPU binary swap, systemd/launchd; `src/setup/`), `voxtype configure` TUI (`src/tui/`).
 - Packaging: AUR, deb/rpm, AppImage, Homebrew cask, Nix (`packaging/`).
-- Updates: `check-update` only compares against the GitHub latest release (`src/app/updates.rs`); no self-update.
+- Updates: `check-update` only compares with the latest GitHub release (`src/app/updates.rs`); no self-update.
 - Telemetry: none found. Paywall/account code: none found, although `Cargo.toml` labels meeting mode "(Pro feature)".
 
 ## Quality signals

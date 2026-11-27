@@ -3,14 +3,14 @@
 ## Snapshot
 - Commit `f5819f4` (2026-11-27), crate version 3.5.2.
 - License: MIT (`LICENSE`, "Copyright (c) 2026 Christopher Langton"). `THIRD_PARTY_NOTICES.md` matters: model weights are downloaded under their own terms (Parakeet Ultra CC BY 4.0, Orukeet CC BY-SA 4.0). The UI toolkit (`anomalyco/rune`) and a patched `anomalyco/transcribe.cpp` are git dependencies (`Cargo.toml`); their licenses are not in this repo.
-- Stack: one Rust 2024 binary, ~500k lines under `src/`, own GPU UI; `build.rs` compiles six Swift bridges. Implemented: macOS (Apple silicon), Windows x64/ARM64, Linux X11 and Wayland.
+- Stack: one Rust 2024 binary, ~420k lines under `src/` plus ~80k in `crates/`, own GPU UI; `build.rs` compiles six Swift bridges. Implemented: macOS (Apple silicon), Windows x64/ARM64, Linux X11 and Wayland.
 - The split is not "Rust core + mobile shells". Desktop is one crate with `cfg(target_os)` modules: pure logic in `src/dictation/`, `src/transcription/`, `src/paste/clipboard_restore.rs`; OS hosts in `src/suppression/` + `src/recognition.rs` (macOS), `src/windows/`, `src/linux/`; differences declared in `src/rune_ui/platform.rs`. `ios/` (95k Swift, FluidAudio/Apple Speech) and `android/` (25k Kotlin, whisper.cpp via JNI) are separate native keyboard apps. No uniffi/cdylib found; only data contracts and fixtures are shared (`docs/specs/hex-words.md`).
 
 ## Pipeline
 Hotkey (`src/suppression/`, `src/windows/input.rs`, `src/linux/input.rs`) → per-OS listener (`src/recognition.rs`, `src/windows/dictation.rs`, `src/linux/dictation.rs`) → capture timeline (`src/audio/`, `src/dictation.rs`) → model-owning thread (`src/transcription/engine.rs`) → `src/dictation/processor.rs` → paste (`src/paste/macos.rs`, `src/windows/paste.rs`, `src/linux/paste.rs`) → `src/history.rs`.
 
 ## Hotkey capture
-- macOS: raw `CGEventTapCreate` FFI with HID and session taps (`src/suppression/tap.rs`); Carbon hotkeys during secure input (`src/suppression/secure_input.rs`).
+- macOS: raw `CGEventTapCreate` FFI with HID and session taps (`src/suppression/tap.rs`); Carbon hotkeys cover secondary shortcuts during secure input (`src/suppression/secure_input.rs`).
 - Windows: `WH_KEYBOARD_LL` + `WH_MOUSE_LL`, re-armed when displaced (`src/windows/input/rearm.rs`).
 - Linux X11: passive root key and button grabs (`src/linux/input/x11.rs`). Wayland: portal GlobalShortcuts over zbus (`src/linux/portal.rs`); older GNOME gets gsettings keybindings running the `hex` CLI, toggle only (`src/linux/gnome_shortcuts.rs`).
 - State machine in `src/suppression/hotkey.rs`: Hold or Toggle, double-tap lock, modifier-only, Fn/Globe, mouse buttons. Timings in `src/dictation.rs:130-180` (300 ms hold and double tap).

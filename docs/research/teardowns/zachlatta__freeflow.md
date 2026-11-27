@@ -18,7 +18,7 @@
 - macOS only, so no Wayland.
 
 ## Audio capture and VAD
-`AVCaptureSession` with an audio data output (not `AVAudioEngine`), written as 16 kHz PCM WAV; 24 kHz PCM16 chunks feed realtime mode (`AudioRecorder.swift:110-118,816`). It has a buffer watchdog and interruption observers. No VAD. A hallucination filter drops known phantom phrases when `no_speech_prob` ≥ 0.1 (`TranscriptTextCore.swift:17-89`). Optional output mute while dictating (`SystemAudioStatus.swift`).
+`AVCaptureSession` with an audio data output (not `AVAudioEngine`), written as 16 kHz PCM WAV; 24 kHz PCM16 chunks feed realtime mode (`AudioRecorder.swift:110-118,816`). No VAD. A hallucination filter drops known phantom phrases when `no_speech_prob` ≥ 0.1 (`TranscriptTextCore.swift:17-89`). Optional output mute while dictating (`SystemAudioStatus.swift`).
 
 ## Speech-to-text engines and model management
 Cloud only. OpenAI-compatible `/audio/transcriptions`, default Groq `whisper-large-v3` (`TranscriptionService.swift:72-76`). Optional OpenAI-Realtime-style WebSocket with partial deltas for the overlay, falling back to file upload (`RealtimeTranscriptionService.swift`, `AppState.swift:2804-2819`). "Local" means pointing the base URL at a self-hosted compatible server. No on-device engine or model management: `Info.plist` declares speech-recognition usage but no `SFSpeech` code was found.
@@ -27,7 +27,7 @@ Cloud only. OpenAI-compatible `/audio/transcriptions`, default Groq `whisper-lar
 - Default: clipboard plus Cmd-V `CGEvent` with a layout-aware V keycode (`AppState.swift:3732-3780`).
 - Full pasteboard snapshot, restored after 1.0 s behind a change check (`AppState.swift:66-120,3862`). Transient/concealed pasteboard types keep dictations out of clipboard managers (`AppState.swift:3826-3848`).
 - Opt-in "original field" insertion: captures the AX element and range at start, writes `kAXSelectedTextAttribute`, verifies by readback, falls back to a PID-targeted paste; skips secure fields and special-cases web content (`AppTextInsertionCore.swift`, `AppTextInsertionTarget.swift`).
-- A trailing "press enter" sends Return (`AppState.swift:285`). Paste Again shortcut.
+- A trailing "press enter" sends Return (`AppState.swift:285`).
 
 ## AI cleanup / formatting
 Yes, on every dictation unless "preserve exact wording" is set. OpenAI-compatible chat completions, default Groq `openai/gpt-oss-20b` with fallback `qwen/qwen3.8-27b` (`PostProcessingService.swift:144-145`), temperature 0, a 429 cooldown breaker (`LLMCooldownManager.swift`). Local LLMs work through a custom base URL. Prompt: `defaultSystemPrompt`, `PostProcessingService.swift:42-115`:
@@ -48,13 +48,13 @@ Yes. It reads app name, bundle ID, AX window title and selected text, captures t
 - Custom vocabulary: a free-text list appended to the system prompt (`PostProcessingService.swift:512-530`); menu-bar "add copied word" (`AppState+AddVocabularyButton.swift`).
 - Voice macros: an exact spoken phrase maps to stored text (`AppState.swift:12,2661`).
 - Edit Mode: selected text plus a spoken instruction through `commandModeSystemPrompt` (`PostProcessingService.swift:117-136`), automatic or behind a modifier.
-- Output-language translation. No per-app styles.
+- No per-app styles.
 
 ## Product plumbing
 - Onboarding: a 14-step wizard covering API key, microphone, Accessibility, Screen Recording, shortcuts and a test (`SetupView.swift:59-72`). API key in Keychain (`KeychainStorage.swift`).
 - Updater: custom. It polls the GitHub Releases API, downloads the DMG, runs `hdiutil attach -noverify` and swaps the bundle with a shell script (`UpdateManager.swift:170,702-916`). No signature or Team ID check of the download was found.
 - No telemetry, account, licence or backend code found.
-- Releases: GitHub Actions on tag builds universal, signs with Developer ID, notarizes and staples (`.github/workflows/release.yml`); a dev channel exists (`dev-release.yml`).
+- Releases: GitHub Actions on tag builds universal, signs with Developer ID, notarizes and staples (`.github/workflows/release.yml`).
 
 ## Quality signals
 21 dependency-free test files run by `make check` in CI with warnings as errors (`.github/workflows/check.yml`). Pure cores are well isolated (`ShortcutCore/`, `AppTextInsertionCore.swift`, `TranscriptTextCore.swift`). Debt: `AppState.swift` is a 3,993-line god object, `SettingsView.swift` is 2,952 lines, settings live in `UserDefaults`, `CGWindowListCreateImage` is deprecated, history is capped at 20 items (`AppState.swift:244`).
