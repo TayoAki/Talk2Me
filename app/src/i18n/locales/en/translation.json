@@ -889,8 +889,6 @@
       "title": "License",
       "description": "AI cleanup, app-aware styles, snippets and command mode are free for a {{days}}-day trial, then need a one-time $10 lifetime license. Plain dictation, history, custom words and replacements keep working without one.",
       "loadFailed": "Couldn't load your license status.",
-      "activated": "License activated. Thank you!",
-      "removed": "License removed from this computer",
       "status": {
         "title": "Status",
         "description": "Whether Pro features are on, and why.",
@@ -902,12 +900,12 @@
       },
       "buy": {
         "title": "Buy Talk2Me",
-        "description": "A one-time $10 payment for a lifetime license. Your key arrives by email.",
+        "description": "A one-time $10 payment for a lifetime license. Your key is shown as soon as you check out.",
         "button": "Buy for $10"
       },
       "key": {
         "title": "License Key",
-        "description": "Paste the key from your purchase email.",
+        "description": "Paste the key you received after checkout.",
         "placeholder": "Paste your license key",
         "activate": "Activate",
         "activating": "Activating…"
@@ -920,7 +918,7 @@
         "cancel": "Cancel"
       },
       "errors": {
-        "malformed": "That doesn't look like a Talk2Me license key. Copy the whole key from your purchase email and try again.",
+        "malformed": "That doesn't look like a Talk2Me license key. Copy the whole key from your purchase page and try again.",
         "bad_signature": "This key isn't valid. Check that you copied all of it.",
         "unsupported_version": "This key needs a newer version of Talk2Me. Update the app, then try again.",
         "revoked": "This key has been deactivated. Contact support if you think that's a mistake.",

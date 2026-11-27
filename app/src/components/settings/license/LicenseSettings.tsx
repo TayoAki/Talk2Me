@@ -4,7 +4,6 @@ import type { TFunction } from "i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ExternalLink } from "lucide-react";
 import { commands, type LicenseStatus } from "@/bindings";
-import { notify } from "@/stores/noticeStore";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
@@ -114,7 +113,6 @@ export const LicenseSettings: React.FC = () => {
       if (result.status === "ok") {
         setStatus(result.data);
         setKey("");
-        notify({ title: t("settings.license.activated") });
       } else {
         setError(licenseErrorMessage(t, result.error));
       }
@@ -133,7 +131,6 @@ export const LicenseSettings: React.FC = () => {
       const result = await commands.removeLicense();
       if (result.status === "ok") {
         setStatus(result.data);
-        notify({ title: t("settings.license.removed") });
       } else {
         setError(licenseErrorMessage(t, result.error));
       }
