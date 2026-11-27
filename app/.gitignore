@@ -45,3 +45,7 @@ result
 
 # Python bytecode (scripts/)
 __pycache__/
+
+# Local AI sidecar build output (see scripts/build-llama-server.sh)
+.llama-build/
+src-tauri/binaries/

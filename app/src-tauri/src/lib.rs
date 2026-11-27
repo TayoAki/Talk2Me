@@ -16,6 +16,7 @@ mod language_detection;
 mod languages;
 mod licensing;
 mod llm_client;
+pub mod local_ai;
 mod managers;
 mod memory;
 mod notices;
@@ -833,6 +834,11 @@ pub fn run(cli_args: CliArgs) {
             licensing::get_license_status,
             licensing::activate_license,
             licensing::remove_license,
+            local_ai::get_local_ai_status,
+            local_ai::download_local_ai_model,
+            local_ai::cancel_local_ai_download,
+            local_ai::delete_local_ai_model,
+            local_ai::use_local_ai_model,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,
@@ -1112,6 +1118,8 @@ pub fn run(cli_args: CliArgs) {
             WEBVIEW_LOG_STREAMING.store(settings.debug_mode, Ordering::Relaxed);
             let app_handle = app.handle().clone();
             app.manage(TranscriptionCoordinator::new(app_handle.clone()));
+            local_ai::init(&app_handle);
+            local_ai::start_idle_watcher();
 
             initialize_core_logic(&app_handle);
 
@@ -1234,6 +1242,7 @@ pub fn run(cli_args: CliArgs) {
             }
             show_main_window(app);
         }
+        tauri::RunEvent::Exit => local_ai::stop(),
         // No transcription teardown on exit: transcribe.cpp runs only in the
         // worker process, which exits by itself as soon as this process's end
         // of its stdin closes, even if it is hung. Waiting on an unload here

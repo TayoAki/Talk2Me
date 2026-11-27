@@ -105,6 +105,14 @@ pub fn tidy(output: &str, raw: &str) -> String {
             break;
         }
     }
+    // Markdown hard breaks ("two spaces, newline") mean nothing in a text field.
+    if text.contains('\n') {
+        text = text
+            .lines()
+            .map(str::trim_end)
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
     text
 }
 
@@ -275,6 +283,9 @@ pub fn check_cleanup(raw: &str, output: &str, placeholders: &[String]) -> Result
 
     let raw_words = words(raw);
     let out_words = words(output);
+    if answered_a_question(&raw_words, &out_words, output) {
+        return Err(Rejection::Answered);
+    }
     let raw_count = raw_words.len();
     let out_count = out_words.len();
 
@@ -310,6 +321,75 @@ pub fn check_cleanup(raw: &str, output: &str, placeholders: &[String]) -> Result
     Ok(())
 }
 
+/// Words that open a question in English.
+const QUESTION_OPENERS: &[&str] = &[
+    "what",
+    "what's",
+    "whats",
+    "how",
+    "how's",
+    "why",
+    "when",
+    "where",
+    "where's",
+    "who",
+    "who's",
+    "whom",
+    "whose",
+    "which",
+    "can",
+    "could",
+    "would",
+    "should",
+    "shall",
+    "will",
+    "is",
+    "are",
+    "am",
+    "was",
+    "were",
+    "do",
+    "does",
+    "did",
+    "have",
+    "has",
+    "may",
+    "might",
+    "isn't",
+    "aren't",
+    "don't",
+    "doesn't",
+    "didn't",
+    "can't",
+    "won't",
+    "wouldn't",
+    "shouldn't",
+    "couldn't",
+];
+
+/// A dictation that opens like a question ("what's the best way to...")
+/// must still read as one. An output that starts differently and has no
+/// question mark is the model answering it.
+fn answered_a_question(raw: &[crate::text::Word], out: &[crate::text::Word], output: &str) -> bool {
+    let first_content = |ws: &[crate::text::Word]| {
+        ws.iter()
+            .map(|w| w.norm.as_str())
+            .find(|w| !FILLERS.contains(w))
+            .map(str::to_string)
+    };
+    let Some(raw_first) = first_content(raw) else {
+        return false;
+    };
+    if !QUESTION_OPENERS.contains(&raw_first.as_str()) {
+        return false;
+    }
+    let out_first = first_content(out).unwrap_or_default();
+    let same_opening = out_first == raw_first
+        || (raw_first.starts_with(&out_first) && !out_first.is_empty())
+        || (out_first.starts_with(&raw_first));
+    !same_opening && !output.contains('?')
+}
+
 fn is_cjk_word(w: &str) -> bool {
     w.chars()
         .next()
@@ -340,6 +420,10 @@ mod tests {
         assert_eq!(tidy("\"Hello.\"", "hello"), "Hello.");
         assert_eq!(tidy("<transcript>Hi.</transcript>", "hi"), "Hi.");
         assert_eq!(tidy("\u{200B}Hi.\u{FEFF}", "hi"), "Hi.");
+        assert_eq!(
+            tidy("Hi Sam,  \nThanks.  \nBest,  \nAna", "hi"),
+            "Hi Sam,\nThanks.\nBest,\nAna"
+        );
     }
 
     #[test]
@@ -408,6 +492,50 @@ mod tests {
             Err(Rejection::Rewritten)
         );
         assert_eq!(check_cleanup(raw, "  ", &[]), Err(Rejection::Empty));
+    }
+
+    #[test]
+    fn rejects_an_answer_to_a_dictated_question() {
+        let raw = "what's the best way to reverse a linked list in rust";
+        assert_eq!(
+            check_cleanup(
+                raw,
+                "The best way to reverse a linked list in Rust is to use a recursive approach.",
+                &[]
+            ),
+            Err(Rejection::Answered)
+        );
+        assert_eq!(
+            check_cleanup(
+                raw,
+                "What's the best way to reverse a linked list in Rust?",
+                &[]
+            ),
+            Ok(())
+        );
+        // Fillers before the question word don't hide it.
+        assert_eq!(
+            check_cleanup(
+                "um so how do I reset my password",
+                "To reset your password, open Settings.",
+                &[]
+            ),
+            Err(Rejection::Answered)
+        );
+        // Statements that happen to start with "is" style words aren't questions
+        // unless they open the dictation; and a reworded question with "?" is fine.
+        assert_eq!(
+            check_cleanup("can you call me", "Could you call me?", &[]),
+            Ok(())
+        );
+        assert_eq!(
+            check_cleanup(
+                "i was thinking we could go",
+                "I was thinking we could go.",
+                &[]
+            ),
+            Ok(())
+        );
     }
 
     #[test]

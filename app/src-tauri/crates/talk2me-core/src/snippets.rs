@@ -134,6 +134,31 @@ pub fn protect(transcript: &str, snippets: &[Snippet]) -> Protected {
     Protected { text, tokens }
 }
 
+/// Rewrites placeholder look-alikes a model may produce ("[S1]", "{{S1}}",
+/// "<S1>") back into the exact tokens in `protected`.
+pub fn normalize_placeholders(text: &str, protected: &Protected) -> String {
+    let mut out = text.to_string();
+    for (n, (tok, _)) in protected.tokens.iter().enumerate() {
+        let id = format!("S{}", n + 1);
+        for (open, close) in [
+            ("[[", "]]"),
+            ("{{", "}}"),
+            ("[", "]"),
+            ("{", "}"),
+            ("<", ">"),
+            ("(", ")"),
+            ("«", "»"),
+            ("【", "】"),
+        ] {
+            let variant = format!("{open}{id}{close}");
+            if !out.contains(tok.as_str()) && out.contains(&variant) {
+                out = out.replacen(&variant, tok, 1);
+            }
+        }
+    }
+    out
+}
+
 /// Puts the (variable-expanded) snippets back in place of their tokens.
 /// Returns `None` if a token is missing, so the caller can fall back.
 pub fn restore(
@@ -225,6 +250,20 @@ mod tests {
     fn one_word_triggers_are_not_inline() {
         let lib = library();
         assert!(protect("my signature is messy", &lib).tokens.is_empty());
+    }
+
+    #[test]
+    fn rewritten_placeholders_are_recognized() {
+        let lib = library();
+        let protected = protect("book via my calendar link or my address", &lib);
+        let model_output = "Book via [S1] or {{S2}}.";
+        let fixed = normalize_placeholders(model_output, &protected);
+        assert_eq!(fixed, "Book via ⟦S1⟧ or ⟦S2⟧.");
+        // Ordinary brackets that aren't placeholders are untouched.
+        assert_eq!(
+            normalize_placeholders("See [S9] and (note)", &protected),
+            "See [S9] and (note)"
+        );
     }
 
     #[test]

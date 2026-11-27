@@ -851,6 +851,18 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
         api_format: PostProcessApiFormat::OpenAi,
     });
 
+    // Offline AI cleanup on this computer (see local_ai.rs). Its base URL is
+    // filled in when the local server starts.
+    providers.push(PostProcessProvider {
+        id: crate::local_ai::LOCAL_AI_PROVIDER_ID.to_string(),
+        label: "Talk2Me Local AI (offline)".to_string(),
+        base_url: "http://127.0.0.1".to_string(),
+        allow_base_url_edit: false,
+        models_endpoint: None,
+        supports_structured_output: false,
+        api_format: PostProcessApiFormat::OpenAi,
+    });
+
     // Custom provider always comes last
     providers.push(PostProcessProvider {
         id: "custom".to_string(),

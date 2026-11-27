@@ -5,6 +5,7 @@
 //! captured app context and the language model, and decides what to paste.
 
 use crate::licensing;
+use crate::local_ai;
 use crate::notices::NoticeCode;
 use crate::settings::{
     AppSettings, PostProcessApiFormat, APPLE_INTELLIGENCE_PROVIDER_ID, SMART_PROMPT_ID,
@@ -97,11 +98,20 @@ pub fn ai_configured(settings: &AppSettings) -> bool {
     settings
         .active_post_process_provider()
         .is_some_and(|provider| {
-            !settings
+            let model = settings
                 .post_process_models
                 .get(&provider.id)
-                .map(|m| m.trim().is_empty())
-                .unwrap_or(true)
+                .map(|m| m.trim().to_string())
+                .unwrap_or_default();
+            if model.is_empty() {
+                return false;
+            }
+            // Local AI also needs its model downloaded and the bundled server.
+            if provider.id == local_ai::LOCAL_AI_PROVIDER_ID {
+                return local_ai::model(&model).is_some_and(local_ai::is_downloaded)
+                    && local_ai::server_binary().is_some();
+            }
+            true
         })
 }
 
@@ -121,7 +131,7 @@ pub async fn complete(settings: &AppSettings, prompt: &ChatPrompt) -> Result<Str
 }
 
 async fn complete_inner(settings: &AppSettings, prompt: &ChatPrompt) -> Result<String, String> {
-    let provider = settings
+    let mut provider = settings
         .active_post_process_provider()
         .cloned()
         .ok_or("no AI provider is selected")?;
@@ -139,6 +149,22 @@ async fn complete_inner(settings: &AppSettings, prompt: &ChatPrompt) -> Result<S
         .cloned()
         .unwrap_or_default();
     let disable_reasoning = matches!(provider.id.as_str(), "custom" | "openrouter");
+
+    if provider.id == local_ai::LOCAL_AI_PROVIDER_ID {
+        provider.base_url = local_ai::ensure_running(&model).await?;
+        let reply = crate::llm_client::send_chat_completion_with_schema(
+            &provider,
+            String::new(),
+            &model,
+            prompt.user.clone(),
+            Some(prompt.system.clone()),
+            None,
+            false,
+        )
+        .await;
+        local_ai::touch();
+        return reply?.ok_or_else(|| "Local AI returned no content".to_string());
+    }
 
     if provider.id == APPLE_INTELLIGENCE_PROVIDER_ID {
         #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -320,7 +346,7 @@ async fn run_dictation(
         } else {
             match ai_cleanup(
                 settings,
-                &protected.text,
+                &protected,
                 resolved_style.as_ref(),
                 inputs,
                 &placeholders,
@@ -330,6 +356,10 @@ async fn run_dictation(
                 Ok((text, prompt_name)) => {
                     match snippets::restore(&text, &protected, &settings.snippets, &vars) {
                         Some(restored) => {
+                            let restored = match &resolved_style {
+                                Some(style) => style.preset.finalize(&restored),
+                                None => restored,
+                            };
                             output.ai_text = Some(restored.clone());
                             output.prompt_name = Some(prompt_name);
                             cleaned = Some(restored);
@@ -366,11 +396,12 @@ async fn run_dictation(
 /// and the prompt's name, or why it wasn't usable.
 async fn ai_cleanup(
     settings: &AppSettings,
-    text: &str,
+    protected: &snippets::Protected,
     resolved_style: Option<&style::ResolvedStyle>,
     inputs: &DictationInputs,
     placeholders: &[String],
 ) -> Result<(String, String), String> {
+    let text = protected.text.as_str();
     let selected = settings
         .post_process_selected_prompt_id
         .as_deref()
@@ -422,7 +453,7 @@ async fn ai_cleanup(
     let started = Instant::now();
     let reply = complete(settings, &chat).await?;
     debug!("Model replied in {:?}", started.elapsed());
-    let tidied = guard::tidy(&reply, text);
+    let tidied = snippets::normalize_placeholders(&guard::tidy(&reply, text), protected);
     if is_smart {
         guard::check_cleanup(text, &tidied, placeholders)
             .map_err(|r| format!("the cleanup was rejected ({})", r.as_str()))?;

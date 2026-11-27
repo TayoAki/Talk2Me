@@ -1,7 +1,7 @@
 {
-  "name": "handy-app",
+  "name": "talk2me-app",
   "private": true,
-  "version": "0.10.2",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,7 +23,8 @@
     "check:catalog": "bun scripts/sync-catalog.ts --check",
     "build:cjk-font": "bun scripts/build-cjk-font.ts",
     "check:cjk-font": "bun scripts/build-cjk-font.ts --check",
-    "postinstall": "bun scripts/check-nix-deps.ts"
+    "icons": "python3 scripts/generate-icons.py",
+    "build:local-ai": "bash scripts/build-llama-server.sh"
   },
   "dependencies": {
     "@handy-computer/models": "0.2.3",

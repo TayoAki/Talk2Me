@@ -133,6 +133,24 @@ impl StylePreset {
         }
     }
 
+    /// Fixes the first letter of a model's output for presets that use
+    /// sentence case: small models often leave it lowercase. A first word with
+    /// capitals inside ("iPhone", "eBay") is left alone.
+    pub fn finalize(self, text: &str) -> String {
+        if !matches!(self, StylePreset::Formal | StylePreset::Casual) {
+            return text.to_string();
+        }
+        let first_word: String = text.chars().take_while(|c| c.is_alphanumeric()).collect();
+        let all_lower = !first_word.is_empty() && first_word.chars().all(|c| !c.is_uppercase());
+        let starts_letter = first_word.chars().next().is_some_and(char::is_alphabetic);
+        if !all_lower || !starts_letter {
+            return text.to_string();
+        }
+        let mut chars = text.chars();
+        let first = chars.next().map(|c| c.to_uppercase().collect::<String>());
+        first.unwrap_or_default() + chars.as_str()
+    }
+
     /// Applies the preset's capitalization and final-punctuation rules without
     /// a language model, so styles still take effect when AI cleanup is off
     /// or fails. Only touches the start and end of the text.
@@ -680,6 +698,25 @@ mod tests {
             StylePreset::Verbatim
         );
         assert_eq!(default_category_styles().len(), AppCategory::ALL.len());
+    }
+
+    #[test]
+    fn finalize_fixes_sentence_case_only_where_wanted() {
+        assert_eq!(
+            StylePreset::Formal.finalize("the list is ready."),
+            "The list is ready."
+        );
+        assert_eq!(StylePreset::Casual.finalize("sounds good"), "Sounds good");
+        assert_eq!(
+            StylePreset::Formal.finalize("iPhone sales rose."),
+            "iPhone sales rose."
+        );
+        assert_eq!(StylePreset::Formal.finalize("3 items left"), "3 items left");
+        assert_eq!(
+            StylePreset::VeryCasual.finalize("sounds good"),
+            "sounds good"
+        );
+        assert_eq!(StylePreset::Verbatim.finalize("git status"), "git status");
     }
 
     #[test]

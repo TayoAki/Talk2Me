@@ -1,4 +1,9 @@
 fn main() {
+    // Dev builds look for the Local AI sidecar by target triple (local_ai.rs).
+    println!(
+        "cargo:rustc-env=TALK2ME_TARGET_TRIPLE={}",
+        std::env::var("TARGET").unwrap_or_default()
+    );
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     build_apple_intelligence_bridge();
 

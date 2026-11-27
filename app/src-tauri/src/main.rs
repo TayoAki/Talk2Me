@@ -34,6 +34,10 @@ fn main() {
     if talk2me_app_lib::engine_supervisor::is_worker_invocation() {
         std::process::exit(talk2me_app_lib::engine_supervisor::run_worker());
     }
+    // Local AI guardian: runs llama-server and stops it when Talk2Me exits.
+    if talk2me_app_lib::local_ai::is_guardian_invocation() {
+        std::process::exit(talk2me_app_lib::local_ai::run_guardian());
+    }
 
     let cli_args = CliArgs::parse();
     talk2me_app_lib::run(cli_args)
