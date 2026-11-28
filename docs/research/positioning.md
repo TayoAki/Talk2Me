@@ -21,6 +21,8 @@ The detailed notes, with every source linked:
 | [dyslexia-and-esl.md](positioning/dyslexia-and-esl.md) | People with dyslexia, and non-native speakers who must write English at work |
 | [translation-smoke-test.md](positioning/translation-smoke-test.md) | Whether Talk2Me's offline models can translate well enough to send |
 
+Follow-up: [where Talk2Me can build a moat](reports/Where%20Talk2Me%20can%20build%20a%20moat.md) (28 November 2026).
+
 **Limits that apply to all of it:**
 
 - Reddit blocked this environment, so every count of buying-intent posts is a floor.
