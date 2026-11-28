@@ -5,7 +5,12 @@
 //! ```text
 //! llama-server -m model.gguf --port 8091 --jinja &
 //! cargo run -p talk2me-core --example eval_cleanup -- http://127.0.0.1:8091
+//! cargo run -p talk2me-core --example eval_cleanup -- http://127.0.0.1:8091 --cases cases.json
 //! ```
+//!
+//! The built-in cases are a small public sample. Fuller test sets are kept
+//! private (outside this repository) and loaded with `--cases`: a JSON array of
+//! `{"raw", "app", "bundle", "title"}` objects.
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -18,6 +23,51 @@ use talk2me_core::{guard, snippets};
 struct Case {
     raw: &'static str,
     app: (&'static str, &'static str, &'static str),
+}
+
+struct OwnedCase {
+    raw: String,
+    app: String,
+    bundle: String,
+    title: String,
+}
+
+/// Reads cases from `--cases FILE` when given, otherwise uses the built-in sample.
+fn load_cases(args: &[String]) -> Result<Vec<OwnedCase>, String> {
+    let Some(at) = args.iter().position(|a| a == "--cases") else {
+        return Ok(CASES
+            .iter()
+            .map(|c| OwnedCase {
+                raw: c.raw.to_string(),
+                app: c.app.0.to_string(),
+                bundle: c.app.1.to_string(),
+                title: c.app.2.to_string(),
+            })
+            .collect());
+    };
+    let path = args.get(at + 1).ok_or("--cases needs a file path")?;
+    let text = std::fs::read_to_string(path).map_err(|e| format!("can't read {path}: {e}"))?;
+    let value: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
+    let list = value
+        .as_array()
+        .ok_or_else(|| format!("{path}: expected a JSON array of cases"))?;
+    let field =
+        |case: &serde_json::Value, key: &str| case[key].as_str().unwrap_or_default().to_string();
+    let cases: Vec<OwnedCase> = list
+        .iter()
+        .map(|c| OwnedCase {
+            raw: field(c, "raw"),
+            app: field(c, "app"),
+            bundle: field(c, "bundle"),
+            title: field(c, "title"),
+        })
+        .filter(|c| !c.raw.trim().is_empty())
+        .collect();
+    if cases.is_empty() {
+        return Err(format!("{path}: no cases with a non-empty \"raw\""));
+    }
+    Ok(cases)
 }
 
 const CASES: &[Case] = &[
@@ -101,8 +151,18 @@ fn post(base: &str, prompt: &ChatPrompt) -> Result<String, String> {
 }
 
 fn main() {
-    let base = std::env::args()
-        .nth(1)
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cases = match load_cases(&args) {
+        Ok(cases) => cases,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
+    };
+    let base = args
+        .first()
+        .filter(|a| !a.starts_with("--"))
+        .cloned()
         .unwrap_or_else(|| "http://127.0.0.1:8091/v1".to_string());
     let base = if base.ends_with("/v1") {
         base
@@ -119,11 +179,11 @@ fn main() {
     let mut accepted = 0;
     let started_all = Instant::now();
 
-    for case in CASES {
-        let ctx = ActiveContext::new(case.app.0, case.app.1, case.app.2);
+    for case in &cases {
+        let ctx = ActiveContext::new(&case.app, &case.bundle, &case.title);
         let category = classify(Some(&ctx), &[]).category;
         let style = resolve(category, &[]);
-        let protected = snippets::protect(case.raw, &library);
+        let protected = snippets::protect(&case.raw, &library);
         let tokens = protected.placeholder_tokens();
         let prompt = cleanup_prompt(&CleanupInput {
             transcript: &protected.text,
@@ -187,7 +247,7 @@ fn main() {
     }
     println!(
         "{accepted}/{} cleanups accepted in {:.1}s; presets: casual drops a lone final period ({:?})",
-        CASES.len(),
+        cases.len(),
         started_all.elapsed().as_secs_f32(),
         StylePreset::Casual.apply_light("Sounds good.")
     );

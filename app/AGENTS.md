@@ -2,17 +2,18 @@
 
 Guidance for AI coding assistants (and people) working on the Talk2Me desktop app.
 
-Talk2Me is a paid, closed-source voice dictation app forked from the MIT-licensed
+Talk2Me is a paid, proprietary voice dictation app forked from the MIT-licensed
 [Handy](https://github.com/cjpais/Handy) (see `THIRD_PARTY_NOTICES.md`). Most of the
 platform code below is Handy's; Talk2Me's own logic lives in
 `src-tauri/crates/talk2me-core/` and the `smart.rs`, `licensing.rs` and `local_ai.rs`
-modules.
+modules. Its source is public on GitHub, but it is not open source. Research,
+competitor teardowns and quality test sets live in a private repository; never
+add them here.
 
 ## Rules specific to Talk2Me
 
 - Never copy code from GPL/AGPL or unlicensed projects, including the reference
-  clones under `../references/repos/`. Read them for ideas only; see
-  `../references/README.md`.
+  clones kept with the private research repository. Read them for ideas only.
 - Never commit license signing keys, updater keys or API keys. The license
   public key is injected at build time through `TALK2ME_LICENSE_PUBLIC_KEY`.
 - Put new dictation logic in `talk2me-core` when it doesn't need Tauri, with
@@ -21,7 +22,9 @@ modules.
   and `--target aarch64-apple-darwin`.
 - After changing prompts or guards, run the cleanup eval against a local model:
   `cargo run -p talk2me-core --example eval_cleanup -- http://127.0.0.1:8091`
-  (start `llama-server` first; see `src-tauri/src/local_ai.rs`).
+  (start `llama-server` first; see `src-tauri/src/local_ai.rs`). The built-in
+  cases are a public sample; run the private test sets with
+  `--cases <file.json>`, and never commit those files to this repository.
 
 ## Development Commands
 

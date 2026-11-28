@@ -6,11 +6,12 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
 
 ## Decide first
 
-- [ ] **you**: **Make the repository private** (or accept that the source is public).
-      `TayoAki/Talk2Me` is public, so anyone can build the app from source and
-      remove the license check. VoiceInk sells this way under GPL; for a closed
-      $10 product a private repo is the usual choice. The fetch script, research
-      and app all work the same in a private repo.
+- [x] **you**: Public or private source. Decided 28 Nov 2026: the app stays
+      public; research, competitor notes and test sets moved to a private
+      repository. Anyone can build the app from source and remove the license
+      check; VoiceInk sells this way too. Add a license file that states the
+      terms (all rights reserved, or a source-available license) so "public"
+      isn't read as "open source".
 - [ ] **you**: Pick a name you can own. Check the trademark and domain for "Talk2Me"
       (it's a common phrase) before printing it on a store page.
 - [ ] **you**: Merchant of record or not. Stripe Payment Links (supported by

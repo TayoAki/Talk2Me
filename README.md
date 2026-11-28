@@ -11,13 +11,17 @@ on your computer, AI cleanup can too, and it's a one-time $10 purchase.
 | [`app/src-tauri/crates/talk2me-core/`](app/src-tauri/crates/talk2me-core/) | Talk2Me's dictation logic: app detection, styles, prompts, output guards, snippets, license checks. |
 | [`app/src-tauri/crates/talk2me-license/`](app/src-tauri/crates/talk2me-license/) | The tool that creates the signing keypair and issues license keys. |
 | [`docs/RELEASING.md`](docs/RELEASING.md) | Signing, license keys, updater keys and cutting a release. |
-| [`docs/research/`](docs/research/) | The survey of open-source Wispr Flow alternatives the app was planned from, and [who to sell it to first](docs/research/positioning.md). |
-| [`references/`](references/) | Manifest and fetch script for the reference projects (clones are not committed). |
+
+The app's source is public so you can read what it does with your voice and
+text. It is not open source: no license is granted for Talk2Me's own code, and
+the third-party code it builds on keeps its own licenses
+([`app/THIRD_PARTY_NOTICES.md`](app/THIRD_PARTY_NOTICES.md)). Research,
+competitor notes and quality test sets are kept in a private repository.
 
 ## What makes it different
 
 The survey found plenty of free dictation apps, so Talk2Me competes on the parts
-they lack (see [`docs/research/wispr-flow-alternatives.md`](docs/research/wispr-flow-alternatives.md)):
+they lack:
 
 - **Formats for the app you're in**: the frontmost app is classified (email, work
   chat, personal chat, AI chat, code, terminal, document) and each category has its
