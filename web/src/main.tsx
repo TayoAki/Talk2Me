@@ -30,4 +30,5 @@ if (Capacitor.isNativePlatform()) {
       );
     })
     .catch((e) => console.error(`Talk2Me failed to start: ${(e as Error).message}`));
+  void import("./lib/watch").then((watch) => watch.receiveWatchRecordings());
 }

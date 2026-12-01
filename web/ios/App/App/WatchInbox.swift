@@ -1,0 +1,104 @@
+import Capacitor
+import Foundation
+import WatchConnectivity
+
+/// Receives the voice notes recorded on the Apple Watch and keeps them until
+/// the app's notes code (Talk2Me Web, in the web view) takes them in.
+final class WatchInbox: NSObject, WCSessionDelegate {
+    static let shared = WatchInbox()
+    static let arrived = Notification.Name("Talk2MeWatchRecordingArrived")
+
+    static var folder: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("WatchInbox", isDirectory: true)
+    }
+
+    func start() {
+        guard WCSession.isSupported() else { return }
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        // The system deletes the file when this returns, so move it now. The
+        // name carries when it was recorded and how long it is.
+        let created = (file.metadata?["created_at"] as? Int) ?? Int(Date().timeIntervalSince1970 * 1000)
+        let duration = (file.metadata?["duration_ms"] as? Int) ?? 0
+        do {
+            try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+            let target = Self.folder.appendingPathComponent("\(created)-\(duration).m4a")
+            try? FileManager.default.removeItem(at: target)
+            try FileManager.default.moveItem(at: file.fileURL, to: target)
+            print("Talk2Me: a recording arrived from the watch")
+            NotificationCenter.default.post(name: Self.arrived, object: nil)
+        } catch {
+            print("Talk2Me: couldn't keep a recording from the watch: \(error)")
+        }
+    }
+
+    func session(
+        _ session: WCSession,
+        activationDidCompleteWith activationState: WCSessionActivationState,
+        error: Error?
+    ) {}
+
+    func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    func sessionDidDeactivate(_ session: WCSession) {
+        session.activate()
+    }
+}
+
+/// The watch's recordings for the web code: `list()` what's waiting, and
+/// `remove()` each one once it's a note; "arrived" fires when one comes in.
+@objc(WatchInboxPlugin)
+public class WatchInboxPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "WatchInboxPlugin"
+    public let jsName = "WatchInbox"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "list", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
+    ]
+
+    override public func load() {
+        NotificationCenter.default.addObserver(
+            forName: WatchInbox.arrived, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.notifyListeners("arrived", data: [:])
+        }
+    }
+
+    @objc func list(_ call: CAPPluginCall) {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: WatchInbox.folder, includingPropertiesForKeys: nil)) ?? []
+        let recordings: [[String: Any]] = files
+            .filter { $0.pathExtension == "m4a" }
+            .compactMap { url in
+                guard let data = try? Data(contentsOf: url) else { return nil }
+                let parts = url.deletingPathExtension().lastPathComponent.split(separator: "-")
+                return [
+                    "name": url.lastPathComponent,
+                    "created_at": Int(parts.first ?? "") ?? 0,
+                    "duration_ms": Int(parts.dropFirst().first ?? "") ?? 0,
+                    "data": data.base64EncodedString(),
+                ]
+            }
+        call.resolve(["recordings": recordings])
+    }
+
+    @objc func remove(_ call: CAPPluginCall) {
+        guard let name = call.getString("name"), !name.contains("/") else {
+            call.reject("a recording's name is needed")
+            return
+        }
+        try? FileManager.default.removeItem(at: WatchInbox.folder.appendingPathComponent(name))
+        call.resolve()
+    }
+}
+
+/// The app's web view, with Talk2Me's own plugin registered.
+class ViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(WatchInboxPlugin())
+    }
+}

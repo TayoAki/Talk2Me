@@ -76,6 +76,10 @@ def full_bleed_icon(size):
 ios = ROOT / "ios/App/App/Assets.xcassets"
 # The App Store wants an opaque 1024 px square.
 full_bleed_icon(1024).convert("RGB").save(ios / "AppIcon.appiconset/AppIcon-512@2x.png")
+# The Apple Watch app's icon; watchOS crops it to a circle.
+full_bleed_icon(1024).convert("RGB").save(
+    ROOT / "ios/App/Watch/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+)
 for path in glob.glob(str(ios / "Splash.imageset/*.png")):
     width, height = Image.open(path).size
     splash(width, height).convert("RGB").save(path)

@@ -53,3 +53,15 @@ body {
   list-style: decimal;
   padding-inline-start: 1.25rem;
 }
+
+/* Clear of the status bar, the iPhone's notch and the home indicator, in the
+   phone apps and when installed to a home screen. iOS reports the insets as
+   env(); Capacitor on Android as --safe-area-inset-* variables. */
+.safe-page {
+  --top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  padding: calc(1.5rem + var(--top)) calc(1rem + var(--right)) calc(4rem + var(--bottom))
+    calc(1rem + var(--left));
+}

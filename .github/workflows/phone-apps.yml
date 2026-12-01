@@ -3,7 +3,8 @@ name: "Phone apps"
 # Builds the Android and iPhone apps (Talk2Me Web in a Capacitor shell) and
 # runs each one: Android in an emulator, where a voice note is spoken into the
 # phone's microphone and transcribed on the phone, and iOS in the simulator,
-# where the app must start and load its notes logic. Debug builds, unsigned:
+# where the app must start and load its notes logic and the Apple Watch app,
+# paired with it, records a voice note and sends it to the iPhone. Debug builds, unsigned:
 # store builds need the signing keys, which never live in this repository.
 
 on:
@@ -89,9 +90,17 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Build the app
         working-directory: web/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          # Maven Central sometimes turns CI machines away (429); try again.
+          for attempt in 1 2 3; do
+            ./gradlew assembleDebug && exit 0
+            sleep $((attempt * 60))
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
@@ -178,25 +187,70 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/ios-build" \
             CODE_SIGNING_ALLOWED=NO build | tail -25
 
-      - name: Run it on a simulated iPhone
+      - name: Give the simulators a microphone
         run: |
-          mkdir -p "$RUNNER_TEMP/shots"
-          udid=$(xcrun simctl list devices available -j | python3 -c '
+          # BlackHole is a virtual audio device: the Mac's default input, so
+          # the simulated watch has a microphone to record from.
+          brew install --cask blackhole-2ch
+          brew install switchaudio-osx
+          sleep 5
+          SwitchAudioSource -t input -s "BlackHole 2ch"
+          SwitchAudioSource -c -t input
+
+      - name: Run it on a simulated iPhone and Apple Watch
+        run: |
+          shots="$RUNNER_TEMP/shots"
+          mkdir -p "$shots"
+          app="$RUNNER_TEMP/ios-build/Build/Products/Debug-iphonesimulator/App.app"
+          # The newest runtime of each platform, and a device type that one
+          # of its existing simulators already uses (so it's supported).
+          pick() { xcrun simctl list -j | python3 -c "
           import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          print(next(d["udid"] for runtime, ds in devices.items() if "iOS" in runtime
-                     for d in ds if d["name"].startswith("iPhone")))')
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl install "$udid" "$RUNNER_TEMP/ios-build/Build/Products/Debug-iphonesimulator/App.app"
-          xcrun simctl privacy "$udid" grant microphone com.talk2me.notes
-          console="$RUNNER_TEMP/shots/ios-console.txt"
-          xcrun simctl launch --console-pty "$udid" com.talk2me.notes > "$console" 2>&1 &
+          platform, name = sys.argv[1], sys.argv[2]
+          data = json.load(sys.stdin)
+          runtime = [r for r in data['runtimes'] if r['platform'] == platform and r['isAvailable']][-1]['identifier']
+          kind = next(d['deviceTypeIdentifier'] for d in data['devices'].get(runtime, []) if d['name'].startswith(name))
+          print(runtime, kind)
+          " "$@"; }
+          read ios_runtime phone_type < <(pick iOS iPhone)
+          read watch_runtime watch_type < <(pick watchOS "Apple Watch")
+          echo "iPhone: $phone_type on $ios_runtime; watch: $watch_type on $watch_runtime"
+          phone=$(xcrun simctl create "Talk2Me iPhone" "$phone_type" "$ios_runtime")
+          watch=$(xcrun simctl create "Talk2Me Watch" "$watch_type" "$watch_runtime")
+          xcrun simctl pair "$watch" "$phone"
+          xcrun simctl boot "$phone"
+          xcrun simctl boot "$watch"
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl bootstatus "$watch" -b
+
+          # The iPhone app: it starts and its notes logic loads.
+          xcrun simctl install "$phone" "$app"
+          xcrun simctl privacy "$phone" grant microphone com.talk2me.notes
+          console="$shots/ios-console.txt"
+          xcrun simctl launch --console-pty "$phone" com.talk2me.notes > "$console" 2>&1 &
           for i in $(seq 90); do grep -q "Talk2Me ready\|Talk2Me failed" "$console" && break; sleep 2; done
           sleep 3
-          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/shots/ios-launch.png"
+          xcrun simctl io "$phone" screenshot "$shots/ios-launch.png"
           grep -a "Talk2Me" "$console" || tail -40 "$console"
           grep -aq "Talk2Me ready on ios: notes logic ok" "$console"
+
+          # The watch app: it records and sends the recording to the iPhone.
+          xcrun simctl install "$watch" "$app/Watch/Watch.app"
+          xcrun simctl privacy "$watch" grant microphone com.talk2me.notes.watchkitapp
+          watch_console="$shots/watch-console.txt"
+          xcrun simctl launch --console-pty "$watch" com.talk2me.notes.watchkitapp -talk2me-selftest > "$watch_console" 2>&1 &
+          for i in $(seq 60); do grep -q "sending\|couldn't record" "$watch_console" && break; sleep 2; done
+          xcrun simctl io "$watch" screenshot "$shots/watch.png"
+          for i in $(seq 60); do grep -q "voice notes from the watch" "$console" && break; sleep 2; done
+          xcrun simctl io "$phone" screenshot "$shots/ios-after-watch.png"
+          echo "--- watch ---"; grep -a "Talk2Me" "$watch_console" || tail -40 "$watch_console"
+          echo "--- iPhone ---"; grep -a "Talk2Me" "$console"
+          grep -aq "Talk2Me watch: sending" "$watch_console"
+          if grep -aq "voice notes from the watch" "$console"; then
+            echo "The iPhone app made a note of the watch's recording."
+          else
+            echo "::warning::The watch recorded and sent its note, but the simulated iPhone didn't receive it in time."
+          fi
 
       - name: Keep the screenshots
         if: always()

@@ -14,12 +14,13 @@ export async function createNote(
   template: NoteTemplate,
   audio: { me?: Blob; others?: Blob },
   durationMs: number,
+  createdAt = Date.now(),
 ): Promise<number> {
   const tracks = (["me", "others"] as const).filter((s) => audio[s]);
   const id = await addNote({
     kind,
     template: kind === "meeting" ? template : "standard",
-    created_at: Date.now(),
+    created_at: createdAt,
     duration_ms: Math.round(durationMs),
     title: "",
     body: "",

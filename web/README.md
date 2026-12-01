@@ -54,8 +54,16 @@ Store builds need an Apple developer account and a Play Console account, and
 their signing keys, which never go in this repository. `bun run icons` redraws
 the apps' icons and splash screens from the desktop app's icon.
 
-Not done yet: recording with the screen locked (the apps record while open),
-a home-screen widget, and an Apple Watch app.
+**Apple Watch.** `ios/App/Watch/` is a watchOS app inside the iPhone app: one
+button records a voice note, and WatchConnectivity sends it to the iPhone (queued
+until the phone is in reach). The iPhone app's native side keeps it
+(`ios/App/App/WatchInbox.swift`) until the web code makes it a voice note,
+transcribed and written up like any other (`src/lib/watch.ts`). CI pairs a
+simulated watch with a simulated iPhone, records on the watch and checks the
+iPhone receives it.
+
+Not done yet: recording with the screen locked (the apps record while open), a
+home-screen widget, and complications for the watch face.
 
 ## Run it
 

@@ -47,8 +47,9 @@ they lack:
   folder's Inbox to have it turned into a note.
 - **Talk2Me Web and phone apps**: the same voice notes, meeting notes (share the
   meeting's tab in Chrome or Edge; no bot) and board minutes in any browser and as
-  Android and iPhone apps, with speech transcribed on the device. Notes move both
-  ways through the synced folder.
+  Android and iPhone apps, plus an Apple Watch app that records voice notes for the
+  iPhone. Speech is transcribed on the device, and notes move both ways through the
+  synced folder.
 - **Lifetime license verified offline**: keys are signed with Ed25519 and checked
   in the app, so a license keeps working with no server to run.
 

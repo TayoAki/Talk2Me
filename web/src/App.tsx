@@ -721,7 +721,7 @@ export default function App() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-4 pb-16 pt-6">
+    <main className="safe-page mx-auto max-w-2xl space-y-6">
       <header className="flex items-center justify-between">
         <h1 className="bg-gradient-to-r from-logo-primary to-brand-violet bg-clip-text text-2xl font-bold text-transparent">
           Talk2Me
