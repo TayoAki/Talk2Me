@@ -77,7 +77,7 @@ await tab.waitFor({ timeout: 60_000 });
 await tab.click();
 // No AI endpoint is set, so the note is done once it's transcribed.
 const done = await page
-  .locator("pre")
+  .locator("[data-transcript]")
   .filter({ hasText: /roof/i })
   .or(page.getByText(/^Failed:/))
   .first()
@@ -87,7 +87,7 @@ const done = await page
     () => false,
   );
 const transcript = await page
-  .locator("pre")
+  .locator("[data-transcript]")
   .innerText()
   .catch(() => "");
 const failure = await page

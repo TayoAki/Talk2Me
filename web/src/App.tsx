@@ -1,51 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
 import {
-  ArrowLeft,
-  ClipboardCopy,
   Download,
   FileUp,
   FolderOpen,
   Mic,
-  RefreshCw,
   Settings as SettingsIcon,
-  Share2,
   Square,
-  Trash2,
   Users,
-  WandSparkles,
   X,
 } from "lucide-react";
-import { Capacitor } from "@capacitor/core";
 import { canRecordTabAudio, Recording } from "./lib/audio";
-import { core, type NoteTemplate } from "./lib/core";
-import { llmReady, loadLlm, saveLlm, type LlmSettings } from "./lib/llm";
-import { createNote, importNoteFiles, noteFile, processNote, rewriteNote } from "./lib/pipeline";
-import { forDisplay } from "./lib/markdown";
+import type { NoteTemplate } from "./lib/core";
+import { loadLlm, saveLlm, type LlmSettings } from "./lib/llm";
+import { createNote, importNoteFiles } from "./lib/pipeline";
 import { LANGUAGES, languageName, loadLanguage, saveLanguage } from "./lib/language";
-import { deleteNote, getAudio, listNotes, subscribe, updateNote, type Note } from "./lib/store";
-
-const PRESETS: [string, string][] = [
-  ["email", "Follow-up email"],
-  ["shorter", "Shorter"],
-  ["action_items", "Action items"],
-  ["bullets", "Bullet points"],
-  ["formal", "Formal"],
-  ["social_post", "Social post"],
-];
-
-const fmt = (ms: number) => {
-  const s = Math.floor(ms / 1000);
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-};
-
-const date = (ms: number) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(ms);
-
-const button =
-  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
-const primary = `${button} bg-logo-primary text-white hover:opacity-90`;
-const secondary = `${button} border border-line-strong text-text hover:bg-wash`;
+import { listNotes, subscribe, type Note } from "./lib/store";
+import { NoteView } from "./note/NoteView";
+import { date, fmt, primary, secondary } from "./ui";
 
 const useNotes = () => {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -73,7 +44,12 @@ function Meter({ label, level }: { label: string; level: number }) {
   );
 }
 
-function Recorder({ onOpen }: { onOpen: (id: number) => void }) {
+/**
+ * Starting a recording. While a note is open it stays out of the way
+ * (`collapsed`), but stays mounted, so a recording under way keeps going and
+ * keeps its card.
+ */
+function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collapsed: boolean }) {
   const [recording, setRecording] = useState<Recording | null>(null);
   const [kind, setKind] = useState<"voice" | "meeting">("voice");
   const [template, setTemplate] = useState<NoteTemplate>("standard");
@@ -144,6 +120,7 @@ function Recorder({ onOpen }: { onOpen: (id: number) => void }) {
       </section>
     );
   }
+  if (collapsed) return null;
 
   return (
     <section className="space-y-3">
@@ -348,259 +325,6 @@ function NoteList({ notes, onOpen }: { notes: Note[]; onOpen: (id: number) => vo
   );
 }
 
-type AudioUrl = { speaker: "me" | "others"; url: string };
-
-function NoteView({ note, onBack }: { note: Note; onBack: () => void }) {
-  const [tab, setTab] = useState<"notes" | "transcript">(note.body ? "notes" : "transcript");
-  const [rewrite, setRewrite] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [tag, setTag] = useState("");
-  const [audioUrls, setAudioUrls] = useState<AudioUrl[]>([]);
-
-  useEffect(() => {
-    if (note.body) setTab("notes");
-  }, [note.body]);
-
-  useEffect(() => {
-    let urls: AudioUrl[] = [];
-    void Promise.all(
-      note.audio.map(async (speaker) => {
-        const blob = await getAudio(note.id, speaker);
-        return blob ? { speaker, url: URL.createObjectURL(blob) } : null;
-      }),
-    ).then((found) => {
-      urls = found.filter((f): f is AudioUrl => f !== null);
-      setAudioUrls(urls);
-    });
-    return () => urls.forEach((u) => URL.revokeObjectURL(u.url));
-  }, [note.id, note.audio]);
-
-  const flash = (text: string) => {
-    setMessage(text);
-    setTimeout(() => setMessage(null), 3000);
-  };
-
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      flash("Copied");
-    } catch {
-      flash("Couldn't copy");
-    }
-  };
-
-  const exportFile = async (share: boolean) => {
-    const file = await noteFile(note);
-    if (Capacitor.isNativePlatform()) {
-      // The phone apps have no downloads: the share sheet saves to Files too.
-      try {
-        const { shareFromApp } = await import("./lib/native");
-        await shareFromApp(file, note.title);
-      } catch (e) {
-        if (!/cancel/i.test((e as Error).message)) flash((e as Error).message);
-      }
-      return;
-    }
-    if (share && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: note.title });
-        return;
-      } catch {
-        // Cancelled: fall through to a download.
-      }
-    }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(file);
-    a.download = file.name;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-
-  const runRewrite = async (preset: string) => {
-    setBusy(true);
-    try {
-      setRewrite(await rewriteNote(note, preset));
-    } catch (e) {
-      flash((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const addTag = async () => {
-    const c = await core();
-    const clean = c.normalizeTag(tag);
-    if (clean && !note.tags.includes(clean))
-      await updateNote(note.id, { tags: [...note.tags, clean] });
-    setTag("");
-  };
-
-  return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between">
-        <button className={secondary} onClick={onBack}>
-          <ArrowLeft size={14} /> All notes
-        </button>
-        <span className="text-xs text-ink-3">{date(note.created_at)}</span>
-      </div>
-      <h2 className="text-lg font-semibold">{note.title || "Untitled note"}</h2>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {note.tags.map((t) => (
-          <span
-            key={t}
-            className="inline-flex items-center gap-1 rounded-full border border-line-strong px-2 py-0.5 text-xs"
-          >
-            {`#${t}`}
-            <button
-              aria-label={`Remove tag ${t}`}
-              className="cursor-pointer text-ink-3"
-              onClick={() => void updateNote(note.id, { tags: note.tags.filter((x) => x !== t) })}
-            >
-              <X size={12} />
-            </button>
-          </span>
-        ))}
-        <input
-          className="w-28 rounded-md border border-line-strong bg-transparent px-2 py-0.5 text-xs"
-          placeholder="Add a tag"
-          aria-label="Add a tag"
-          value={tag}
-          onChange={(e) => setTag(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void addTag()}
-        />
-      </div>
-      {note.status === "processing" && (
-        <p className="rounded-md bg-wash px-3 py-2 text-sm">{note.stage}</p>
-      )}
-      {note.status === "failed" && (
-        <p className="rounded-md bg-error-wash px-3 py-2 text-sm text-error">
-          Failed: {note.error}
-        </p>
-      )}
-      {note.template === "board_minutes" && note.body && (
-        <p className="rounded-md bg-wash px-3 py-2 text-sm">
-          Draft minutes: check names, motions and vote counts against the recording before you
-          circulate them for approval.
-        </p>
-      )}
-      {note.unverified_numbers.length > 0 && (
-        <p className="rounded-md bg-warning-wash px-3 py-2 text-sm text-warning">
-          Check these numbers: they couldn't be matched to what was said:{" "}
-          {note.unverified_numbers.join(", ")}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-1.5">
-        <button className={secondary} onClick={() => copy(note.body || note.transcript)}>
-          <ClipboardCopy size={14} /> Copy
-        </button>
-        <button className={secondary} onClick={() => exportFile(true)}>
-          <Share2 size={14} /> Share as Markdown
-        </button>
-        <button className={secondary} onClick={() => exportFile(false)}>
-          <Download size={14} /> Download
-        </button>
-        <button
-          className={secondary}
-          disabled={note.status === "processing"}
-          onClick={() => void processNote(note.id)}
-        >
-          <RefreshCw size={14} /> Write again
-        </button>
-        <button
-          className={`${secondary} text-error`}
-          onClick={async () => {
-            if (confirm("Delete this note and its audio?")) {
-              await deleteNote(note.id);
-              onBack();
-            }
-          }}
-        >
-          <Trash2 size={14} /> Delete
-        </button>
-      </div>
-      {llmReady(loadLlm()) && (note.body || note.transcript) && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <WandSparkles size={14} className="text-ink-3" />
-          {PRESETS.map(([id, label]) => (
-            <button
-              key={id}
-              className={`${secondary} text-xs`}
-              disabled={busy}
-              onClick={() => runRewrite(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      {busy && <p className="text-sm text-ink-3">Rewriting…</p>}
-      {rewrite !== null && (
-        <div className="space-y-2 rounded-xl border border-logo-primary/40 bg-logo-primary/5 p-3">
-          <div className="prose-note">
-            <ReactMarkdown>{forDisplay(rewrite)}</ReactMarkdown>
-          </div>
-          <div className="flex gap-1.5">
-            <button
-              className={primary}
-              onClick={async () => {
-                await updateNote(note.id, { body: rewrite });
-                setRewrite(null);
-              }}
-            >
-              Replace notes
-            </button>
-            <button className={secondary} onClick={() => copy(rewrite)}>
-              Copy
-            </button>
-            <button className={secondary} onClick={() => setRewrite(null)}>
-              Discard
-            </button>
-          </div>
-        </div>
-      )}
-      {message && <p className="text-sm text-ink-3">{message}</p>}
-      <div className="flex gap-4 border-b border-line">
-        {(["notes", "transcript"] as const).map((t) => (
-          <button
-            key={t}
-            className={`-mb-px border-b-2 pb-2 text-sm cursor-pointer ${tab === t ? "border-logo-primary font-medium" : "border-transparent text-ink-3"}`}
-            onClick={() => setTab(t)}
-          >
-            {t === "notes" ? "Notes" : "Transcript"}
-          </button>
-        ))}
-      </div>
-      {tab === "notes" ? (
-        note.body ? (
-          <div className="prose-note">
-            <ReactMarkdown>{forDisplay(note.body)}</ReactMarkdown>
-          </div>
-        ) : (
-          <p className="text-sm text-ink-3">
-            {note.status === "processing"
-              ? note.stage
-              : "No written notes yet. Set an AI endpoint in Settings, then choose Write again."}
-          </p>
-        )
-      ) : (
-        <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">
-          {note.transcript || "No transcript yet."}
-        </pre>
-      )}
-      {audioUrls.map((a) => (
-        <div key={a.speaker} className="space-y-1">
-          <p className="text-xs text-ink-3">
-            {a.speaker === "me" ? "Your microphone" : "Meeting audio"}
-          </p>
-          <audio controls src={a.url} className="w-full" />
-        </div>
-      ))}
-    </section>
-  );
-}
-
-/** Fetches the speech model ahead of time, so recordings transcribe offline. */
 function OfflineModel() {
   const [state, setState] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -722,16 +446,22 @@ export default function App() {
 
   return (
     <main className="safe-page mx-auto max-w-2xl space-y-6">
-      <header className="flex items-center justify-between">
-        <h1 className="bg-gradient-to-r from-logo-primary to-brand-violet bg-clip-text text-2xl font-bold text-transparent">
-          Marshmemos
-        </h1>
-        <button className={secondary} onClick={() => setSettings((v) => !v)} aria-label="Settings">
-          <SettingsIcon size={14} /> Settings
-        </button>
-      </header>
-      {settings && <Settings onClose={() => setSettings(false)} />}
-      <Recorder onOpen={onOpen} />
+      {!open && (
+        <header className="flex items-center justify-between">
+          <h1 className="bg-gradient-to-r from-logo-primary to-brand-violet bg-clip-text text-2xl font-bold text-transparent">
+            Marshmemos
+          </h1>
+          <button
+            className={secondary}
+            onClick={() => setSettings((v) => !v)}
+            aria-label="Settings"
+          >
+            <SettingsIcon size={14} /> Settings
+          </button>
+        </header>
+      )}
+      {settings && !open && <Settings onClose={() => setSettings(false)} />}
+      <Recorder onOpen={onOpen} collapsed={open !== null} />
       {open ? (
         <NoteView note={open} onBack={() => setOpenId(null)} />
       ) : (

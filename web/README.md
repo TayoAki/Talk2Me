@@ -23,6 +23,12 @@ desktop app can't go.
   OneDrive on a phone), it becomes a note in the desktop app, where it can be
   searched and read by AI assistants over MCP.
 
+- **Study and ask.** A note's Study tab makes study cards (flip, then Still
+  learning or Know it) and a five-question quiz, and its Ask tab answers questions
+  about it, with the times they come from; both are written from the note and its
+  transcript only, by the same rules as everything else (`marshmemos_core::study`).
+  The recording plays from a player docked at the bottom, and every transcript time
+  plays from there.
 - **From the desktop app.** "Open notes from the desktop app" reads the synced
   folder's Markdown files: the whole folder in Chrome or Edge on a computer, picked
   files elsewhere. Desktop notes appear here, and edits saved back from here reach

@@ -1,5 +1,5 @@
 // Notes and their audio live in this browser (IndexedDB). Nothing is uploaded.
-import type { NoteKind, NoteTemplate } from "./core";
+import type { NoteKind, NoteTemplate, QuizQuestion, StudyCard } from "./core";
 
 export type NoteStatus = "processing" | "ready" | "failed";
 
@@ -22,6 +22,11 @@ export interface Note {
   audio: ("me" | "others")[];
   /** Set for a note that is also in the desktop app: its id there. */
   desktop_id?: number;
+  /** Study cards made from the note, kept so they aren't made again. */
+  cards?: StudyCard[];
+  quiz?: QuizQuestion[];
+  /** Questions asked about the note, with their answers. */
+  chat?: { question: string; answer: string }[];
 }
 
 const DB = "marshmemos-web";

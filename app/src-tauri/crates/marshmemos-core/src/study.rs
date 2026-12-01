@@ -295,7 +295,8 @@ pub fn ask_prompt(source: &Source, history: &[(String, String)], question: &str)
             "You answer questions about one recorded lecture, meeting or voice note. \
              {GROUNDING}\n\nAnswer in a few sentences or a short list. When the \
              transcript has times like [12:05], end each point with the time it \
-             comes from. If the recording doesn't cover the question, say \
+             comes from, in square brackets exactly as the transcript writes it, \
+             such as [12:05]. If the recording doesn't cover the question, say \
              \"That isn't in this recording.\" and nothing more. When asked to \
              explain simply, use plain words a twelve-year-old would follow."
         ),
@@ -432,5 +433,6 @@ Answer: D
         assert!(p.user.contains("Earlier question: What is it?"));
         assert!(p.user.ends_with("Question: Explain like I'm five"));
         assert!(p.system.contains("That isn't in this recording."));
+        assert!(p.system.contains("in square brackets"));
     }
 }

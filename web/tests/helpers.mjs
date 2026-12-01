@@ -88,7 +88,18 @@ export async function waitForNote(page, shots, name) {
   const notes = await page.locator(".prose-note").first().innerText();
   await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
   await page.getByRole("button", { name: "Transcript", exact: true }).click();
-  const transcript = await page.locator("pre").innerText();
+  // A meeting's rows read back as "[mm:ss] Speaker: text"; a voice note's as text.
+  const rows = page.locator("[data-transcript] li");
+  const transcript = (await rows.count())
+    ? (
+        await rows.evaluateAll((items) =>
+          items.map(
+            (li) =>
+              `[${li.querySelector("button").innerText}] ${li.querySelector("span").innerText}`,
+          ),
+        )
+      ).join("\n")
+    : await page.locator("[data-transcript]").innerText();
   await page.getByRole("button", { name: "Notes", exact: true }).click();
   console.log(`title: ${title}\n--- notes ---\n${notes}\n--- transcript ---\n${transcript}`);
   return { title, notes, transcript };

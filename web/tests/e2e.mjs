@@ -25,6 +25,29 @@ await page.screenshot({ path: `${shots}/web-recording.png` });
 await page.getByRole("button", { name: /Stop and write notes/ }).click();
 
 const { notes, transcript } = await waitForNote(page, shots, "web-note");
+// Studying and questioning the note, from the AI endpoint.
+await page.getByRole("button", { name: "Study", exact: true }).click();
+await page.getByRole("button", { name: "Make", exact: true }).first().click();
+await page.getByRole("button", { name: "Start" }).first().waitFor({ timeout: 300_000 });
+await page.getByRole("button", { name: "Start" }).first().click();
+const question = await page.getByRole("button", { name: "Show the answer" }).innerText();
+await page.getByRole("button", { name: "Show the answer" }).click();
+const answer = await page.getByRole("button", { name: "Show the question" }).innerText();
+await page.screenshot({ path: `${shots}/web-study-card.png` });
+await page.getByRole("button", { name: "Stop studying" }).click();
+await page.getByRole("button", { name: "Make", exact: true }).first().click();
+await page.getByRole("button", { name: "Start" }).nth(1).waitFor({ timeout: 300_000 });
+await page.getByRole("button", { name: "Start" }).nth(1).click();
+await page.locator("ul li button").first().click();
+const quizMarked = await page.getByLabel(/^(Right|Wrong)$/).count();
+await page.getByRole("button", { name: "Stop the quiz" }).click();
+await page.getByRole("button", { name: "Ask", exact: true }).click();
+await page.getByRole("button", { name: "What was decided?" }).click();
+await page.locator("[data-answer]").first().waitFor({ timeout: 300_000 });
+const asked = await page.locator("[data-answer]").first().innerText();
+console.log(`card: ${question} -> ${answer}\nasked: ${asked}`);
+await page.getByRole("button", { name: "Notes", exact: true }).click();
+
 const file = await download(page);
 // Kept for checking how the desktop app reads it.
 writeFileSync(`${shots}/${file.name}`, file.markdown);
@@ -97,6 +120,9 @@ const back = await download(page);
 console.log(`opened: ${opened} | again: ${again}\n--- saved back as ${back.name} ---`);
 
 await report(browser, [
+  ["study cards made and flipped", /Question/.test(question) && /Answer/.test(answer)],
+  ["a quiz answer is marked", quizMarked > 0],
+  ["a question about the note is answered", asked.trim().length > 0],
   ["desktop notes: one added, one linked", opened === "1 note added, 1 updated."],
   ["the desktop's title edit arrived", listed.includes("Roof leak (edited on the desktop)")],
   ["the desktop-only note is listed", listed.includes("Board meeting")],

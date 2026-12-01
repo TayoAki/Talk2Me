@@ -58,6 +58,16 @@ export const core = async () => {
     syncedMarkdown: (note: ExportNote) => wasm.syncedMarkdown(JSON.stringify(note)),
     syncFileName: (note: ExportNote) => wasm.syncFileName(JSON.stringify(note)),
     normalizeTag: (tag: string) => wasm.normalizeTag(tag),
+    studyCardsPrompt: (source: StudySource): Prompt =>
+      JSON.parse(wasm.studyCardsPrompt(JSON.stringify(source))),
+    parseStudyCards: (reply: string, source: StudySource): StudyCard[] =>
+      JSON.parse(wasm.parseStudyCards(reply, JSON.stringify(source))),
+    quizPrompt: (source: StudySource): Prompt =>
+      JSON.parse(wasm.quizPrompt(JSON.stringify(source))),
+    parseQuiz: (reply: string, source: StudySource): QuizQuestion[] =>
+      JSON.parse(wasm.parseQuiz(reply, JSON.stringify(source))),
+    askPrompt: (source: StudySource, history: [string, string][], question: string): Prompt =>
+      JSON.parse(wasm.askPrompt(JSON.stringify(source), JSON.stringify(history), question)),
     /** A note file from the sync folder, written by either app; null if it isn't one. */
     readNoteFile: (text: string): NoteFile | null => JSON.parse(wasm.readNoteFile(text)),
   };
@@ -87,4 +97,24 @@ export interface ExportNote {
   transcript: string;
   /** For a note from the desktop app, so it's saved back as that note. */
   desktop_id?: number;
+}
+
+/** What study cards, quizzes and answers are made from. */
+export interface StudySource {
+  title: string;
+  notes: string;
+  transcript: string;
+}
+
+export interface StudyCard {
+  question: string;
+  answer: string;
+}
+
+export interface QuizQuestion {
+  question: string;
+  choices: string[];
+  /** Index of the right choice. */
+  answer: number;
+  why: string;
 }

@@ -65,3 +65,10 @@ body {
   padding: calc(1.5rem + var(--top)) calc(1rem + var(--right)) calc(4rem + var(--bottom))
     calc(1rem + var(--left));
 }
+
+/* The docked player clears the home indicator the same way. */
+.safe-dock {
+  padding-bottom: calc(
+    0.5rem + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))
+  );
+}
