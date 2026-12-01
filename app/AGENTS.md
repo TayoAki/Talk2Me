@@ -129,6 +129,13 @@ Pro features (AI cleanup, styles, snippets, command mode) are gated by
 - `smart.rs` - Talk2Me: snippets, app-aware styles, AI cleanup, command mode
 - `licensing.rs` - Talk2Me: trial and license key state
 - `local_ai.rs` - Talk2Me: bundled llama-server and local model downloads
+- `meeting_capture.rs` - Talk2Me: records the mic and the computer's sound output (cpal:
+  macOS process tap, Windows loopback, Linux PulseAudio monitor) to 16 kHz WAV tracks
+- `notes.rs` / `notes_store.rs` - Talk2Me: voice and meeting notes (recording, the
+  background queue that transcribes and writes them up, SQLite store, webhook, `--mcp`)
+- `commands/notes.rs` - Talk2Me notes commands; the pure logic (speech spans, "You"/"Others"
+  transcript, note prompts, number checks, MCP protocol) is in `talk2me_core::notes` and
+  `talk2me_core::mcp`
 - `commands/talk2me.rs` - Talk2Me settings commands
 
 ### Frontend Structure (src/)
@@ -273,6 +280,7 @@ Talk2Me supports command-line parameters on all platforms for integration with s
 | `--start-hidden`         | Launch without showing the main window (tray icon visible)  |
 | `--no-tray`              | Launch without system tray (closing window quits the app)   |
 | `--debug`                | Enable debug mode with verbose (Trace) logging              |
+| `--mcp`                  | Serve notes to AI assistants over MCP (stdio, read-only)    |
 
 **Key design decisions:**
 

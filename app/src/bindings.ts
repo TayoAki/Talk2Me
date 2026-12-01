@@ -1173,6 +1173,163 @@ async useLocalAiModel(modelId: string) : Promise<Result<null, string>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async startNoteRecording(kind: NoteKind) : Promise<Result<NoteRecordingState, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_note_recording", { kind }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async stopNoteRecording() : Promise<Result<Note, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stop_note_recording") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelNoteRecording() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("cancel_note_recording") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getNoteRecording() : Promise<NoteRecordingState | null> {
+    return await TAURI_INVOKE("get_note_recording");
+},
+async listNotes(query: NoteQuery) : Promise<Result<Note[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_notes", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getNote(id: number) : Promise<Result<Note | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_note", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listNoteTags() : Promise<Result<string[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_note_tags") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateNote(id: number, title: string, body: string, tags: string[]) : Promise<Result<Note, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_note", { id, title, body, tags }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteNote(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_note", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Writes the note up again; `retranscribe` also transcribes the audio again.
+ */
+async retryNote(id: number, retranscribe: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("retry_note", { id, retranscribe }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Rewrites the note with a preset or the user's own instruction and returns
+ * the result without saving it.
+ */
+async rewriteNote(id: number, preset: RewritePreset | null, instruction: string | null) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rewrite_note", { id, preset, instruction }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async noteMarkdown(id: number) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("note_markdown", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async sendNoteToWebhook(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("send_note_to_webhook", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Turns an audio or video file into a note.
+ */
+async importNoteFile(path: string, kind: NoteKind) : Promise<Result<Note, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("import_note_file", { path, kind }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeMeetingSystemAudioSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_system_audio_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setNotesWebhook(url: string, autoSend: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_notes_webhook", { url, autoSend }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async testNotesWebhook() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("test_notes_webhook") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setNoteStyles(styles: NoteStyle[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_note_styles", { styles }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getMcpSetup() : Promise<Result<McpSetup, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_mcp_setup") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1181,6 +1338,9 @@ async useLocalAiModel(modelId: string) : Promise<Result<null, string>> {
 
 export const events = __makeEvents__<{
 historyUpdatePayload: HistoryUpdatePayload,
+noteProgress: NoteProgress,
+noteRecordingState: NoteRecordingState,
+notesChanged: NotesChanged,
 noticesChanged: NoticesChanged,
 recordingStateEvent: RecordingStateEvent,
 streamPhaseEvent: StreamPhaseEvent,
@@ -1189,6 +1349,9 @@ transcriptionCompleteEvent: TranscriptionCompleteEvent,
 transcriptionJob: TranscriptionJob
 }>({
 historyUpdatePayload: "history-update-payload",
+noteProgress: "note-progress",
+noteRecordingState: "note-recording-state",
+notesChanged: "notes-changed",
 noticesChanged: "notices-changed",
 recordingStateEvent: "recording-state-event",
 streamPhaseEvent: "stream-phase-event",
@@ -1340,7 +1503,24 @@ app_rules?: AppRule[]; snippets?: Snippet[];
 /**
  * Find-and-replace rules applied to every dictation.
  */
-text_replacements?: Replacement[] }
+text_replacements?: Replacement[]; 
+/**
+ * Record the computer's sound output with the microphone in meetings,
+ * so the other people on the call are in the notes.
+ */
+meeting_system_audio?: boolean; 
+/**
+ * Where finished notes are posted (Zapier, Make, n8n). Empty means off.
+ */
+notes_webhook_url?: string; 
+/**
+ * Post every note to the webhook as soon as it's written.
+ */
+notes_webhook_auto?: boolean; 
+/**
+ * The user's own rewrites for notes.
+ */
+note_styles?: NoteStyle[] }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
@@ -1518,6 +1698,15 @@ export type LocalAiStatus = {
 available: boolean; running: boolean; models: LocalModelStatus[]; download: LocalAiDownload | null }
 export type LocalModelStatus = { id: string; name: string; size_bytes: number; license: string; downloaded: boolean }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
+/**
+ * How to connect an AI assistant to the user's notes.
+ */
+export type McpSetup = { command: string; args: string[]; 
+/**
+ * A ready-to-paste `mcpServers` entry for Claude Desktop, Cursor and
+ * other clients that use the same file format.
+ */
+config_json: string }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; source: ModelSource; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean; supports_streaming: boolean; supports_language_detection: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 /**
@@ -1545,6 +1734,81 @@ sha256: string | null } } |
  */
 "Local"
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_15"
+export type Note = { id: number; kind: NoteKind; 
+/**
+ * Milliseconds since the Unix epoch.
+ */
+created_at: number; duration_ms: number; title: string; 
+/**
+ * The written notes, in Markdown.
+ */
+body: string; transcript: string; tags: string[]; status: NoteStatus; error: string | null; 
+/**
+ * Numbers in the written notes that never appear in the transcript, so
+ * the user can check them.
+ */
+unverified_numbers: string[]; audio: NoteAudio[] }
+/**
+ * One audio track of a note.
+ */
+export type NoteAudio = { speaker: Speaker; 
+/**
+ * Absolute path, for the player.
+ */
+path: string }
+/**
+ * What kind of recording a note came from.
+ */
+export type NoteKind = 
+/**
+ * The user talking to themselves: ideas, a journal entry, a draft.
+ */
+"voice" | 
+/**
+ * A call or a meeting in the room: the microphone and the computer's audio.
+ */
+"meeting"
+/**
+ * How far processing a note has got.
+ */
+export type NoteProgress = { note_id: number; stage: NoteStage }
+/**
+ * What to list.
+ */
+export type NoteQuery = { search: string | null; tag: string | null; kind: NoteKind | null; limit: number | null }
+/**
+ * Live state of the recording, for the recorder screen and the tray.
+ */
+export type NoteRecordingState = { note_id: number; kind: NoteKind; elapsed_ms: number; mic_level: number; 
+/**
+ * `None` when the computer's audio isn't being recorded.
+ */
+system_level: number | null; 
+/**
+ * A device stopped delivering audio.
+ */
+failed: boolean; 
+/**
+ * Why the computer's audio isn't being recorded, if it was asked for.
+ */
+system_warning: string | null }
+export type NoteStage = { stage: "queued" } | { stage: "transcribing"; percent: number } | { stage: "writing"; part: number; parts: number } | { stage: "done" }
+/**
+ * Where a note is in its life.
+ */
+export type NoteStatus = "recording" | 
+/**
+ * Being transcribed and written up.
+ */
+"processing" | "ready" | "failed"
+/**
+ * A rewrite the user saved for notes, such as "Make it sound like me".
+ */
+export type NoteStyle = { id: string; name: string; instruction: string }
+/**
+ * A note was added, changed or deleted.
+ */
+export type NotesChanged = { action: "saved"; note: Note } | { action: "deleted"; id: number }
 export type Notice = { code: NoticeCode; level: NoticeLevel; source: NoticeSource; 
 /**
  * What only Rust knows, such as a model name or a raw error.
@@ -1643,6 +1907,10 @@ export type Replacement = { from: string; to: string; enabled?: boolean }
  * A retired ONNX model found on disk.
  */
 export type RetiredModel = { id: string; name: string; size_mb: number; replacement_repo: string }
+/**
+ * One-click rewrites for a note.
+ */
+export type RewritePreset = "shorter" | "clearer" | "formal" | "friendly" | "email" | "bullets" | "social_post" | "action_items"
 export type SecretMap = Partial<{ [key in string]: string }>
 export type SecureInputStatus = { 
 /**
@@ -1706,6 +1974,18 @@ trigger: string;
  */
 expansion: string; enabled?: boolean }
 export type SoundTheme = "marimba" | "pop" | "custom"
+/**
+ * Who said a part of a meeting.
+ */
+export type Speaker = 
+/**
+ * The microphone: the person taking the notes.
+ */
+"me" | 
+/**
+ * The computer's audio: everyone else on the call.
+ */
+"others"
 /**
  * Phase of the streaming overlay card, emitted to drive its UI state.
  */

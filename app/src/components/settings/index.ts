@@ -9,6 +9,7 @@ export { ModelsSettings } from "./models/ModelsSettings";
 export { StylesSettings } from "./styles/StylesSettings";
 export { SnippetsSettings } from "./snippets/SnippetsSettings";
 export { LicenseSettings } from "./license/LicenseSettings";
+export { NotesSettings } from "./notes/NotesSettings";
 
 // Individual setting components
 export { MicrophoneSelector } from "./MicrophoneSelector";

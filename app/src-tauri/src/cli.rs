@@ -71,6 +71,12 @@ pub struct CliArgs {
     #[arg(long, requires = "transcribe_file")]
     pub polish: bool,
 
+    /// Serve your notes to an AI assistant (Claude, ChatGPT, Cursor) over
+    /// the Model Context Protocol on stdin/stdout, read-only, then exit when
+    /// the assistant disconnects. Doesn't start the app.
+    #[arg(long)]
+    pub mcp: bool,
+
     /// With --polish: format as if dictating into this app, given as
     /// "App name|app id|window title" (for example "Slack|slack|#general").
     #[arg(long, requires = "polish", value_name = "APP")]

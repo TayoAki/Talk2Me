@@ -1,0 +1,773 @@
+//! Voice notes and meeting notes: one recording at a time, then a background
+//! queue that transcribes each note and writes it up with the AI provider
+//! (Talk2Me Local AI by default), without blocking dictation.
+//!
+//! A meeting's transcript comes from two tracks, the microphone ("You") and
+//! the computer's audio ("Others"), each cut at pauses and transcribed piece
+//! by piece so the turns can be put back in time order.
+
+use anyhow::{anyhow, Result};
+use log::{error, info, warn};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use std::cell::Cell;
+use std::collections::VecDeque;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::thread;
+use std::time::Duration;
+use talk2me_core::notes::{
+    self, NoteKind, RewritePreset, Segment, SpanOptions, Speaker, SAMPLE_RATE,
+};
+use tauri::{AppHandle, Manager};
+use tauri_specta::Event;
+
+use crate::audio_toolkit::{decode_audio_file, read_wav_samples, save_wav_file};
+use crate::managers::transcription::{ChunkControl, Transcription, TranscriptionManager};
+use crate::meeting_capture::Capture;
+use crate::notes_store::{Note, NoteQuery, NoteStatus, NotesStore};
+use crate::settings::get_settings;
+
+/// Most words sent to the model at once; Local AI's context holds about
+/// 4,000 tokens, prompt and reply included.
+const WORDS_PER_PART: usize = 1_400;
+/// Deadline for one writing step. A long part on a laptop CPU is slow.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(300);
+const REWRITE_TIMEOUT: Duration = Duration::from_secs(180);
+/// How often the recorder's meters update.
+const LEVELS_EVERY: Duration = Duration::from_millis(250);
+const DICTATION_POLL: Duration = Duration::from_millis(200);
+
+/// Live state of the recording, for the recorder screen and the tray.
+#[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct NoteRecordingState {
+    pub note_id: i64,
+    pub kind: NoteKind,
+    pub elapsed_ms: u64,
+    pub mic_level: f32,
+    /// `None` when the computer's audio isn't being recorded.
+    pub system_level: Option<f32>,
+    /// A device stopped delivering audio.
+    pub failed: bool,
+    /// Why the computer's audio isn't being recorded, if it was asked for.
+    pub system_warning: Option<String>,
+}
+
+/// A note was added, changed or deleted.
+#[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum NotesChanged {
+    Saved { note: Note },
+    Deleted { id: i64 },
+}
+
+/// How far processing a note has got.
+#[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct NoteProgress {
+    pub note_id: i64,
+    pub stage: NoteStage,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "stage", rename_all = "snake_case")]
+pub enum NoteStage {
+    Queued,
+    Transcribing { percent: u8 },
+    Writing { part: u32, parts: u32 },
+    Done,
+}
+
+struct Recording {
+    note_id: i64,
+    kind: NoteKind,
+    capture: Capture,
+    system_warning: Option<String>,
+}
+
+#[derive(Default)]
+struct Queue {
+    waiting: VecDeque<i64>,
+    running: Option<i64>,
+}
+
+pub struct NotesManager {
+    app: AppHandle,
+    store: NotesStore,
+    recording: Mutex<Option<Recording>>,
+    queue: Mutex<Queue>,
+    wake: Condvar,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+impl NotesManager {
+    pub fn new(app: &AppHandle) -> Result<Arc<Self>> {
+        let data_dir = crate::portable::app_data_dir(app)?;
+        let manager = Arc::new(Self {
+            app: app.clone(),
+            store: NotesStore::open(&data_dir)?,
+            recording: Mutex::new(None),
+            queue: Mutex::new(Queue::default()),
+            wake: Condvar::new(),
+        });
+        let worker = Arc::clone(&manager);
+        thread::Builder::new()
+            .name("notes".into())
+            .spawn(move || worker.run_queue())?;
+        // Anything a quit or crash left half done still has its audio.
+        for id in manager.store.interrupted()? {
+            info!("Resuming note {id} after a restart");
+            manager.store.set_status(id, NoteStatus::Processing, None)?;
+            manager.enqueue(id);
+        }
+        Ok(manager)
+    }
+
+    pub fn store(&self) -> &NotesStore {
+        &self.store
+    }
+
+    fn saved(&self, id: i64) {
+        match self.store.get(id) {
+            Ok(Some(note)) => {
+                let _ = NotesChanged::Saved { note }.emit(&self.app);
+            }
+            Ok(None) => {}
+            Err(e) => error!("Couldn't read note {id}: {e}"),
+        }
+    }
+
+    fn progress(&self, note_id: i64, stage: NoteStage) {
+        let _ = NoteProgress { note_id, stage }.emit(&self.app);
+    }
+
+    // --- Recording -----------------------------------------------------------
+
+    pub fn start_recording(self: &Arc<Self>, kind: NoteKind) -> Result<NoteRecordingState> {
+        let mut recording = lock(&self.recording);
+        if recording.is_some() {
+            return Err(anyhow!("a recording is already running"));
+        }
+        let settings = get_settings(&self.app);
+        let (note, dir) = self.store.create(kind, NoteStatus::Recording)?;
+        let with_system = kind == NoteKind::Meeting && settings.meeting_system_audio;
+        let (capture, system_warning) =
+            match Capture::start(&dir, with_system, settings.selected_microphone.as_deref()) {
+                Ok(started) => started,
+                Err(e) => {
+                    let _ = self.store.delete(note.id);
+                    return Err(e);
+                }
+            };
+        info!("Recording {:?} note {}", kind, note.id);
+        let state = NoteRecordingState {
+            note_id: note.id,
+            kind,
+            elapsed_ms: 0,
+            mic_level: 0.0,
+            system_level: with_system
+                .then_some(0.0)
+                .filter(|_| system_warning.is_none()),
+            failed: false,
+            system_warning: system_warning.clone(),
+        };
+        *recording = Some(Recording {
+            note_id: note.id,
+            kind,
+            capture,
+            system_warning,
+        });
+        drop(recording);
+        let _ = NotesChanged::Saved { note }.emit(&self.app);
+        crate::tray::update_tray_menu(&self.app);
+
+        let ticker = Arc::clone(self);
+        thread::Builder::new()
+            .name("notes-levels".into())
+            .spawn(move || ticker.emit_levels_while_recording())?;
+        Ok(state)
+    }
+
+    fn emit_levels_while_recording(&self) {
+        loop {
+            thread::sleep(LEVELS_EVERY);
+            let Some(state) = self.recording_state() else {
+                return;
+            };
+            let _ = state.emit(&self.app);
+        }
+    }
+
+    pub fn recording_state(&self) -> Option<NoteRecordingState> {
+        let recording = lock(&self.recording);
+        let r = recording.as_ref()?;
+        let levels = r.capture.levels();
+        Some(NoteRecordingState {
+            note_id: r.note_id,
+            kind: r.kind,
+            elapsed_ms: levels.elapsed_ms,
+            mic_level: levels.mic,
+            system_level: levels.system,
+            failed: levels.failed,
+            system_warning: r.system_warning.clone(),
+        })
+    }
+
+    pub fn is_recording(&self) -> bool {
+        lock(&self.recording).is_some()
+    }
+
+    /// Stops the recording and queues the note to be written up.
+    pub fn stop_recording(&self) -> Result<Note> {
+        let recording = lock(&self.recording)
+            .take()
+            .ok_or_else(|| anyhow!("nothing is being recorded"))?;
+        let elapsed = recording.capture.elapsed();
+        let id = recording.note_id;
+        crate::tray::update_tray_menu(&self.app);
+        let tracks = match recording.capture.finish() {
+            Ok(tracks) => tracks,
+            Err(e) => {
+                self.store
+                    .set_status(id, NoteStatus::Failed, Some(&e.to_string()))?;
+                self.saved(id);
+                return Err(e);
+            }
+        };
+        for track in &tracks {
+            info!(
+                "Note {id}: {:?} track {} ({:.1}s)",
+                track.speaker,
+                track.path.display(),
+                track.samples as f64 / SAMPLE_RATE as f64
+            );
+        }
+        if tracks.iter().all(|t| t.samples == 0) {
+            let message = "no audio reached Talk2Me; check the microphone";
+            self.store
+                .set_status(id, NoteStatus::Failed, Some(message))?;
+            self.saved(id);
+            return Err(anyhow!(message));
+        }
+        self.store.set_duration(id, elapsed.as_millis() as i64)?;
+        self.store.set_status(id, NoteStatus::Processing, None)?;
+        self.enqueue(id);
+        self.saved(id);
+        self.store
+            .get(id)?
+            .ok_or_else(|| anyhow!("note {id} vanished"))
+    }
+
+    /// Stops the recording and throws it away.
+    pub fn cancel_recording(&self) -> Result<()> {
+        let Some(recording) = lock(&self.recording).take() else {
+            return Ok(());
+        };
+        crate::tray::update_tray_menu(&self.app);
+        let id = recording.note_id;
+        let _ = recording.capture.finish();
+        self.store.delete(id)?;
+        let _ = NotesChanged::Deleted { id }.emit(&self.app);
+        Ok(())
+    }
+
+    // --- Files ------------------------------------------------------------------
+
+    /// Turns an audio or video file into a note. A meeting recording is
+    /// labelled "Others" throughout (the file can't tell speakers apart).
+    pub fn import_file(&self, path: &Path, kind: NoteKind) -> Result<Note> {
+        let samples = catch_unwind(AssertUnwindSafe(|| decode_audio_file(path)))
+            .unwrap_or_else(|_| Err(anyhow!("the file couldn't be read")))?;
+        if samples.is_empty() {
+            return Err(anyhow!("the file has no audio"));
+        }
+        let (note, dir) = self.store.create(kind, NoteStatus::Processing)?;
+        let file = match kind {
+            NoteKind::Meeting => "others.wav",
+            NoteKind::Voice => "me.wav",
+        };
+        if let Err(e) = save_wav_file(dir.join(file), &samples) {
+            let _ = self.store.delete(note.id);
+            return Err(e);
+        }
+        let duration_ms = samples.len() as i64 * 1000 / SAMPLE_RATE as i64;
+        self.store.set_duration(note.id, duration_ms)?;
+        self.enqueue(note.id);
+        self.saved(note.id);
+        self.store
+            .get(note.id)?
+            .ok_or_else(|| anyhow!("note vanished"))
+    }
+
+    // --- Processing -------------------------------------------------------------
+
+    pub fn enqueue(&self, id: i64) {
+        {
+            let mut queue = lock(&self.queue);
+            if queue.running == Some(id) || queue.waiting.contains(&id) {
+                return;
+            }
+            queue.waiting.push_back(id);
+            self.app
+                .state::<Arc<TranscriptionManager>>()
+                .set_notes_active(true);
+        }
+        self.progress(id, NoteStage::Queued);
+        self.wake.notify_one();
+    }
+
+    /// Writes the note up again (after an error, or after AI was turned on),
+    /// transcribing the audio again first when `retranscribe` is set.
+    pub fn retry(&self, id: i64, retranscribe: bool) -> Result<()> {
+        if lock(&self.recording)
+            .as_ref()
+            .is_some_and(|r| r.note_id == id)
+        {
+            return Err(anyhow!("the note is still recording"));
+        }
+        if retranscribe {
+            self.store.set_transcript(id, "")?;
+        }
+        self.store.set_status(id, NoteStatus::Processing, None)?;
+        self.saved(id);
+        self.enqueue(id);
+        Ok(())
+    }
+
+    fn run_queue(&self) {
+        loop {
+            let id = {
+                let mut queue = lock(&self.queue);
+                let id = loop {
+                    if let Some(id) = queue.waiting.pop_front() {
+                        break id;
+                    }
+                    queue = self.wake.wait(queue).unwrap_or_else(|p| p.into_inner());
+                };
+                queue.running = Some(id);
+                id
+            };
+            let result = catch_unwind(AssertUnwindSafe(|| self.process(id)))
+                .unwrap_or_else(|_| Err(anyhow!("processing crashed")));
+            if let Err(e) = result {
+                warn!("Note {id} failed: {e}");
+                let _ = self
+                    .store
+                    .set_status(id, NoteStatus::Failed, Some(&e.to_string()));
+            }
+            let idle = {
+                let mut queue = lock(&self.queue);
+                queue.running = None;
+                queue.waiting.is_empty()
+            };
+            if idle {
+                let tm = self.app.state::<Arc<TranscriptionManager>>();
+                tm.set_notes_active(false);
+                if !crate::tray::dictation_in_progress(&self.app) {
+                    tm.maybe_unload_immediately("notes");
+                }
+            }
+            self.progress(id, NoteStage::Done);
+            self.saved(id);
+        }
+    }
+
+    fn process(&self, id: i64) -> Result<()> {
+        let Some(note) = self.store.get(id)? else {
+            return Ok(()); // deleted while queued
+        };
+        let dir = self
+            .store
+            .folder_of(id)?
+            .ok_or_else(|| anyhow!("note {id} has no folder"))?;
+        let settings = get_settings(&self.app);
+        if settings.selected_model.is_empty() {
+            return Err(anyhow!("choose a speech model in Settings first"));
+        }
+
+        let transcript = if note.transcript.trim().is_empty() {
+            let transcript = self.transcribe(id, note.kind, &dir)?;
+            if transcript.trim().is_empty() {
+                return Err(anyhow!("no speech was found in the recording"));
+            }
+            self.store.set_transcript(id, &transcript)?;
+            self.saved(id);
+            transcript
+        } else {
+            // A retry keeps the transcript and only writes the notes again.
+            note.transcript.clone()
+        };
+
+        let ai_ready = crate::smart::ai_configured(&settings);
+        let pro = crate::licensing::pro_available(&self.app);
+        let (title, body, unverified, ai_error) = if ai_ready && pro {
+            match self.write_up(id, note.kind, &transcript) {
+                Ok(written) => {
+                    let unverified = notes::unsupported_numbers(&written.body, &transcript);
+                    (written.title, written.body, unverified, None)
+                }
+                Err(e) => {
+                    warn!("Couldn't write up note {id}: {e}");
+                    (
+                        notes::fallback_title(&transcript),
+                        String::new(),
+                        Vec::new(),
+                        Some(e),
+                    )
+                }
+            }
+        } else {
+            (
+                notes::fallback_title(&transcript),
+                String::new(),
+                Vec::new(),
+                None,
+            )
+        };
+        // A title the user typed meanwhile wins over the model's.
+        let current = self.store.get(id)?.map(|n| n.title).unwrap_or_default();
+        let title = if current.trim().is_empty() || current == notes::fallback_title(&transcript) {
+            title
+        } else {
+            current
+        };
+        self.store.finish(id, &title, &body, &unverified)?;
+        if let Some(e) = ai_error {
+            self.store.set_status(
+                id,
+                NoteStatus::Ready,
+                Some(&format!("AI notes failed: {e}")),
+            )?;
+        }
+
+        if settings.notes_webhook_auto && !settings.notes_webhook_url.trim().is_empty() {
+            if let Some(note) = self.store.get(id)? {
+                if let Err(e) =
+                    tauri::async_runtime::block_on(send_webhook(&settings.notes_webhook_url, &note))
+                {
+                    warn!("Couldn't send note {id} to the webhook: {e}");
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The note's transcript: plain text for a voice note, "[mm:ss] You:" /
+    /// "Others:" lines for a meeting.
+    fn transcribe(&self, id: i64, kind: NoteKind, dir: &Path) -> Result<String> {
+        let tm = Arc::clone(&self.app.state::<Arc<TranscriptionManager>>());
+        let tracks: Vec<(Speaker, PathBuf)> =
+            [(Speaker::Me, "me.wav"), (Speaker::Others, "others.wav")]
+                .into_iter()
+                .map(|(speaker, file)| (speaker, dir.join(file)))
+                .filter(|(_, path)| path.exists())
+                .collect();
+        if tracks.is_empty() {
+            return Err(anyhow!("the recording is missing"));
+        }
+        let audio: Vec<(Speaker, Vec<f32>)> = tracks
+            .into_iter()
+            .map(|(speaker, path)| {
+                read_wav_samples(&path)
+                    .map(|samples| (speaker, samples))
+                    .map_err(|e| anyhow!("couldn't read {}: {e}", path.display()))
+            })
+            .collect::<Result<_>>()?;
+        let total: usize = audio.iter().map(|(_, s)| s.len()).sum::<usize>().max(1);
+        let cancelled = AtomicBool::new(false);
+
+        // Only the stretches with speech are transcribed: speech models make
+        // words up in long silences.
+        let mut segments = Vec::new();
+        let mut offset = 0;
+        for (speaker, samples) in audio {
+            for span in notes::speech_spans(&samples, SpanOptions::default()) {
+                let control = NoteControl {
+                    manager: self,
+                    note_id: id,
+                    cancelled: &cancelled,
+                    offset: offset + span.start,
+                    total,
+                    percent: Cell::new(255),
+                };
+                let clip = samples[span.start..span.end].to_vec();
+                let Some(Transcription { text, .. }) = tm.transcribe_in_chunks(clip, &control)?
+                else {
+                    return Err(anyhow!("transcription was stopped"));
+                };
+                let span_ms = notes::samples_to_ms(span.end - span.start);
+                if !notes::is_phantom(&text, span_ms) {
+                    segments.push(Segment {
+                        speaker,
+                        start_ms: notes::samples_to_ms(span.start),
+                        end_ms: notes::samples_to_ms(span.end),
+                        text: text.trim().to_string(),
+                    });
+                }
+            }
+            offset += samples.len();
+        }
+        if kind == NoteKind::Voice && segments.iter().all(|s| s.speaker == Speaker::Me) {
+            segments.sort_by_key(|s| s.start_ms);
+            return Ok(notes::join_voice_segments(&segments));
+        }
+        let segments = notes::merge_segments(notes::drop_echo(segments));
+        Ok(notes::format_transcript(&segments))
+    }
+
+    /// Asks the model for the notes, in parts for a long transcript, then
+    /// merges the parts.
+    fn write_up(
+        &self,
+        id: i64,
+        kind: NoteKind,
+        transcript: &str,
+    ) -> Result<notes::StructuredNote, String> {
+        let settings = get_settings(&self.app);
+        let parts = notes::split_for_model(transcript, WORDS_PER_PART);
+        let mut written: Vec<String> = Vec::new();
+        let total_steps = parts.len() + usize::from(parts.len() > 1);
+        for (i, part) in parts.iter().enumerate() {
+            self.progress(
+                id,
+                NoteStage::Writing {
+                    part: i as u32 + 1,
+                    parts: total_steps as u32,
+                },
+            );
+            let prompt = notes::note_prompt(kind, part, Some((i, parts.len())));
+            let reply = tauri::async_runtime::block_on(crate::smart::complete_with_timeout(
+                &settings,
+                &prompt,
+                WRITE_TIMEOUT,
+            ))?;
+            written.push(reply);
+        }
+        // Merge in groups small enough for the model, until one is left.
+        while written.len() > 1 {
+            self.progress(
+                id,
+                NoteStage::Writing {
+                    part: total_steps as u32,
+                    parts: total_steps as u32,
+                },
+            );
+            let groups = group_by_words(std::mem::take(&mut written), WORDS_PER_PART);
+            if groups.iter().all(|g| g.len() == 1) {
+                // Each part is too long to merge with another: keep them in order.
+                written = vec![groups
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join("\n\n")];
+                break;
+            }
+            for group in groups {
+                if group.len() == 1 {
+                    written.extend(group);
+                    continue;
+                }
+                let prompt = notes::combine_prompt(kind, &group);
+                written.push(tauri::async_runtime::block_on(
+                    crate::smart::complete_with_timeout(&settings, &prompt, WRITE_TIMEOUT),
+                )?);
+            }
+        }
+        let reply = written.pop().unwrap_or_default();
+        let note = notes::parse_note(&reply, transcript);
+        if note.body.trim().is_empty() {
+            return Err("the model returned empty notes".into());
+        }
+        Ok(note)
+    }
+
+    // --- Editing ----------------------------------------------------------------
+
+    /// Rewrites the note's text per a preset or the user's own instruction,
+    /// without saving it; the user decides what to do with the result.
+    pub fn rewrite(
+        &self,
+        id: i64,
+        preset: Option<RewritePreset>,
+        instruction: Option<String>,
+    ) -> Result<String, String> {
+        let note = self
+            .store
+            .get(id)
+            .map_err(|e| e.to_string())?
+            .ok_or("the note no longer exists")?;
+        let settings = get_settings(&self.app);
+        if !crate::smart::ai_configured(&settings) {
+            return Err("set up an AI provider (or Talk2Me Local AI) first".into());
+        }
+        if !crate::licensing::pro_available(&self.app) {
+            return Err("rewriting needs a Talk2Me license".into());
+        }
+        let instruction = match (preset, instruction) {
+            (_, Some(custom)) if !custom.trim().is_empty() => custom,
+            (Some(preset), _) => preset.instruction().to_string(),
+            _ => return Err("choose a rewrite".into()),
+        };
+        let text = if note.body.trim().is_empty() {
+            &note.transcript
+        } else {
+            &note.body
+        };
+        let prompt = notes::rewrite_prompt(&instruction, text);
+        let reply = tauri::async_runtime::block_on(crate::smart::complete_with_timeout(
+            &settings,
+            &prompt,
+            REWRITE_TIMEOUT,
+        ))?;
+        let reply = talk2me_core::guard::tidy(&reply, text);
+        if reply.trim().is_empty() {
+            return Err("the model returned nothing".into());
+        }
+        Ok(reply)
+    }
+
+    pub fn update(&self, id: i64, title: &str, body: &str, tags: &[String]) -> Result<Note> {
+        self.store.update(id, title, body, tags)?;
+        self.saved(id);
+        self.store.get(id)?.ok_or_else(|| anyhow!("note vanished"))
+    }
+
+    pub fn delete(&self, id: i64) -> Result<()> {
+        if lock(&self.recording)
+            .as_ref()
+            .is_some_and(|r| r.note_id == id)
+        {
+            return self.cancel_recording();
+        }
+        lock(&self.queue).waiting.retain(|&q| q != id);
+        self.store.delete(id)?;
+        let _ = NotesChanged::Deleted { id }.emit(&self.app);
+        Ok(())
+    }
+
+    pub fn list(&self, query: &NoteQuery) -> Result<Vec<Note>> {
+        self.store.list(query)
+    }
+
+    pub fn markdown(&self, id: i64) -> Result<String> {
+        let note = self.store.get(id)?.ok_or_else(|| anyhow!("no such note"))?;
+        let created = chrono::DateTime::from_timestamp_millis(note.created_at)
+            .map(|t| {
+                t.with_timezone(&chrono::Local)
+                    .format("%-d %b %Y, %H:%M")
+                    .to_string()
+            })
+            .unwrap_or_default();
+        Ok(notes::to_markdown(&note.export(), &created))
+    }
+}
+
+/// Packs `parts` into groups of at most `max_words` (a part longer than that
+/// gets a group of its own), keeping their order.
+fn group_by_words(parts: Vec<String>, max_words: usize) -> Vec<Vec<String>> {
+    let mut groups: Vec<Vec<String>> = Vec::new();
+    let mut words = 0;
+    for part in parts {
+        let n = notes::word_count(&part);
+        match groups.last_mut() {
+            Some(group) if words + n <= max_words => {
+                words += n;
+                group.push(part);
+            }
+            _ => {
+                words = n;
+                groups.push(vec![part]);
+            }
+        }
+    }
+    groups
+}
+
+/// Posts a note to the user's webhook (Zapier, Make, n8n...).
+pub async fn send_webhook(url: &str, note: &Note) -> Result<(), String> {
+    let url = url.trim();
+    let parsed = reqwest::Url::parse(url)
+        .map_err(|_| "the webhook address isn't a valid URL".to_string())?;
+    let local = matches!(parsed.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+    if parsed.scheme() != "https" && !(parsed.scheme() == "http" && local) {
+        return Err("the webhook address must start with https://".into());
+    }
+    let created = talk2me_core::mcp::iso_utc(note.created_at);
+    let export = note.export();
+    let body = serde_json::json!({
+        "source": "talk2me",
+        "event": "note.ready",
+        "note": export,
+        "created_at_iso": created,
+        "markdown": notes::to_markdown(&export, &created),
+    });
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let response = client
+        .post(parsed)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| format!("couldn't reach the webhook: {e}"))?;
+    if !response.status().is_success() {
+        return Err(format!("the webhook answered {}", response.status()));
+    }
+    Ok(())
+}
+
+/// Reports a clip's progress as part of the whole note, and waits out
+/// dictation between chunks so notes never slow down typing.
+struct NoteControl<'a> {
+    manager: &'a NotesManager,
+    note_id: i64,
+    cancelled: &'a AtomicBool,
+    /// Where this clip starts among all the note's samples.
+    offset: usize,
+    total: usize,
+    percent: Cell<u8>,
+}
+
+impl ChunkControl for NoteControl<'_> {
+    fn proceed(&self) -> bool {
+        loop {
+            if self.cancelled.load(Ordering::Acquire) {
+                return false;
+            }
+            if !crate::tray::dictation_in_progress(&self.manager.app) {
+                return true;
+            }
+            thread::sleep(DICTATION_POLL);
+        }
+    }
+
+    fn progress(&self, done: usize, _total: usize) {
+        let percent = ((self.offset + done) * 100 / self.total).min(99) as u8;
+        if self.percent.replace(percent) != percent {
+            self.manager
+                .progress(self.note_id, NoteStage::Transcribing { percent });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn groups_parts_for_merging() {
+        let part = |n: usize| "w ".repeat(n).trim().to_string();
+        let groups = group_by_words(
+            vec![part(500), part(600), part(500), part(2000), part(100)],
+            1_400,
+        );
+        let sizes: Vec<usize> = groups.iter().map(|g| g.len()).collect();
+        assert_eq!(sizes, vec![2, 1, 1, 1]);
+        assert!(group_by_words(Vec::new(), 10).is_empty());
+    }
+}

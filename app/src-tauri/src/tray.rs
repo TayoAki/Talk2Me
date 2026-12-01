@@ -785,6 +785,17 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         menu.insert(&separator()?, position)?;
     }
 
+    // Meeting notes from the tray, so a call app can stay in front.
+    if let Some(notes) = app.try_state::<Arc<crate::notes::NotesManager>>() {
+        let (id, label) = if notes.is_recording() {
+            ("stop_note", &strings.stop_note)
+        } else {
+            ("start_meeting", &strings.start_meeting)
+        };
+        menu.insert(&separator()?, 2)?;
+        menu.insert(&MenuItem::with_id(app, id, label, true, None::<&str>)?, 2)?;
+    }
+
     Ok((menu, tooltip))
 }
 

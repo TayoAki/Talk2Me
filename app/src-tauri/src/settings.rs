@@ -8,6 +8,14 @@ use std::fmt;
 pub use talk2me_core::replacements::Replacement;
 pub use talk2me_core::snippets::Snippet;
 pub use talk2me_core::style::{AppRule, CategoryStyle};
+
+/// A rewrite the user saved for notes, such as "Make it sound like me".
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Type)]
+pub struct NoteStyle {
+    pub id: String,
+    pub name: String,
+    pub instruction: String,
+}
 use tauri::AppHandle;
 use tauri_plugin_store::StoreExt;
 
@@ -601,6 +609,23 @@ pub struct AppSettings {
     /// Find-and-replace rules applied to every dictation.
     #[serde(default)]
     pub text_replacements: Vec<Replacement>,
+    /// Record the computer's sound output with the microphone in meetings,
+    /// so the other people on the call are in the notes.
+    #[serde(default = "default_meeting_system_audio")]
+    pub meeting_system_audio: bool,
+    /// Where finished notes are posted (Zapier, Make, n8n). Empty means off.
+    #[serde(default)]
+    pub notes_webhook_url: String,
+    /// Post every note to the webhook as soon as it's written.
+    #[serde(default)]
+    pub notes_webhook_auto: bool,
+    /// The user's own rewrites for notes.
+    #[serde(default)]
+    pub note_styles: Vec<NoteStyle>,
+}
+
+fn default_meeting_system_audio() -> bool {
+    true
 }
 
 fn default_model() -> String {
@@ -1157,6 +1182,10 @@ pub fn get_default_settings() -> AppSettings {
         app_rules: Vec::new(),
         snippets: Vec::new(),
         text_replacements: Vec::new(),
+        meeting_system_audio: default_meeting_system_audio(),
+        notes_webhook_url: String::new(),
+        notes_webhook_auto: false,
+        note_styles: Vec::new(),
     }
 }
 

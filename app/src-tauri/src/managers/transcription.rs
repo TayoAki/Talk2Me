@@ -275,6 +275,8 @@ pub struct TranscriptionManager {
     /// True while a background job is queued or running. It holds the model,
     /// so one transcript is never written by two models.
     job_active: Arc<AtomicBool>,
+    /// Voice notes or meetings are being transcribed.
+    notes_active: Arc<AtomicBool>,
     /// Handy's spoken-language detector, loaded in this process on first
     /// use and unloaded with the model.
     language_detector: Arc<LanguageDetector>,
@@ -298,6 +300,7 @@ impl TranscriptionManager {
             next_stream_worker_id: Arc::new(AtomicU64::new(1)),
             active_stream_worker: Arc::new(AtomicU64::new(0)),
             job_active: Arc::new(AtomicBool::new(false)),
+            notes_active: Arc::new(AtomicBool::new(false)),
             language_detector: Arc::new(LanguageDetector::default()),
         };
 
@@ -778,9 +781,17 @@ impl TranscriptionManager {
         self.engine.loaded().map(|info| info.backend)
     }
 
-    /// Whether a file job is queued or running, which holds the model.
+    /// Whether a file job or a note is queued or being transcribed, which
+    /// holds the model.
     pub fn job_active(&self) -> bool {
-        self.job_active.load(Ordering::Acquire)
+        self.job_active.load(Ordering::Acquire) || self.notes_active.load(Ordering::Acquire)
+    }
+
+    /// Holds the model while voice notes and meetings are transcribed. Kept
+    /// apart from [`set_job_active`](Self::set_job_active) so neither queue
+    /// releases the other's hold.
+    pub fn set_notes_active(&self, active: bool) {
+        self.notes_active.store(active, Ordering::Release);
     }
 
     pub fn set_job_active(&self, active: bool) {

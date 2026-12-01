@@ -40,5 +40,10 @@ fn main() {
     }
 
     let cli_args = CliArgs::parse();
+    // MCP server for AI assistants: stdio only, no window, and never handed to
+    // a running instance by the single-instance plugin.
+    if cli_args.mcp {
+        std::process::exit(talk2me_app_lib::run_mcp_server());
+    }
     talk2me_app_lib::run(cli_args)
 }

@@ -18,7 +18,10 @@ mod licensing;
 mod llm_client;
 pub mod local_ai;
 mod managers;
+mod meeting_capture;
 mod memory;
+mod notes;
+pub mod notes_store;
 mod notices;
 mod overlay;
 mod paste_tx;
@@ -230,6 +233,12 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(history_manager.clone());
     app_handle.manage(tray::TrayState::new());
     app_handle.manage(TranscriptionJobManager::new(app_handle));
+    match notes::NotesManager::new(app_handle) {
+        Ok(notes) => {
+            app_handle.manage(notes);
+        }
+        Err(e) => log::error!("Notes are unavailable: {e}"),
+    }
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -335,6 +344,21 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
                 // Use centralized cancellation that handles all operations
                 cancel_current_operation(app);
+            }
+            "start_meeting" => {
+                if let Some(notes) = app.try_state::<Arc<notes::NotesManager>>() {
+                    if let Err(e) = notes.start_recording(talk2me_core::notes::NoteKind::Meeting) {
+                        log::warn!("Couldn't start meeting notes: {e}");
+                        show_main_window(app);
+                    }
+                }
+            }
+            "stop_note" => {
+                if let Some(notes) = app.try_state::<Arc<notes::NotesManager>>() {
+                    if let Err(e) = notes.stop_recording() {
+                        log::warn!("Couldn't stop the recording: {e}");
+                    }
+                }
             }
             "quit" => {
                 app.exit(0);
@@ -700,6 +724,12 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// `talk2me --mcp`: serves the user's notes to an AI assistant over stdio.
+pub fn run_mcp_server() -> i32 {
+    portable::init();
+    notes_store::run_mcp_server()
+}
+
 pub fn run(cli_args: CliArgs) {
     // Avoid ggml-metal residency-set teardown assertions when a native engine
     // outlives the Tauri shutdown sequence (#1902). This must happen before
@@ -876,6 +906,25 @@ pub fn run(cli_args: CliArgs) {
             local_ai::cancel_local_ai_download,
             local_ai::delete_local_ai_model,
             local_ai::use_local_ai_model,
+            commands::notes::start_note_recording,
+            commands::notes::stop_note_recording,
+            commands::notes::cancel_note_recording,
+            commands::notes::get_note_recording,
+            commands::notes::list_notes,
+            commands::notes::get_note,
+            commands::notes::list_note_tags,
+            commands::notes::update_note,
+            commands::notes::delete_note,
+            commands::notes::retry_note,
+            commands::notes::rewrite_note,
+            commands::notes::note_markdown,
+            commands::notes::send_note_to_webhook,
+            commands::notes::import_note_file,
+            commands::notes::change_meeting_system_audio_setting,
+            commands::notes::set_notes_webhook,
+            commands::notes::test_notes_webhook,
+            commands::notes::set_note_styles,
+            commands::notes::get_mcp_setup,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,
@@ -885,6 +934,9 @@ pub fn run(cli_args: CliArgs) {
             transcription_coordinator::RecordingStateEvent,
             actions::TranscriptionCompleteEvent,
             notices::NoticesChanged,
+            notes::NoteRecordingState,
+            notes::NotesChanged,
+            notes::NoteProgress,
         ]);
 
     #[cfg(debug_assertions)] // <- Only export on non-release builds
@@ -909,6 +961,9 @@ pub fn run(cli_args: CliArgs) {
         .plugin(
             LogBuilder::new()
                 .level(log::LevelFilter::Trace) // Set to most verbose level globally
+                // cpal's PulseAudio client logs every closed connection as an
+                // error; capture problems are reported by meeting_capture.
+                .level_for("pulseaudio", log::LevelFilter::Off)
                 .max_file_size(500_000)
                 .rotation_strategy(RotationStrategy::KeepOne)
                 .clear_targets()

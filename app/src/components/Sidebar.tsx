@@ -6,6 +6,7 @@ import {
   History,
   Info,
   KeyRound,
+  NotebookPen,
   Palette,
   Sparkles,
   TextQuote,
@@ -24,6 +25,7 @@ import {
   StylesSettings,
   SnippetsSettings,
   LicenseSettings,
+  NotesSettings,
 } from "./settings";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
@@ -49,6 +51,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.general",
     icon: HandyHand,
     component: GeneralSettings,
+    enabled: () => true,
+  },
+  notes: {
+    labelKey: "sidebar.notes",
+    icon: NotebookPen,
+    component: NotesSettings,
     enabled: () => true,
   },
   styles: {

@@ -71,6 +71,9 @@ symphonia-adapter-libopus = "0.2.9"
 # Resamples a decoded file to 16 kHz; the version handy-recorder already uses.
 rubato = "5"
 handy-recorder = "0.1.1"
+# Voice notes and meetings: records the microphone and the computer's sound
+# output (macOS process tap, Windows loopback). The version rodio already uses.
+cpal = "0.18"
 reqwest = { version = "0.12", features = ["json", "stream", "gzip", "brotli", "deflate"] }
 futures-util = "0.3"
 rustfft = "6.4.0"
@@ -183,6 +186,9 @@ objc2-app-kit = "0.3"
 objc2-service-management = "0.3.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# On Linux the computer's audio comes from the PulseAudio/PipeWire monitor
+# source; cpal's PulseAudio host is pure Rust (no libpulse needed).
+cpal = { version = "0.18", features = ["pulseaudio"] }
 # PRIMARY selection access for Shift+Insert paste (already in the tree via the clipboard plugin).
 arboard = { version = "3.6.1", default-features = false }
 gtk-layer-shell = { version = "0.8", features = ["v0_6"] }

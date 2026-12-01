@@ -122,11 +122,19 @@ const COMPLETE_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Sends `prompt` to the configured model and returns its reply text.
 pub async fn complete(settings: &AppSettings, prompt: &ChatPrompt) -> Result<String, String> {
-    match tokio::time::timeout(COMPLETE_TIMEOUT, complete_inner(settings, prompt)).await {
+    complete_with_timeout(settings, prompt, COMPLETE_TIMEOUT).await
+}
+
+/// [`complete`] with a longer deadline, for work nobody is waiting on at the
+/// cursor, such as writing up a meeting on a laptop's CPU.
+pub async fn complete_with_timeout(
+    settings: &AppSettings,
+    prompt: &ChatPrompt,
+    timeout: Duration,
+) -> Result<String, String> {
+    match tokio::time::timeout(timeout, complete_inner(settings, prompt)).await {
         Ok(result) => result,
-        Err(_) => Err(format!(
-            "the model didn't answer within {COMPLETE_TIMEOUT:?}"
-        )),
+        Err(_) => Err(format!("the model didn't answer within {timeout:?}")),
     }
 }
 

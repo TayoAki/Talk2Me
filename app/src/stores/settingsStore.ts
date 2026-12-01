@@ -236,6 +236,9 @@ const settingUpdaters: {
   snippets: (value) => orThrow(commands.setSnippets(value ?? [])),
   text_replacements: (value) =>
     orThrow(commands.setTextReplacements(value ?? [])),
+  meeting_system_audio: (value) =>
+    orThrow(commands.changeMeetingSystemAudioSetting(value as boolean)),
+  note_styles: (value) => orThrow(commands.setNoteStyles(value ?? [])),
 };
 
 export const useSettingsStore = create<SettingsStore>()(

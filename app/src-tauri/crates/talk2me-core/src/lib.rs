@@ -8,10 +8,15 @@
 //!   answering or truncating it.
 //! - [`snippets`] and [`replacements`]: user-defined text expansion and fixes.
 //! - [`license`]: offline verification of signed license keys and the trial.
+//! - [`notes`]: voice notes and meeting notes (speech spans, "You"/"Others"
+//!   transcripts, note prompts and checks).
+//! - [`mcp`]: the read-only MCP server that lets AI assistants read notes.
 
 pub mod context;
 pub mod guard;
 pub mod license;
+pub mod mcp;
+pub mod notes;
 pub mod prompt;
 pub mod replacements;
 pub mod snippets;

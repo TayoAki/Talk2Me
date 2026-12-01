@@ -33,6 +33,12 @@ they lack:
   a small Apache-2.0 model on request; no API key needed.
 - **Command mode and snippets**: edit selected text by voice; say a phrase to type
   saved text.
+- **Voice notes and meeting notes without a bot**: records your microphone and your
+  computer's sound (macOS 14.6+, Windows, Linux with PulseAudio or PipeWire), labels
+  "You" and "Others", and writes a summary, decisions, action items and open
+  questions, offline. Numbers in the notes that weren't said are flagged. Notes can be
+  searched, tagged, rewritten (follow-up email, shorter, your own styles), sent to a
+  webhook (Zapier, Make, n8n) and read by AI assistants over MCP (`talk2me --mcp`).
 - **Lifetime license verified offline**: keys are signed with Ed25519 and checked
   in the app, so a license keeps working with no server to run.
 

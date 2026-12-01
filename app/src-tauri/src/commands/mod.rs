@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod history;
 pub mod models;
+pub mod notes;
 pub mod talk2me;
 pub mod transcription;
 
