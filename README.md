@@ -39,9 +39,10 @@ they lack:
   questions, or formal board minutes for HOA, condo and nonprofit boards
   (attendance, quorum, motions with mover, seconder and vote), offline. Numbers in the notes that weren't said are flagged. Notes can be
   searched, tagged, rewritten (follow-up email, shorter, your own styles), sent to a
-  webhook (Zapier, Make, n8n), saved as Markdown to a folder (iCloud Drive, Dropbox,
-  Google Drive or OneDrive, to read them on a phone or the web, or an Obsidian vault)
-  and read by AI assistants over MCP (`talk2me --mcp`).
+  webhook (Zapier, Make, n8n), read by AI assistants over MCP (`talk2me --mcp`) and
+  synced both ways through a folder in iCloud Drive, Dropbox, Google Drive or OneDrive:
+  read and edit notes on a phone or the web, and drop a phone's voice memo in the
+  folder's Inbox to have it turned into a note.
 - **Lifetime license verified offline**: keys are signed with Ed25519 and checked
   in the app, so a license keeps working with no server to run.
 

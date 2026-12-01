@@ -166,6 +166,9 @@ export const NotesOptions: React.FC = () => {
         <p className="text-xs text-ink-3">
           {t("settings.notes.options.syncDescription")}
         </p>
+        <p className="text-xs text-ink-3">
+          {t("settings.notes.options.syncInbox")}
+        </p>
         <p className="text-xs text-text break-all select-text">
           {syncFolder || t("settings.notes.options.syncNone")}
         </p>

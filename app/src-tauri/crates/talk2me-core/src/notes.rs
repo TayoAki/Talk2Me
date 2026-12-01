@@ -1075,6 +1075,94 @@ pub fn to_synced_markdown(note: &NoteExport) -> String {
     )
 }
 
+/// A note file from the sync folder, read back after it was edited somewhere
+/// else (Obsidian on a phone, a text editor, Dropbox or Drive on the web).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyncedNote {
+    pub id: i64,
+    pub title: String,
+    pub tags: Vec<String>,
+    /// The notes, without the title, the date line or the transcript.
+    pub body: String,
+}
+
+/// Reads a file written by [`to_synced_markdown`], keeping the user's edits
+/// to the title (the `# ` heading wins over the front matter, since that's
+/// what people see), the tags and the notes. The transcript is the record of
+/// what was said and is never read back. `None` for any other file.
+pub fn parse_synced_markdown(text: &str) -> Option<SyncedNote> {
+    let text = text.replace("\r\n", "\n");
+    let rest = text.strip_prefix("---\n")?;
+    let end = rest.find("\n---")?;
+    let (front, after) = rest.split_at(end);
+    let after = after.trim_start_matches("\n---").trim_start_matches('-');
+
+    let mut id = None;
+    let mut title = String::new();
+    let mut tags = Vec::new();
+    for line in front.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        let value = value.trim();
+        match key.trim() {
+            "talk2me_id" => id = value.parse::<i64>().ok(),
+            "title" => {
+                title = serde_json::from_str::<String>(value)
+                    .unwrap_or_else(|_| value.trim_matches(['"', '\'']).to_string());
+            }
+            "tags" => {
+                let list = serde_json::from_str::<Vec<String>>(value).unwrap_or_else(|_| {
+                    value
+                        .trim_matches(['[', ']'])
+                        .split(',')
+                        .map(|t| t.trim().trim_matches(['"', '\'']).to_string())
+                        .collect()
+                });
+                tags = list.iter().filter_map(|t| normalize_tag(t)).collect();
+            }
+            _ => {}
+        }
+    }
+    let id = id?;
+
+    let mut lines: Vec<&str> = after.lines().collect();
+    // The notes end where the transcript starts.
+    if let Some(at) = lines.iter().rposition(|l| l.trim() == "## Transcript") {
+        lines.truncate(at);
+    }
+    let mut start = 0;
+    while start < lines.len() && lines[start].trim().is_empty() {
+        start += 1;
+    }
+    if let Some(heading) = lines.get(start).and_then(|l| l.trim().strip_prefix("# ")) {
+        if !heading.trim().is_empty() {
+            title = heading.trim().to_string();
+        }
+        start += 1;
+    }
+    while start < lines.len() && lines[start].trim().is_empty() {
+        start += 1;
+    }
+    // The "_date · kind · length_" line.
+    if lines
+        .get(start)
+        .is_some_and(|l| l.trim_start().starts_with('_') && l.contains(" · "))
+    {
+        start += 1;
+    }
+    let body = lines[start.min(lines.len())..]
+        .join("\n")
+        .trim()
+        .to_string();
+    Some(SyncedNote {
+        id,
+        title,
+        tags,
+        body,
+    })
+}
+
 /// Cleans a tag typed by the user: lowercase, no `#`, spaces become dashes.
 pub fn normalize_tag(tag: &str) -> Option<String> {
     let tag: String = tag
@@ -1474,6 +1562,59 @@ mod tests {
         note.title = "Say \"hi\"".into();
         let md = to_synced_markdown(&note);
         assert!(md.starts_with("---\ntitle: \"Say \\\"hi\\\"\"\ncreated: 2026-11-30T23:59:59Z\nkind: voice\nduration_minutes: 2\ntags: [\"finance\", \"q4\"]\ntalk2me_id: 12\n---\n\n# Say"), "{md}");
+    }
+
+    #[test]
+    fn reads_back_synced_files_and_edits() {
+        let note = NoteExport {
+            id: 4,
+            kind: NoteKind::Meeting,
+            title: "Budget \"Q4\"".into(),
+            created_at: 1_796_083_199_000,
+            duration_secs: 300,
+            tags: vec!["finance".into()],
+            notes: "## Summary\nApproved.".into(),
+            transcript: "[00:00] You: approved".into(),
+        };
+        let written = to_synced_markdown(&note);
+        assert_eq!(
+            parse_synced_markdown(&written),
+            Some(SyncedNote {
+                id: 4,
+                title: "Budget \"Q4\"".into(),
+                tags: vec!["finance".into()],
+                body: "## Summary\nApproved.".into(),
+            })
+        );
+
+        // Edited on a phone: new heading, a tag typed without quotes, a line
+        // added to the notes, Windows line endings, transcript touched.
+        let edited = written
+            .replace("# Budget \"Q4\"", "# Q4 budget, approved")
+            .replace("tags: [\"finance\"]", "tags: [finance, Board Meetings]")
+            .replace("Approved.", "Approved.\n- Send the minutes to owners.")
+            .replace("You: approved", "You: approved!!")
+            .replace('\n', "\r\n");
+        let read = parse_synced_markdown(&edited).unwrap();
+        assert_eq!(read.title, "Q4 budget, approved");
+        assert_eq!(read.tags, vec!["finance", "board-meetings"]);
+        assert_eq!(
+            read.body,
+            "## Summary\nApproved.\n- Send the minutes to owners."
+        );
+
+        let empty = NoteExport {
+            notes: String::new(),
+            ..note
+        };
+        assert_eq!(
+            parse_synced_markdown(&to_synced_markdown(&empty))
+                .unwrap()
+                .body,
+            ""
+        );
+        assert!(parse_synced_markdown("# Just a note\nNo front matter").is_none());
+        assert!(parse_synced_markdown("---\ntitle: x\n---\nNo id").is_none());
     }
 
     #[test]

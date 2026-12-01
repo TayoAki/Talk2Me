@@ -8,11 +8,11 @@ nothing joins the call.
 The "Meeting capture" workflow (`.github/workflows/capture.yml`) plays a tone
 and records it through each OS's real capture path:
 
-| OS                              | Virtual output       | Result                                                                                                                                                                                                             |
-| ------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Linux (Ubuntu 24.04)            | PulseAudio null sink | The computer's audio is recorded through the sink's monitor                                                                                                                                                        |
-| macOS 15                        | BlackHole 2ch        | The computer's audio is recorded through a Core Audio process tap                                                                                                                                                  |
-| Windows (Server, GitHub runner) | VB-Audio Cable       | Both streams open and the microphone records; the runner's audio engine returns silence for loopback to every client (the `soundcard` library hears nothing either), so loopback audio itself can't be shown there |
+| OS                              | Virtual output       | Result                                                                                                                                                                                                                                                         |
+| ------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux (Ubuntu 24.04)            | PulseAudio null sink | The computer's audio is recorded through the sink's monitor                                                                                                                                                                                                    |
+| macOS 15                        | BlackHole 2ch        | The computer's audio is recorded through a Core Audio process tap                                                                                                                                                                                              |
+| Windows (Server, GitHub runner) | VB-Audio Cable       | Both streams open and the microphone records; the runner's audio engine returns silence for loopback to every client (the `soundcard` library hears nothing either), so loopback audio itself can't be shown there. A Windows 11 (ARM) runner behaved the same |
 
 So check by hand on each release: Windows loopback on a real PC, and the
 macOS permission prompt, which CI machines don't show.

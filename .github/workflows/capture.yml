@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-latest, windows-11-arm]
+        os: [ubuntu-24.04, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -69,13 +69,11 @@ jobs:
           SwitchAudioSource -t input -s "BlackHole 2ch"
           SwitchAudioSource -c -t output
 
-      # Windows 11 (ARM) is a client edition, unlike windows-latest (Server),
-      # and may deliver loopback audio where Server doesn't. The virtual
-      # cable's driver may not install on ARM; the control experiment below
-      # tells what the machine can do.
+      # GitHub's Windows machines (Server, and Windows 11 on ARM, tried
+      # 1 Dec 2026) return silence for loopback to every client, so Windows
+      # loopback audio itself has to be checked on a real PC.
       - name: Virtual sound card (Windows)
         if: runner.os == 'Windows'
-        continue-on-error: ${{ matrix.os == 'windows-11-arm' }}
         uses: LABSN/sound-ci-helpers@v1
 
       - name: Audio devices (Windows)
@@ -113,5 +111,4 @@ jobs:
         run: cargo test -p talk2me-capture
 
       - name: Record the computer's audio while a tone plays
-        continue-on-error: ${{ matrix.os == 'windows-11-arm' }}
         run: cargo test -p talk2me-capture -- --ignored --nocapture

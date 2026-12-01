@@ -75,5 +75,6 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
   The computer's sound can't be recorded on macOS older than 14.6 (the microphone
   still is). Meeting notes need the Polished Local AI model (or a cloud model) to
   be reliable.
-- No phone, web or watch app: notes reach other devices through the sync folder
-  (iCloud Drive, Dropbox, Google Drive, OneDrive).
+- No phone, web or watch app. Notes sync both ways through a folder in iCloud Drive,
+  Dropbox, Google Drive or OneDrive, and phone voice memos dropped in its Inbox become
+  notes, but only while the computer with Talk2Me is on.

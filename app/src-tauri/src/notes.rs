@@ -39,6 +39,18 @@ const REWRITE_TIMEOUT: Duration = Duration::from_secs(180);
 /// How often the recorder's meters update.
 const LEVELS_EVERY: Duration = Duration::from_millis(250);
 const DICTATION_POLL: Duration = Duration::from_millis(200);
+/// How often the sync folder is checked for edits and new recordings.
+const SYNC_EVERY: Duration = Duration::from_secs(20);
+/// Audio dropped here (from a phone's voice memos, through iCloud Drive,
+/// Dropbox, Google Drive or OneDrive) becomes a voice note; in `Meetings`,
+/// a meeting.
+pub const INBOX: &str = "Inbox";
+const INBOX_MEETINGS: &str = "Meetings";
+const INBOX_IMPORTED: &str = "Imported";
+/// Recordings Talk2Me can read (`decode_audio_file`).
+const INBOX_EXTENSIONS: &[&str] = &[
+    "m4a", "mp3", "aac", "wav", "flac", "ogg", "oga", "opus", "webm", "mp4", "mov",
+];
 
 /// Live state of the recording, for the recorder screen and the tray.
 #[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
@@ -121,6 +133,10 @@ impl NotesManager {
         thread::Builder::new()
             .name("notes".into())
             .spawn(move || worker.run_queue())?;
+        let syncer = Arc::clone(&manager);
+        thread::Builder::new()
+            .name("notes-sync".into())
+            .spawn(move || syncer.run_folder_sync())?;
         // Anything a quit or crash left half done still has its audio.
         for id in manager.store.interrupted()? {
             info!("Resuming note {id} after a restart");
@@ -175,6 +191,36 @@ impl NotesManager {
     fn unsync_note(&self, id: i64) {
         if let Some(folder) = self.sync_folder() {
             remove_synced(&folder, id, None);
+        }
+    }
+
+    /// Keeps the sync folder and the notes in step, both ways: edits made to
+    /// the files elsewhere come back in, and recordings dropped in the inbox
+    /// become notes.
+    fn run_folder_sync(&self) {
+        let mut sizes: std::collections::HashMap<PathBuf, u64> = Default::default();
+        loop {
+            if let Some(folder) = self.sync_folder() {
+                for id in apply_folder_edits(&self.store, &folder) {
+                    info!("Note {id} was edited in the sync folder");
+                    self.saved(id);
+                }
+                let inbox = folder.join(INBOX);
+                ensure_inbox(&inbox);
+                for (path, kind) in inbox_ready_files(&inbox, &mut sizes) {
+                    match self.import_file(&path, kind) {
+                        Ok(note) => {
+                            info!("Imported {} as note {}", path.display(), note.id);
+                            move_to_imported(&inbox, &path);
+                        }
+                        Err(e) => {
+                            warn!("Couldn't import {}: {e}", path.display());
+                            move_to_imported(&inbox, &path);
+                        }
+                    }
+                }
+            }
+            thread::sleep(SYNC_EVERY);
         }
     }
 
@@ -740,6 +786,118 @@ impl NotesManager {
     }
 }
 
+/// Applies edits made to note files in `folder` (title, tags, notes) to the
+/// notes they came from, and returns the ids that changed. Files of deleted
+/// or unfinished notes are left alone.
+fn apply_folder_edits(store: &NotesStore, folder: &Path) -> Vec<i64> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut changed = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("md") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Some(edit) = notes::parse_synced_markdown(&text) else {
+            continue;
+        };
+        let Ok(Some(note)) = store.get(edit.id) else {
+            continue;
+        };
+        if note.status != NoteStatus::Ready {
+            continue;
+        }
+        let title = if edit.title.trim().is_empty() {
+            note.title.clone()
+        } else {
+            edit.title
+        };
+        if title == note.title && edit.tags == note.tags && edit.body == note.body.trim() {
+            continue;
+        }
+        match store.update(edit.id, &title, &edit.body, &edit.tags) {
+            Ok(()) => changed.push(edit.id),
+            Err(e) => warn!("Couldn't apply edits from {}: {e}", path.display()),
+        }
+    }
+    changed
+}
+
+fn ensure_inbox(inbox: &Path) {
+    for dir in [inbox.to_path_buf(), inbox.join(INBOX_MEETINGS)] {
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            warn!("Couldn't create {}: {e}", dir.display());
+        }
+    }
+}
+
+/// Recordings in the inbox that are ready to import: a size that hasn't
+/// changed since the last look, so a file still syncing from a phone is left
+/// alone until it has fully arrived.
+fn inbox_ready_files(
+    inbox: &Path,
+    sizes: &mut std::collections::HashMap<PathBuf, u64>,
+) -> Vec<(PathBuf, NoteKind)> {
+    let mut ready = Vec::new();
+    for (dir, kind) in [
+        (inbox.to_path_buf(), NoteKind::Voice),
+        (inbox.join(INBOX_MEETINGS), NoteKind::Meeting),
+    ] {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let audio = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| INBOX_EXTENSIONS.contains(&e.to_lowercase().as_str()));
+            let hidden = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with('.'));
+            if !audio || hidden || !path.is_file() {
+                continue;
+            }
+            let Ok(size) = entry.metadata().map(|m| m.len()) else {
+                continue;
+            };
+            if size > 0 && sizes.get(&path) == Some(&size) {
+                sizes.remove(&path);
+                ready.push((path, kind));
+            } else {
+                sizes.insert(path, size);
+            }
+        }
+    }
+    ready
+}
+
+/// Moves an imported recording out of the inbox, never overwriting.
+fn move_to_imported(inbox: &Path, path: &Path) {
+    let done = inbox.join(INBOX_IMPORTED);
+    if let Err(e) = std::fs::create_dir_all(&done) {
+        warn!("Couldn't create {}: {e}", done.display());
+        return;
+    }
+    let name = path
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    let mut target = done.join(&name);
+    if target.exists() {
+        let stamp = chrono::Utc::now().timestamp_millis();
+        target = done.join(format!("{stamp}-{}", name.to_string_lossy()));
+    }
+    if let Err(e) = std::fs::rename(path, &target) {
+        warn!("Couldn't move {} out of the inbox: {e}", path.display());
+    }
+}
+
 /// Writes `note` into `folder` (atomically) and removes any older file of
 /// the same note under another title.
 fn write_synced(folder: &Path, note: &Note) -> Result<()> {
@@ -898,6 +1056,98 @@ mod tests {
         remove_synced(&dir, 7, None);
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn temp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "t2m-{name}-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn edits_in_the_sync_folder_come_back() {
+        let data = temp("sync-edits");
+        let folder = temp("sync-folder");
+        let store = NotesStore::open(&data).unwrap();
+        let (note, _) = store
+            .create(
+                NoteKind::Meeting,
+                NoteTemplate::Standard,
+                NoteStatus::Processing,
+            )
+            .unwrap();
+        store.set_transcript(note.id, "[00:00] You: done").unwrap();
+        store
+            .finish(note.id, "Weekly sync", "## Summary\nDone.", &[])
+            .unwrap();
+        let ready = store.get(note.id).unwrap().unwrap();
+        write_synced(&folder, &ready).unwrap();
+
+        // Untouched files change nothing.
+        assert!(apply_folder_edits(&store, &folder).is_empty());
+
+        let file = std::fs::read_dir(&folder)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(
+            &file,
+            text.replace("# Weekly sync", "# Weekly sync (edited on phone)")
+                .replace("Done.", "Done.\n- Follow up with Sam.")
+                .replace("tags: []", "tags: [team]"),
+        )
+        .unwrap();
+        assert_eq!(apply_folder_edits(&store, &folder), vec![note.id]);
+        let edited = store.get(note.id).unwrap().unwrap();
+        assert_eq!(edited.title, "Weekly sync (edited on phone)");
+        assert_eq!(edited.body, "## Summary\nDone.\n- Follow up with Sam.");
+        assert_eq!(edited.tags, vec!["team"]);
+        assert_eq!(edited.transcript, "[00:00] You: done");
+        // Applied once; the next look finds nothing new.
+        write_synced(&folder, &edited).unwrap();
+        assert!(apply_folder_edits(&store, &folder).is_empty());
+        let _ = std::fs::remove_dir_all(&data);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn inbox_waits_for_files_to_finish_syncing() {
+        let inbox = temp("inbox");
+        ensure_inbox(&inbox);
+        std::fs::write(inbox.join("memo.m4a"), b"part").unwrap();
+        std::fs::write(inbox.join(INBOX_MEETINGS).join("board.MP3"), b"whole").unwrap();
+        std::fs::write(inbox.join("notes.txt"), b"not audio").unwrap();
+        std::fs::write(inbox.join(".memo.m4a.icloud"), b"placeholder").unwrap();
+        let mut sizes = Default::default();
+        // First look: sizes recorded, nothing ready.
+        assert!(inbox_ready_files(&inbox, &mut sizes).is_empty());
+        // The memo is still growing.
+        std::fs::write(inbox.join("memo.m4a"), b"partial then more").unwrap();
+        let ready = inbox_ready_files(&inbox, &mut sizes);
+        assert_eq!(ready.len(), 1);
+        assert_eq!(ready[0].1, NoteKind::Meeting);
+        let ready = inbox_ready_files(&inbox, &mut sizes);
+        assert_eq!(ready.len(), 1);
+        assert_eq!(ready[0].1, NoteKind::Voice);
+
+        move_to_imported(&inbox, &ready[0].0);
+        assert!(inbox.join(INBOX_IMPORTED).join("memo.m4a").exists());
+        std::fs::write(inbox.join("memo.m4a"), b"again").unwrap();
+        move_to_imported(&inbox, &inbox.join("memo.m4a"));
+        assert_eq!(
+            std::fs::read_dir(inbox.join(INBOX_IMPORTED))
+                .unwrap()
+                .count(),
+            2
+        );
+        let _ = std::fs::remove_dir_all(&inbox);
     }
 
     #[test]

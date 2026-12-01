@@ -247,6 +247,8 @@ pub async fn set_notes_sync_folder(
     if folder.is_empty() {
         return Ok(0);
     }
+    let inbox = PathBuf::from(&folder).join(crate::notes::INBOX);
+    let _ = std::fs::create_dir_all(inbox.join("Meetings"));
     let manager = Arc::clone(&notes);
     tauri::async_runtime::spawn_blocking(move || manager.sync_all())
         .await
