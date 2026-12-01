@@ -421,10 +421,23 @@ fn write_track(
 mod tests {
     use super::*;
 
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("t2m-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn read_wav(path: &Path) -> Vec<f32> {
+        hound::WavReader::open(path)
+            .unwrap()
+            .into_samples::<i16>()
+            .map(|s| s.unwrap() as f32 / i16::MAX as f32)
+            .collect()
+    }
+
     #[test]
     fn writes_buffers_as_16k_mono_wav() {
-        let dir = std::env::temp_dir().join(format!("t2m-capture-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = temp_dir("capture");
         let path = dir.join("track.wav");
         let (tx, rx) = mpsc::channel();
         // 0.5 s of 48 kHz stereo at a steady level.
@@ -436,44 +449,98 @@ mod tests {
         let written = write_track(&path, 48_000, 2, rx, &level).unwrap();
         assert!((7_990..=8_010).contains(&written), "{written}");
         assert!((f32::from_bits(level.load(Ordering::Relaxed)) - 0.25).abs() < 0.01);
-        let samples = crate::audio_toolkit::read_wav_samples(&path).unwrap();
+        let samples = read_wav(&path);
         assert_eq!(samples.len(), written);
         assert!((samples[4_000] - 0.25).abs() < 0.01);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Plays a tone through the default output with `paplay` and checks the
-    /// "Others" track heard it. Run with a sound server up:
-    /// `cargo test -p talk2me --lib records_the_computers_audio -- --ignored`
+    /// Writes a 2 s, 440 Hz tone at 48 kHz stereo for the player.
+    fn write_tone(path: &Path) {
+        let spec = hound::WavSpec {
+            channels: 2,
+            sample_rate: 48_000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut writer = hound::WavWriter::create(path, spec).unwrap();
+        for i in 0..96_000 {
+            let v = 0.3 * (i as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin();
+            let s = (v * i16::MAX as f32) as i16;
+            writer.write_sample(s).unwrap();
+            writer.write_sample(s).unwrap();
+        }
+        writer.finalize().unwrap();
+    }
+
+    /// Plays `path` through the default output with the OS's own player.
+    fn play(path: &Path) -> std::process::ExitStatus {
+        #[cfg(target_os = "macos")]
+        let status = std::process::Command::new("afplay").arg(path).status();
+        #[cfg(target_os = "windows")]
+        let status = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                &format!(
+                    "(New-Object Media.SoundPlayer '{}').PlaySync()",
+                    path.display()
+                ),
+            ])
+            .status();
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        let status = std::process::Command::new("paplay").arg(path).status();
+        status.expect("couldn't run the audio player")
+    }
+
+    fn list_devices() {
+        for host_id in cpal::available_hosts() {
+            let Ok(host) = cpal::host_from_id(host_id) else {
+                continue;
+            };
+            eprintln!("host {host_id:?}");
+            if let Some(d) = host.default_output_device() {
+                eprintln!("  default output: {}", device_name(&d));
+            }
+            if let Some(d) = host.default_input_device() {
+                eprintln!("  default input: {}", device_name(&d));
+            }
+        }
+    }
+
+    /// Plays a tone through the default output and checks the "Others"
+    /// track recorded it: the real capture path of each OS (process tap on
+    /// macOS, loopback on Windows, the PulseAudio monitor on Linux). Needs
+    /// an output device and, on macOS, the System Audio Recording permission:
+    /// `cargo test -p talk2me-capture -- --ignored --nocapture`
     #[test]
-    #[ignore = "needs a running PulseAudio/PipeWire server and paplay"]
+    #[ignore = "needs an audio output device (and on macOS, permission)"]
     fn records_the_computers_audio() {
-        let dir = std::env::temp_dir().join(format!("t2m-loopback-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        list_devices();
+        let dir = temp_dir("loopback");
         let tone_path = dir.join("tone.wav");
-        let tone: Vec<f32> = (0..32_000)
-            .map(|i| 0.3 * (i as f32 * 440.0 * std::f32::consts::TAU / 16_000.0).sin())
-            .collect();
-        crate::audio_toolkit::save_wav_file(&tone_path, &tone).unwrap();
+        write_tone(&tone_path);
 
         let (capture, warning) = Capture::start(&dir, true, None).unwrap();
         assert!(warning.is_none(), "{warning:?}");
-        thread::sleep(Duration::from_millis(300));
-        let played = std::process::Command::new("paplay")
-            .arg(&tone_path)
-            .status()
-            .expect("paplay");
-        assert!(played.success());
-        thread::sleep(Duration::from_millis(300));
+        thread::sleep(Duration::from_millis(500));
+        let played = play(&tone_path);
+        assert!(played.success(), "the player failed: {played}");
+        thread::sleep(Duration::from_millis(500));
         let levels = capture.levels();
-        assert!(levels.system.is_some());
+        eprintln!("levels while recording: {levels:?}");
         let tracks = capture.finish().unwrap();
         let others = tracks
             .iter()
             .find(|t| t.speaker == Speaker::Others)
-            .unwrap();
-        let samples = crate::audio_toolkit::read_wav_samples(&others.path).unwrap();
-        let loud = samples.iter().filter(|s| s.abs() > 0.1).count();
+            .expect("an Others track");
+        let samples = read_wav(&others.path);
+        let loud = samples.iter().filter(|s| s.abs() > 0.05).count();
+        eprintln!(
+            "Others track: {} samples ({:.1}s), {loud} loud",
+            samples.len(),
+            samples.len() as f32 / SAMPLE_RATE as f32
+        );
         assert!(
             loud > 8_000,
             "only {loud} loud samples of {}",

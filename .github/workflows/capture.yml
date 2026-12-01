@@ -1,0 +1,79 @@
+name: "Meeting capture"
+
+# Records the computer's sound output on each OS's real capture path while a
+# tone plays: a Core Audio process tap on macOS, WASAPI loopback on Windows,
+# the PulseAudio monitor on Linux. CI machines have no speakers, so each job
+# first adds a virtual output device.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/src-tauri/crates/talk2me-capture/**"
+      - ".github/workflows/capture.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: Record computer audio (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: app/src-tauri
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./app/src-tauri -> target"
+          key: capture
+
+      - name: Virtual speakers (Linux, PulseAudio)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pulseaudio pulseaudio-utils
+          pulseaudio -D --exit-idle-time=-1
+          sleep 2
+          pactl load-module module-null-sink sink_name=speakers
+          pactl set-default-sink speakers
+          pactl load-module module-null-sink sink_name=micsink
+          pactl load-module module-remap-source source_name=mic master=micsink.monitor
+          pactl set-default-source mic
+          pactl info
+
+      - name: Virtual speakers (macOS, BlackHole)
+        if: runner.os == 'macOS'
+        run: |
+          sw_vers
+          brew install --cask blackhole-2ch
+          brew install switchaudio-osx
+          sudo killall coreaudiod || true
+          sleep 5
+          SwitchAudioSource -a
+          SwitchAudioSource -t output -s "BlackHole 2ch"
+          SwitchAudioSource -t input -s "BlackHole 2ch"
+          SwitchAudioSource -c -t output
+
+      - name: Virtual sound card (Windows)
+        if: runner.os == 'Windows'
+        uses: LABSN/sound-ci-helpers@v1
+
+      - name: Unit tests
+        run: cargo test -p talk2me-capture
+
+      - name: Record the computer's audio while a tone plays
+        run: cargo test -p talk2me-capture -- --ignored --nocapture

@@ -18,7 +18,7 @@ mod licensing;
 mod llm_client;
 pub mod local_ai;
 mod managers;
-mod meeting_capture;
+use talk2me_capture as meeting_capture;
 mod memory;
 mod notes;
 pub mod notes_store;

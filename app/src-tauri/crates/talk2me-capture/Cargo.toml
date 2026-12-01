@@ -1,0 +1,20 @@
+[package]
+name = "talk2me-capture"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-Talk2Me-Proprietary"
+publish = false
+description = "Records the microphone and the computer's sound output (macOS process tap, Windows loopback, Linux PulseAudio monitor) for Talk2Me's meeting notes."
+
+[dependencies]
+anyhow = "1"
+# The version rodio already uses.
+cpal = "0.18"
+hound = "3.5"
+log = "0.4"
+talk2me-core = { path = "../talk2me-core" }
+
+# On Linux the computer's audio comes from the PulseAudio/PipeWire monitor
+# source; cpal's PulseAudio host is pure Rust (no libpulse needed).
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal = { version = "0.18", features = ["pulseaudio"] }

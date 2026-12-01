@@ -6401,7 +6401,6 @@ dependencies = [
  "arboard",
  "chrono",
  "clap",
- "cpal",
  "earshot",
  "enigo",
  "env_filter",
@@ -6441,6 +6440,7 @@ dependencies = [
  "symphonia",
  "symphonia-adapter-libopus",
  "sys-locale",
+ "talk2me-capture",
  "talk2me-core",
  "tauri",
  "tauri-build",
@@ -6467,6 +6467,17 @@ dependencies = [
  "whatlang",
  "windows 0.61.3",
  "winreg 0.55.0",
+]
+
+[[package]]
+name = "talk2me-capture"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cpal",
+ "hound",
+ "log",
+ "talk2me-core",
 ]
 
 [[package]]
