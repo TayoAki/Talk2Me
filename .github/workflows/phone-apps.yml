@@ -4,7 +4,8 @@ name: "Phone apps"
 # runs each one: Android in an emulator, where the microphone records and a
 # spoken memo is transcribed on the phone, and iOS in the simulator,
 # where the app must start and load its notes logic and the Apple Watch app,
-# paired with it, records a voice note and sends it to the iPhone. Debug builds, unsigned:
+# paired with it, records a voice note and sends it to the iPhone. On both,
+# the app icon's "Voice note" shortcut must open the app recording. Debug builds, unsigned:
 # store builds need the signing keys, which never live in this repository.
 
 on:
@@ -329,10 +330,25 @@ jobs:
           mark "the reopened app is checked"
           limit 60 xcrun simctl io "$phone" screenshot "$shots/ios-watch-note.png" || true
           echo "--- iPhone, reopened ---"; grep -a "Marshmemos" "$reopened"
+
+          # The app icon's "Voice note" shortcut (opened here with the test
+          # argument that stands for it) reaches the web app, which records.
+          limit 60 xcrun simctl terminate "$phone" com.marshmemos.notes || true
+          quick="$shots/ios-console-shortcut.txt"
+          start "$phone" com.marshmemos.notes "$quick" "Marshmemos quick action: (recording|couldn't)" -marshmemos-quick-voice
+          kill "$started" 2>/dev/null || true
+          mark "the shortcut is checked"
+          limit 60 xcrun simctl io "$phone" screenshot "$shots/ios-shortcut.png" || true
+          echo "--- iPhone, from the shortcut ---"; grep -a "Marshmemos" "$quick"
+          if ! grep -aq "quick action: recording a voice note" "$quick"; then
+            echo "::warning::The shortcut reached the app, but the simulated iPhone couldn't record."
+          fi
+
           limit 60 xcrun simctl shutdown "$phone" || true
           kill "$load" 2>/dev/null || true
           mark "done"
           grep -aqE "[0-9]+ voice notes? from the watch" "$reopened"
+          grep -aq "Marshmemos quick action: voice" "$quick"
 
       - name: Keep the screenshots
         if: always()

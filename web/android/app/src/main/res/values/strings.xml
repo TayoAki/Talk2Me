@@ -4,4 +4,5 @@
     <string name="title_activity_main">Marshmemos</string>
     <string name="package_name">com.marshmemos.notes</string>
     <string name="custom_url_scheme">com.marshmemos.notes</string>
+    <string name="shortcut_voice">Voice note</string>
 </resources>

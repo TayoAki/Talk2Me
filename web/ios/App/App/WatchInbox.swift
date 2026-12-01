@@ -119,9 +119,10 @@ public class WatchInboxPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-/// The app's web view, with Marshmemos' own plugin registered.
+/// The app's web view, with Marshmemos' own plugins registered.
 class ViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(WatchInboxPlugin())
+        bridge?.registerPluginInstance(QuickActionsPlugin())
     }
 }

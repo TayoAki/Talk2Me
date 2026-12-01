@@ -9,7 +9,20 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Voice notes recorded on the Apple Watch arrive here.
         WatchInbox.shared.start()
+        if let item = launchOptions?[.shortcutItem] as? UIApplicationShortcutItem {
+            QuickAction.open(item.type)
+        }
+        // CI opens the app as if from the icon's "Voice note" shortcut.
+        if ProcessInfo.processInfo.arguments.contains("-marshmemos-quick-voice") {
+            QuickAction.open("com.marshmemos.notes.voice")
+        }
         return true
+    }
+
+    // The icon's shortcut, while the app is already running.
+    func application(_ application: UIApplication, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
+        QuickAction.open(shortcutItem.type)
+        completionHandler(true)
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
@@ -47,4 +60,53 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
+}
+
+/// The app icon's shortcut (long-press it on the home screen; Info.plist lists
+/// them): the one the app was opened with waits here until the web code takes
+/// it with `QuickActions.take()`.
+enum QuickAction {
+    static let arrived = Notification.Name("MarshmemosQuickAction")
+    private(set) static var pending: String?
+
+    static func open(_ type: String) {
+        DispatchQueue.main.async {
+            // "com.marshmemos.notes.voice" is "voice".
+            pending = type.components(separatedBy: ".").last
+            NotificationCenter.default.post(name: arrived, object: nil)
+        }
+    }
+
+    static func take() -> String? {
+        let action = pending
+        pending = nil
+        return action
+    }
+}
+
+@objc(QuickActionsPlugin)
+public class QuickActionsPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "QuickActionsPlugin"
+    public let jsName = "QuickActions"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "take", returnType: CAPPluginReturnPromise),
+    ]
+
+    override public func load() {
+        NotificationCenter.default.addObserver(
+            forName: QuickAction.arrived, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.notifyListeners("action", data: [:])
+        }
+    }
+
+    @objc func take(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let action = QuickAction.take() {
+                call.resolve(["action": action])
+            } else {
+                call.resolve()
+            }
+        }
+    }
 }

@@ -200,6 +200,18 @@ const germanTranscript = await page
   .then(() => page.locator("[data-transcript]").innerText());
 console.log(`German memo (heard ${heard.join(", ")}): ${germanTranscript.slice(0, 160)}`);
 
+// The installed app's "Voice note" shortcut (manifest.webmanifest) opens it recording.
+await page.goto(`${base}/?models=/models/&start=voice`);
+const fromShortcut = await page
+  .getByText("Recording a voice note")
+  .waitFor({ timeout: 20_000 })
+  .then(
+    () => true,
+    () => false,
+  );
+const shortcutUrl = page.url();
+if (fromShortcut) await page.getByRole("button", { name: /Discard/ }).click();
+
 await report(browser, [
   [
     `pausing holds the timer (${pausedAt}, ${stillAt}, then ${resumedAt})`,
@@ -222,6 +234,10 @@ await report(browser, [
   [
     `a German memo is transcribed in German, unasked (heard ${heard.join(", ") || "nothing"})`,
     heard.includes("de") && /dienstag|dachdecker|wohnung/i.test(germanTranscript),
+  ],
+  [
+    "the Voice note shortcut opens the app recording, once",
+    fromShortcut && !shortcutUrl.includes("start="),
   ],
   ["transcript mentions the roofing company", /roof/i.test(transcript)],
   ["notes mention Tuesday", /tuesday/i.test(notes)],

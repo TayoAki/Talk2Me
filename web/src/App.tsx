@@ -17,6 +17,7 @@ import { canRecordTabAudio, Recording } from "./lib/audio";
 import type { NoteTemplate } from "./lib/core";
 import { loadLlm, saveLlm, type LlmSettings } from "./lib/llm";
 import { createNote, importNoteFiles } from "./lib/pipeline";
+import { onQuickAction } from "./lib/quick";
 import { AUTO, LANGUAGES, languageName, loadLanguage, saveLanguage } from "./lib/language";
 import { listNotes, subscribe, type Note } from "./lib/store";
 import { NoteView } from "./note/NoteView";
@@ -102,10 +103,32 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
     try {
       setKind(meeting ? "meeting" : "voice");
       setRecording(await Recording.start(meeting));
+      return true;
     } catch (e) {
       setError(`Couldn't start recording: ${(e as Error).message}`);
+      return false;
     }
   };
+
+  // The app icon's "Voice note" shortcut opens the app recording.
+  const recordingRef = useRef(recording);
+  recordingRef.current = recording;
+  const startRef = useRef(start);
+  startRef.current = start;
+  useEffect(
+    () =>
+      onQuickAction(() => {
+        if (recordingRef.current) return;
+        void startRef
+          .current(false)
+          .then((ok) =>
+            console.info(
+              `Marshmemos quick action: ${ok ? "recording a voice note" : "couldn't record"}`,
+            ),
+          );
+      }),
+    [],
+  );
 
   const stop = async () => {
     if (!recording) return;

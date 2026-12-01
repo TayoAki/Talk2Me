@@ -120,6 +120,9 @@ export class Recording {
       warning = `the microphone isn't available (${(e as Error).message})`;
     }
     const context = new AudioContext();
+    // Started from the app icon's shortcut, there's been no tap yet, and a
+    // browser holds a new audio context until there is.
+    void context.resume().catch(() => {});
     return new Recording(
       context,
       micStream ? new Track(micStream, context) : null,

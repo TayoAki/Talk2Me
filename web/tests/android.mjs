@@ -129,12 +129,30 @@ console.log(
 );
 await device.screenshot({ path: `${shots}/android-note.png` });
 
+// The app icon's "Voice note" shortcut: Android lists it for the app, and
+// opening it starts a recording in the open app.
+const shortcuts = (await device.shell("dumpsys shortcut")).toString();
+const listed = new RegExp(`${app}[\\s\\S]*?voice`).test(shortcuts);
+await device.shell(`am start -n ${app}/.MainActivity -a ${app}.VOICE_NOTE`);
+if (page.isClosed()) page = await open();
+const fromShortcut = await page
+  .getByText("Recording a voice note")
+  .waitFor({ timeout: 30_000 })
+  .then(
+    () => true,
+    () => false,
+  );
+await device.screenshot({ path: `${shots}/android-shortcut.png` });
+if (fromShortcut) await page.getByRole("button", { name: /Discard/ }).click();
+
 const checks = [
   ["the app starts", true],
   ["its notes logic and store loaded", /notes logic ok/.test(ready)],
   ["meeting mode points phones to a computer", meetingHint > 0],
   ["the microphone opens and records", recorded],
   ["the phone transcribed the memo itself", /roof/i.test(transcript)],
+  ["the app icon offers a Voice note shortcut", listed],
+  ["the Voice note shortcut starts a recording", fromShortcut],
 ];
 if (reopened)
   console.log(`note: the app was reopened ${reopened} time(s) before the memo was transcribed`);
