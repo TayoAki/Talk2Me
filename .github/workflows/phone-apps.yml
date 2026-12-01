@@ -123,6 +123,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Run it on an emulated phone
+        timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -190,6 +191,7 @@ jobs:
           SwitchAudioSource -c -t input
 
       - name: Run it on a simulated iPhone and Apple Watch
+        timeout-minutes: 20
         run: |
           shots="$RUNNER_TEMP/shots"
           mkdir -p "$shots"
@@ -246,6 +248,7 @@ jobs:
 
           # The iPhone side on its own, as if a recording had arrived while the
           # app was closed: it becomes a voice note when the app opens.
+          echo "--- the iPhone's watch inbox, on its own ---"
           inbox="$(xcrun simctl get_app_container "$phone" com.marshmemos.notes data)/Library/Application Support/WatchInbox"
           mkdir -p "$inbox"
           say -o "$RUNNER_TEMP/memo.aiff" "Note to self. Call the roofing company on Tuesday."
