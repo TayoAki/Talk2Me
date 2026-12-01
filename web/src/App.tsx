@@ -4,6 +4,8 @@ import {
   FileUp,
   FolderOpen,
   Mic,
+  Pause,
+  Play,
   Settings as SettingsIcon,
   Square,
   Users,
@@ -31,14 +33,31 @@ const useNotes = () => {
   return notes;
 };
 
-function Meter({ label, level }: { label: string; level: number }) {
-  const db = 20 * Math.log10(Math.max(level, 1e-4));
-  const pct = Math.min(100, Math.max(0, ((db + 60) / 60) * 100));
+/** How many level readings a waveform shows: the last 8 seconds. */
+const WAVE_BARS = 40;
+
+/** The last few seconds of a track's level, as bars, so you can see it hearing you. */
+function Waveform({ label, levels, paused }: { label: string; levels: number[]; paused: boolean }) {
+  const heights = [...Array(Math.max(0, WAVE_BARS - levels.length)).fill(0), ...levels].map(
+    (level) => {
+      const db = 20 * Math.log10(Math.max(level, 1e-4));
+      return Math.min(100, Math.max(6, ((db + 60) / 60) * 100));
+    },
+  );
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3" data-level>
       <span className="w-14 text-xs text-ink-3">{label}</span>
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-line">
-        <div className="h-full rounded-full bg-logo-primary" style={{ width: `${pct}%` }} />
+      <div
+        className={`flex h-8 flex-1 items-center gap-0.5 ${paused ? "opacity-40" : ""}`}
+        aria-hidden="true"
+      >
+        {heights.map((h, i) => (
+          <span
+            key={i}
+            className="flex-1 rounded-full bg-logo-primary"
+            style={{ height: `${h}%` }}
+          />
+        ))}
       </div>
     </div>
   );
@@ -57,9 +76,22 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  // The waveforms' history, one reading per tick while recording.
+  const history = useRef<{ me: number[]; others: number[] }>({ me: [], others: [] });
   useEffect(() => {
     if (!recording) return;
-    const timer = setInterval(() => tick((n) => n + 1), 200);
+    history.current = { me: [], others: [] };
+    const timer = setInterval(() => {
+      if (!recording.paused) {
+        const now = recording.levels();
+        for (const track of ["me", "others"] as const) {
+          const level = now[track];
+          if (level !== null)
+            history.current[track] = [...history.current[track], level].slice(-WAVE_BARS);
+        }
+      }
+      tick((n) => n + 1);
+    }, 200);
     return () => clearInterval(timer);
   }, [recording]);
 
@@ -95,20 +127,48 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
       <section className="space-y-3 rounded-xl border border-logo-primary/50 bg-logo-primary/5 p-4">
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-2 text-sm font-medium">
-            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
-            {kind === "meeting" ? "Recording a meeting" : "Recording a voice note"}
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${recording.paused ? "bg-ink-3" : "animate-pulse bg-red-500"}`}
+            />
+            {recording.paused
+              ? "Paused"
+              : kind === "meeting"
+                ? "Recording a meeting"
+                : "Recording a voice note"}
           </span>
           <span className="font-mono text-lg tabular-nums">{fmt(recording.elapsedMs())}</span>
         </div>
-        {levels.me !== null && <Meter label="You" level={levels.me} />}
-        {levels.others !== null && <Meter label="Others" level={levels.others} />}
+        {levels.me !== null && (
+          <Waveform label="You" levels={history.current.me} paused={recording.paused} />
+        )}
+        {levels.others !== null && (
+          <Waveform label="Others" levels={history.current.others} paused={recording.paused} />
+        )}
         {recording.warning && <p className="text-xs text-warning">{recording.warning}</p>}
-        <div className="flex gap-2">
-          <button className={primary} onClick={stop}>
+        <div className="grid grid-cols-2 gap-2">
+          <button className={`${primary} col-span-2 justify-center`} onClick={stop}>
             <Square size={14} /> Stop and write notes
           </button>
           <button
-            className={secondary}
+            className={`${secondary} justify-center`}
+            onClick={() => {
+              if (recording.paused) recording.resume();
+              else recording.pause();
+              tick((n) => n + 1);
+            }}
+          >
+            {recording.paused ? (
+              <>
+                <Play size={14} /> Resume
+              </>
+            ) : (
+              <>
+                <Pause size={14} /> Pause
+              </>
+            )}
+          </button>
+          <button
+            className={`${secondary} justify-center`}
             onClick={() => {
               recording.discard();
               setRecording(null);
@@ -136,34 +196,39 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
             Think out loud and get a clean written note.
           </span>
         </button>
-        <button
-          className="rounded-xl border border-line-strong p-4 text-start hover:border-logo-primary hover:bg-logo-primary/5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          onClick={() => start(true)}
-          disabled={!canRecordTabAudio()}
-          title={canRecordTabAudio() ? undefined : "Needs Chrome or Edge on a computer"}
+        <div
+          className={`rounded-xl border border-line-strong ${canRecordTabAudio() ? "hover:border-logo-primary hover:bg-logo-primary/5" : "opacity-50"}`}
         >
-          <span className="flex items-center gap-2 font-medium">
-            <Users size={16} className="text-logo-primary" /> Meeting notes
-          </span>
-          <span className="mt-1 block text-xs text-ink-3">
-            {canRecordTabAudio()
-              ? "Share the meeting's tab with its audio, plus your microphone. No bot joins."
-              : "Needs Chrome or Edge on a computer. Here, record the room as a voice note."}
-          </span>
-        </button>
+          <button
+            className="block w-full cursor-pointer p-4 pb-2 text-start disabled:cursor-not-allowed"
+            onClick={() => start(true)}
+            disabled={!canRecordTabAudio()}
+            title={canRecordTabAudio() ? undefined : "Needs Chrome or Edge on a computer"}
+          >
+            <span className="flex items-center gap-2 font-medium">
+              <Users size={16} className="text-logo-primary" /> Meeting notes
+            </span>
+            <span className="mt-1 block text-xs text-ink-3">
+              {canRecordTabAudio()
+                ? "Share the meeting's tab with its audio, plus your microphone. No bot joins."
+                : "Needs Chrome or Edge on a computer. Here, record the room as a voice note."}
+            </span>
+          </button>
+          <label className="flex items-center gap-2 px-4 pb-4 text-xs text-ink-3">
+            Write meetings up as
+            <select
+              className="rounded-md border border-line-strong bg-transparent px-2 py-1 text-text"
+              value={template}
+              disabled={!canRecordTabAudio()}
+              onChange={(e) => setTemplate(e.target.value as NoteTemplate)}
+            >
+              <option value="standard">Notes</option>
+              <option value="board_minutes">Board minutes</option>
+            </select>
+          </label>
+        </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3">
-        <span className="flex items-center gap-2">
-          Write meetings up as
-          <select
-            className="rounded-md border border-line-strong bg-transparent px-2 py-1 text-text"
-            value={template}
-            onChange={(e) => setTemplate(e.target.value as NoteTemplate)}
-          >
-            <option value="standard">Notes</option>
-            <option value="board_minutes">Board minutes</option>
-          </select>
-        </span>
         <button className={`${secondary} text-xs`} onClick={() => fileInput.current?.click()}>
           <FileUp size={14} /> Import a recording
         </button>

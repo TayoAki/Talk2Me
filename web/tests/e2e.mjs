@@ -20,8 +20,18 @@ const { browser, page, thirdParty } = await launch({ fakeMicrophone: speech });
 await page.goto(`${base}/?models=/models/`);
 await page.getByRole("button", { name: /Voice note/ }).click();
 await page.getByText("Recording a voice note").waitFor();
-await page.waitForTimeout(11_000);
+await page.waitForTimeout(10_500);
 await page.screenshot({ path: `${shots}/web-recording.png` });
+// Pausing holds the timer still; resuming carries on.
+const timer = page.locator("section span.font-mono");
+await page.getByRole("button", { name: "Pause" }).click();
+const pausedAt = await timer.innerText();
+await page.waitForTimeout(1_500);
+const stillAt = await timer.innerText();
+const saysPaused = await page.getByText("Paused", { exact: true }).isVisible();
+await page.getByRole("button", { name: "Resume" }).click();
+await page.waitForTimeout(1_200);
+const resumedAt = await timer.innerText();
 await page.getByRole("button", { name: /Stop and write notes/ }).click();
 
 const { notes, transcript } = await waitForNote(page, shots, "web-note");
@@ -120,6 +130,10 @@ const back = await download(page);
 console.log(`opened: ${opened} | again: ${again}\n--- saved back as ${back.name} ---`);
 
 await report(browser, [
+  [
+    `pausing holds the timer (${pausedAt}, ${stillAt}, then ${resumedAt})`,
+    saysPaused && pausedAt === stillAt && resumedAt !== stillAt,
+  ],
   ["study cards made and flipped", /Question/.test(question) && /Answer/.test(answer)],
   ["a quiz answer is marked", quizMarked > 0],
   ["a question about the note is answered", asked.trim().length > 0],

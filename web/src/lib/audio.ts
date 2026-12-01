@@ -76,6 +76,9 @@ export interface Recorded {
 /** A recording in progress: the microphone, and for a meeting the shared tab. */
 export class Recording {
   private readonly started = performance.now();
+  /** Time spent paused so far, and when the current pause began. */
+  private pausedMs = 0;
+  private pausedAt: number | null = null;
 
   private constructor(
     private readonly context: AudioContext,
@@ -125,8 +128,32 @@ export class Recording {
     );
   }
 
+  /** How long it has recorded, leaving out pauses. */
   elapsedMs() {
-    return performance.now() - this.started;
+    const now = this.pausedAt ?? performance.now();
+    return now - this.started - this.pausedMs;
+  }
+
+  get paused() {
+    return this.pausedAt !== null;
+  }
+
+  /** Stops taking sound in, keeping what's recorded, until `resume`. */
+  pause() {
+    if (this.pausedAt !== null) return;
+    this.pausedAt = performance.now();
+    for (const track of [this.mic, this.tab]) {
+      if (track?.recorder.state === "recording") track.recorder.pause();
+    }
+  }
+
+  resume() {
+    if (this.pausedAt === null) return;
+    this.pausedMs += performance.now() - this.pausedAt;
+    this.pausedAt = null;
+    for (const track of [this.mic, this.tab]) {
+      if (track?.recorder.state === "paused") track.recorder.resume();
+    }
   }
 
   levels() {
