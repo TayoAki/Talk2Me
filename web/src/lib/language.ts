@@ -9,16 +9,18 @@ export const LANGUAGES = (
 
 const LANGUAGE_KEY = "marshmemos-web.language";
 
-/** The spoken language: the saved choice, else this browser's if Whisper knows it. */
+/** The setting that has Whisper tell the language from each recording. */
+export const AUTO = "auto";
+
+/** The spoken language: the saved choice, else told from each recording. */
 export const loadLanguage = (): string => {
   try {
     const saved = localStorage.getItem(LANGUAGE_KEY);
-    if (saved && LANGUAGES.includes(saved)) return saved;
+    if (saved && (saved === AUTO || LANGUAGES.includes(saved))) return saved;
   } catch {
-    // Storage can be blocked; fall back to the browser's language.
+    // Storage can be blocked; detect it instead.
   }
-  const browser = navigator.language.split("-")[0].toLowerCase();
-  return LANGUAGES.includes(browser) ? browser : "en";
+  return AUTO;
 };
 
 export const saveLanguage = (code: string) => {

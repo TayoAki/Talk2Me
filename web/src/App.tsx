@@ -17,7 +17,7 @@ import { canRecordTabAudio, Recording } from "./lib/audio";
 import type { NoteTemplate } from "./lib/core";
 import { loadLlm, saveLlm, type LlmSettings } from "./lib/llm";
 import { createNote, importNoteFiles } from "./lib/pipeline";
-import { LANGUAGES, languageName, loadLanguage, saveLanguage } from "./lib/language";
+import { AUTO, LANGUAGES, languageName, loadLanguage, saveLanguage } from "./lib/language";
 import { listNotes, subscribe, type Note } from "./lib/store";
 import { NoteView } from "./note/NoteView";
 import { dayGroup, fmt, primary, secondary, whenInGroup } from "./ui";
@@ -488,6 +488,7 @@ function Settings({ onClose }: { onClose: () => void }) {
           value={language}
           onChange={(e) => setLanguage(e.target.value)}
         >
+          <option value={AUTO}>Detect it from each recording</option>
           {languages.map((l) => (
             <option key={l.code} value={l.code}>
               {l.name}

@@ -5,18 +5,25 @@
 // Needs the app served on :5174 (`bun run dev`, or `bun run build` and
 // `bunx vite preview`) with MARSHMEMOS_TEST_LLM set to an OpenAI-compatible
 // server and the Whisper files in public/models (see web/README.md):
-//   node tests/e2e.mjs memo.wav [screenshot-dir]
-// The memo should ask to call the roofing company on Tuesday.
-import { writeFileSync } from "node:fs";
+//   node tests/e2e.mjs memo.wav screenshot-dir memo-de.wav
+// The memo should ask to call the roofing company on Tuesday; memo-de.wav is
+// the same note in German.
+import { readFileSync, writeFileSync } from "node:fs";
 import { base, download, launch, report, waitForNote } from "./helpers.mjs";
 
-const [speech, shots = "."] = process.argv.slice(2);
-if (!speech) {
-  console.error("usage: node tests/e2e.mjs memo.wav [screenshot-dir]");
+const [speech, shots = ".", german] = process.argv.slice(2);
+if (!speech || !german) {
+  console.error("usage: node tests/e2e.mjs memo.wav screenshot-dir memo-de.wav");
   process.exit(2);
 }
 
 const { browser, page, thirdParty } = await launch({ fakeMicrophone: speech });
+// The language each recording was heard in (the setting is left on automatic).
+const heard = [];
+page.on("console", (m) => {
+  const said = /Marshmemos heard (\w+)/.exec(m.text());
+  if (said) heard.push(said[1]);
+});
 await page.goto(`${base}/?models=/models/`);
 await page.getByRole("button", { name: /Voice note/ }).click();
 await page.getByText("Recording a voice note").waitFor();
@@ -177,6 +184,22 @@ const resumed = await page.evaluate(
 );
 console.log(`resumed: ${resumed.status} | ${(resumed.transcript ?? "").slice(0, 80)}`);
 
+// A German memo, imported with the language setting left on automatic, is
+// transcribed in German.
+await page.locator('input[type="file"][accept^="audio"]').setInputFiles({
+  name: "memo-de.wav",
+  mimeType: "audio/wav",
+  buffer: readFileSync(german),
+});
+await page.getByRole("button", { name: "Transcript", exact: true }).click();
+const germanTranscript = await page
+  .locator("[data-transcript]")
+  .filter({ hasText: /\w{4}/ })
+  .first()
+  .waitFor({ timeout: 300_000 })
+  .then(() => page.locator("[data-transcript]").innerText());
+console.log(`German memo (heard ${heard.join(", ")}): ${germanTranscript.slice(0, 160)}`);
+
 await report(browser, [
   [
     `pausing holds the timer (${pausedAt}, ${stillAt}, then ${resumedAt})`,
@@ -194,6 +217,11 @@ await report(browser, [
   [
     "a note left processing is finished when the app opens again",
     resumed.status === "ready" && /roof/i.test(resumed.transcript) && resumed.body.length > 0,
+  ],
+  [`the English memo was heard as English (${heard[0] ?? "nothing"})`, heard[0] === "en"],
+  [
+    `a German memo is transcribed in German, unasked (heard ${heard.join(", ") || "nothing"})`,
+    heard.includes("de") && /dienstag|dachdecker|wohnung/i.test(germanTranscript),
   ],
   ["transcript mentions the roofing company", /roof/i.test(transcript)],
   ["notes mention Tuesday", /tuesday/i.test(notes)],

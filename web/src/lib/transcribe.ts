@@ -1,9 +1,14 @@
 // Speech to text in the browser with Whisper (transformers.js): the audio
 // never leaves the device. The model downloads once (about 80 MB) and is
 // cached for offline use.
-import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from "@huggingface/transformers";
+import {
+  env,
+  pipeline,
+  Tensor,
+  type AutomaticSpeechRecognitionPipeline,
+} from "@huggingface/transformers";
 import { core } from "./core";
-import { loadLanguage } from "./language";
+import { AUTO, loadLanguage } from "./language";
 // onnxruntime-web doesn't export its dist folder, so import the file by path.
 import ortWasm from "../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm?url";
 
@@ -69,6 +74,38 @@ const load = (onProgress?: LoadProgress) => {
   return asr;
 };
 
+/**
+ * The language Whisper hears in up to 30 seconds of speech: of its language
+ * tokens, the one it rates likeliest straight after the start token, as it
+ * does before transcribing. transformers.js doesn't do this itself; it
+ * assumes English when no language is given.
+ */
+async function detectLanguage(asr: AutomaticSpeechRecognitionPipeline, audio: Float32Array) {
+  const config = asr.model.generation_config as unknown as {
+    decoder_start_token_id: number;
+    lang_to_id: Record<string, number>;
+  };
+  const { input_features } = await asr.processor(audio);
+  const start = new Tensor(
+    "int64",
+    BigInt64Array.from([BigInt(config.decoder_start_token_id)]),
+    [1, 1],
+  );
+  const { logits } = (await asr.model({ input_features, decoder_input_ids: start })) as {
+    logits: Tensor;
+  };
+  const scores = logits.data as Float32Array;
+  let best = "en";
+  let bestScore = -Infinity;
+  for (const [token, id] of Object.entries(config.lang_to_id)) {
+    if (scores[id] > bestScore) {
+      bestScore = scores[id];
+      best = token.slice(2, -2); // "<|de|>" is German
+    }
+  }
+  return best;
+}
+
 /** Loads the model ahead of time, reporting download progress. */
 export const preload = (onProgress?: LoadProgress) => load(onProgress).then(() => undefined);
 
@@ -84,7 +121,13 @@ export async function transcribe(
   const windows = (await core()).speechWindows(samples);
   if (windows.length === 0) return [];
   const model = await load(progress.onDownload);
-  const language = loadLanguage();
+  let language = loadLanguage();
+  if (language === AUTO) {
+    // Told from the longest of the first few stretches of speech.
+    const [start, end] = windows.slice(0, 5).reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a));
+    language = await detectLanguage(model, samples.subarray(start, end));
+    console.info(`Marshmemos heard ${language}`);
+  }
   const total = windows.reduce((sum, [start, end]) => sum + end - start, 0);
   let done = 0;
   const chunks: Chunk[] = [];
