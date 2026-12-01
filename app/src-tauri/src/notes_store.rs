@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::{Path, PathBuf};
 use talk2me_core::mcp::{NoteFilter, NoteSource};
-use talk2me_core::notes::{NoteExport, NoteKind, NoteTemplate, Speaker};
+use talk2me_core::notes::{NoteExport, NoteKind, NoteTemplate, Speaker, WebNote};
 
 static MIGRATIONS: &[M] = &[
     M::up(
@@ -134,6 +134,18 @@ pub struct NoteQuery {
     pub tag: Option<String>,
     pub kind: Option<NoteKind>,
     pub limit: Option<u32>,
+}
+
+/// Tags as the app keeps them: cleaned up, without repeats.
+fn clean_tags(tags: &[String]) -> Vec<String> {
+    tags.iter()
+        .filter_map(|t| talk2me_core::notes::normalize_tag(t))
+        .fold(Vec::new(), |mut acc, t| {
+            if !acc.contains(&t) {
+                acc.push(t);
+            }
+            acc
+        })
 }
 
 pub struct NotesStore {
@@ -370,17 +382,45 @@ impl NotesStore {
         Ok(())
     }
 
+    /// A finished note made in Talk2Me Web, kept with the time it was made.
+    pub fn insert_web_note(&self, note: &WebNote) -> Result<Note> {
+        let folder = format!("{}-{}-web", note.created_at, kind_str(note.kind));
+        std::fs::create_dir_all(self.folder(&folder))?;
+        let conn = self.conn()?;
+        conn.execute(
+            "INSERT INTO notes (kind, created_at, duration_ms, title, body, transcript, tags, \
+             status, folder, template) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'ready', ?8, 'standard')",
+            params![
+                kind_str(note.kind),
+                note.created_at,
+                note.duration_secs.saturating_mul(1000) as i64,
+                note.title.trim(),
+                note.body,
+                note.transcript,
+                serde_json::to_string(&clean_tags(&note.tags))?,
+                folder
+            ],
+        )?;
+        let id = conn.last_insert_rowid();
+        self.get(id)?.ok_or_else(|| anyhow!("note {id} vanished"))
+    }
+
+    /// The note made in the same second with the same transcript: a web note
+    /// that was already brought in, saved into the folder again.
+    pub fn find_same(&self, created_at: i64, transcript: &str) -> Result<Option<i64>> {
+        Ok(self
+            .conn()?
+            .query_row(
+                "SELECT id FROM notes WHERE created_at / 1000 = ?1 AND transcript = ?2 LIMIT 1",
+                params![created_at.div_euclid(1000), transcript],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
     /// The user's edits.
     pub fn update(&self, id: i64, title: &str, body: &str, tags: &[String]) -> Result<()> {
-        let tags: Vec<String> = tags
-            .iter()
-            .filter_map(|t| talk2me_core::notes::normalize_tag(t))
-            .fold(Vec::new(), |mut acc, t| {
-                if !acc.contains(&t) {
-                    acc.push(t);
-                }
-                acc
-            });
+        let tags = clean_tags(tags);
         let changed = self.conn()?.execute(
             "UPDATE notes SET title = ?2, body = ?3, tags = ?4 WHERE id = ?1",
             params![id, title.trim(), body, serde_json::to_string(&tags)?],

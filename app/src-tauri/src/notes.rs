@@ -201,6 +201,10 @@ impl NotesManager {
         let mut sizes: std::collections::HashMap<PathBuf, u64> = Default::default();
         loop {
             if let Some(folder) = self.sync_folder() {
+                for id in import_web_notes(&self.store, &folder) {
+                    info!("Note {id} came in from Talk2Me Web");
+                    self.saved(id);
+                }
                 for id in apply_folder_edits(&self.store, &folder) {
                     info!("Note {id} was edited in the sync folder");
                     self.saved(id);
@@ -827,6 +831,45 @@ fn apply_folder_edits(store: &NotesStore, folder: &Path) -> Vec<i64> {
     changed
 }
 
+/// Takes in notes that Talk2Me Web saved into `folder`: each becomes a note
+/// here (or updates the one it already became) and its file is removed, since
+/// the app then writes the note's own file. Returns the ids that changed.
+fn import_web_notes(store: &NotesStore, folder: &Path) -> Vec<i64> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut changed = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("md") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Some(web) = notes::parse_web_markdown(&text) else {
+            continue;
+        };
+        let id = match store.find_same(web.created_at, &web.transcript) {
+            Ok(Some(id)) => store
+                .update(id, &web.title, &web.body, &web.tags)
+                .map(|()| id),
+            Ok(None) => store.insert_web_note(&web).map(|note| note.id),
+            Err(e) => Err(e),
+        };
+        match id {
+            Ok(id) => {
+                if let Err(e) = std::fs::remove_file(&path) {
+                    warn!("Couldn't remove {}: {e}", path.display());
+                }
+                changed.push(id);
+            }
+            Err(e) => warn!("Couldn't take in {}: {e}", path.display()),
+        }
+    }
+    changed
+}
+
 fn ensure_inbox(inbox: &Path) {
     for dir in [inbox.to_path_buf(), inbox.join(INBOX_MEETINGS)] {
         if let Err(e) = std::fs::create_dir_all(&dir) {
@@ -1113,6 +1156,63 @@ mod tests {
         // Applied once; the next look finds nothing new.
         write_synced(&folder, &edited).unwrap();
         assert!(apply_folder_edits(&store, &folder).is_empty());
+        let _ = std::fs::remove_dir_all(&data);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn notes_saved_from_talk2me_web_are_taken_in_once() {
+        let data = temp("web-notes");
+        let folder = temp("web-folder");
+        let store = NotesStore::open(&data).unwrap();
+        // What Talk2Me Web's Download writes: the desktop format with a web id.
+        let web = notes::NoteExport {
+            id: 1,
+            kind: NoteKind::Voice,
+            title: "Roof leak".into(),
+            created_at: 1_796_111_702_000,
+            duration_secs: 11,
+            tags: vec!["unit-12".into()],
+            notes: "## Action items\n- [ ] Call the roofer on Tuesday".into(),
+            transcript: "Call the roofing company on Tuesday.".into(),
+        };
+        let file = folder.join(notes::sync_file_name(&web).replace("(1).md", "(w1).md"));
+        let markdown =
+            notes::to_synced_markdown(&web).replace("\ntalk2me_id: ", "\ntalk2me_web_id: ");
+        std::fs::write(&file, &markdown).unwrap();
+
+        let ids = import_web_notes(&store, &folder);
+        assert_eq!(ids.len(), 1);
+        let note = store.get(ids[0]).unwrap().unwrap();
+        assert_eq!(note.title, "Roof leak");
+        assert_eq!(note.created_at, 1_796_111_702_000);
+        assert_eq!(note.kind, NoteKind::Voice);
+        assert_eq!(note.status, NoteStatus::Ready);
+        assert_eq!(note.tags, vec!["unit-12"]);
+        assert_eq!(
+            note.body,
+            "## Action items\n- [ ] Call the roofer on Tuesday"
+        );
+        assert_eq!(note.transcript, "Call the roofing company on Tuesday.");
+        assert!(!file.exists(), "the web file gives way to the app's own");
+        assert!(import_web_notes(&store, &folder).is_empty());
+
+        // Saved from the browser again after an edit: the same note, updated.
+        std::fs::write(
+            &file,
+            markdown.replace("# Roof leak", "# Roof leak, unit 12"),
+        )
+        .unwrap();
+        assert_eq!(import_web_notes(&store, &folder), ids);
+        assert_eq!(
+            store.get(ids[0]).unwrap().unwrap().title,
+            "Roof leak, unit 12"
+        );
+        assert_eq!(store.list(&Default::default()).unwrap().len(), 1);
+
+        // The app's own files are not web notes.
+        write_synced(&folder, &store.get(ids[0]).unwrap().unwrap()).unwrap();
+        assert!(import_web_notes(&store, &folder).is_empty());
         let _ = std::fs::remove_dir_all(&data);
         let _ = std::fs::remove_dir_all(&folder);
     }

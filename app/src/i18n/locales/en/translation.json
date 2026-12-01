@@ -1252,7 +1252,7 @@
         "webhookFailed": "Webhook error: {{error}}",
         "sync": "Save Notes to a Folder",
         "syncDescription": "Every note is saved as a Markdown file in a folder you choose. Pick one in iCloud Drive, Dropbox, Google Drive or OneDrive to read and edit your notes on your phone or the web: edits to a note's title, tags or notes come back into Talk2Me.",
-        "syncInbox": "Record on your phone: save a voice memo to the folder's Inbox (or Inbox/Meetings for a meeting) and Talk2Me turns it into a note while this computer is on.",
+        "syncInbox": "Record on your phone: save a voice memo to the folder's Inbox (or Inbox/Meetings for a meeting) and Talk2Me turns it into a note while this computer is on. Notes made in Talk2Me Web and saved to this folder become notes here too.",
         "syncChoose": "Choose Folder",
         "syncNow": "Save All Now",
         "syncOff": "Stop",

@@ -1110,29 +1110,70 @@ pub struct SyncedNote {
     pub body: String,
 }
 
-/// Reads a file written by [`to_synced_markdown`], keeping the user's edits
-/// to the title (the `# ` heading wins over the front matter, since that's
-/// what people see), the tags and the notes. The transcript is the record of
-/// what was said and is never read back. `None` for any other file.
-pub fn parse_synced_markdown(text: &str) -> Option<SyncedNote> {
+/// A note made in Talk2Me Web and saved into the sync folder: it carries the
+/// browser's `talk2me_web_id` and has no desktop id yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebNote {
+    pub kind: NoteKind,
+    /// Milliseconds since the Unix epoch, to the second.
+    pub created_at: i64,
+    pub duration_secs: u64,
+    pub title: String,
+    pub tags: Vec<String>,
+    pub body: String,
+    pub transcript: String,
+}
+
+/// The parts of a note file written by [`to_synced_markdown`].
+struct NoteFile {
+    id: Option<i64>,
+    web_id: Option<i64>,
+    created: Option<i64>,
+    kind: Option<NoteKind>,
+    duration_minutes: Option<u64>,
+    title: String,
+    tags: Vec<String>,
+    body: String,
+    transcript: String,
+}
+
+fn read_note_file(text: &str) -> Option<NoteFile> {
     let text = text.replace("\r\n", "\n");
     let rest = text.strip_prefix("---\n")?;
     let end = rest.find("\n---")?;
     let (front, after) = rest.split_at(end);
     let after = after.trim_start_matches("\n---").trim_start_matches('-');
 
-    let mut id = None;
-    let mut title = String::new();
-    let mut tags = Vec::new();
+    let mut file = NoteFile {
+        id: None,
+        web_id: None,
+        created: None,
+        kind: None,
+        duration_minutes: None,
+        title: String::new(),
+        tags: Vec::new(),
+        body: String::new(),
+        transcript: String::new(),
+    };
     for line in front.lines() {
         let Some((key, value)) = line.split_once(':') else {
             continue;
         };
         let value = value.trim();
         match key.trim() {
-            "talk2me_id" => id = value.parse::<i64>().ok(),
+            "talk2me_id" => file.id = value.parse::<i64>().ok(),
+            "talk2me_web_id" => file.web_id = value.parse::<i64>().ok(),
+            "created" => file.created = crate::mcp::parse_iso_utc(value),
+            "kind" => {
+                file.kind = match value {
+                    "meeting" => Some(NoteKind::Meeting),
+                    "voice" => Some(NoteKind::Voice),
+                    _ => None,
+                }
+            }
+            "duration_minutes" => file.duration_minutes = value.parse().ok(),
             "title" => {
-                title = serde_json::from_str::<String>(value)
+                file.title = serde_json::from_str::<String>(value)
                     .unwrap_or_else(|_| value.trim_matches(['"', '\'']).to_string());
             }
             "tags" => {
@@ -1143,16 +1184,16 @@ pub fn parse_synced_markdown(text: &str) -> Option<SyncedNote> {
                         .map(|t| t.trim().trim_matches(['"', '\'']).to_string())
                         .collect()
                 });
-                tags = list.iter().filter_map(|t| normalize_tag(t)).collect();
+                file.tags = list.iter().filter_map(|t| normalize_tag(t)).collect();
             }
             _ => {}
         }
     }
-    let id = id?;
 
     let mut lines: Vec<&str> = after.lines().collect();
     // The notes end where the transcript starts.
     if let Some(at) = lines.iter().rposition(|l| l.trim() == "## Transcript") {
+        file.transcript = lines[at + 1..].join("\n").trim().to_string();
         lines.truncate(at);
     }
     let mut start = 0;
@@ -1161,7 +1202,7 @@ pub fn parse_synced_markdown(text: &str) -> Option<SyncedNote> {
     }
     if let Some(heading) = lines.get(start).and_then(|l| l.trim().strip_prefix("# ")) {
         if !heading.trim().is_empty() {
-            title = heading.trim().to_string();
+            file.title = heading.trim().to_string();
         }
         start += 1;
     }
@@ -1175,15 +1216,43 @@ pub fn parse_synced_markdown(text: &str) -> Option<SyncedNote> {
     {
         start += 1;
     }
-    let body = lines[start.min(lines.len())..]
+    file.body = lines[start.min(lines.len())..]
         .join("\n")
         .trim()
         .to_string();
+    Some(file)
+}
+
+/// Reads a file written by [`to_synced_markdown`], keeping the user's edits
+/// to the title (the `# ` heading wins over the front matter, since that's
+/// what people see), the tags and the notes. The transcript is the record of
+/// what was said and is never read back. `None` for any other file.
+pub fn parse_synced_markdown(text: &str) -> Option<SyncedNote> {
+    let file = read_note_file(text)?;
     Some(SyncedNote {
-        id,
-        title,
-        tags,
-        body,
+        id: file.id?,
+        title: file.title,
+        tags: file.tags,
+        body: file.body,
+    })
+}
+
+/// Reads a note that Talk2Me Web saved into the sync folder, so the desktop
+/// app can take it in. `None` for files the desktop app wrote itself and for
+/// anything else.
+pub fn parse_web_markdown(text: &str) -> Option<WebNote> {
+    let file = read_note_file(text)?;
+    if file.id.is_some() || file.web_id.is_none() {
+        return None;
+    }
+    Some(WebNote {
+        kind: file.kind?,
+        created_at: file.created?,
+        duration_secs: file.duration_minutes.unwrap_or(0) * 60,
+        title: file.title,
+        tags: file.tags,
+        body: file.body,
+        transcript: file.transcript,
     })
 }
 
@@ -1644,6 +1713,40 @@ mod tests {
         );
         assert!(parse_synced_markdown("# Just a note\nNo front matter").is_none());
         assert!(parse_synced_markdown("---\ntitle: x\n---\nNo id").is_none());
+    }
+
+    #[test]
+    fn reads_notes_saved_from_talk2me_web() {
+        let note = NoteExport {
+            id: 1,
+            kind: NoteKind::Voice,
+            title: "Roof leak".into(),
+            created_at: 1_796_109_302_000,
+            duration_secs: 11,
+            tags: vec!["unit-12".into()],
+            notes: "## Action items\n- [ ] Call the roofer".into(),
+            transcript: "Call the roofing company on Tuesday.\n\nAsk for a quote.".into(),
+        };
+        // Talk2Me Web writes the same file with its own kind of id.
+        let desktop = to_synced_markdown(&note);
+        let web = desktop.replace("\ntalk2me_id: ", "\ntalk2me_web_id: ");
+        assert_eq!(
+            parse_web_markdown(&web),
+            Some(WebNote {
+                kind: NoteKind::Voice,
+                created_at: 1_796_109_302_000,
+                duration_secs: 60,
+                title: "Roof leak".into(),
+                tags: vec!["unit-12".into()],
+                body: "## Action items\n- [ ] Call the roofer".into(),
+                transcript: "Call the roofing company on Tuesday.\n\nAsk for a quote.".into(),
+            })
+        );
+        // The desktop app's own files, and web files it can't place, aren't web notes.
+        assert!(parse_web_markdown(&desktop).is_none());
+        assert!(parse_synced_markdown(&web).is_none());
+        assert!(parse_web_markdown(&web.replace("kind: voice", "kind: memo")).is_none());
+        assert!(parse_web_markdown(&web.replace("created: ", "created: soon")).is_none());
     }
 
     #[test]

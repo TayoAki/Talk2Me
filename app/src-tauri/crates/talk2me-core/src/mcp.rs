@@ -102,6 +102,44 @@ pub fn iso_utc(ms: i64) -> String {
     )
 }
 
+/// Reads a time written by [`iso_utc`] ("2026-12-01T07:55:02Z") back into
+/// milliseconds since the Unix epoch.
+pub fn parse_iso_utc(text: &str) -> Option<i64> {
+    let text = text.trim().trim_matches(['"', '\'']);
+    let (date, time) = text.strip_suffix('Z')?.split_once('T')?;
+    let mut date_parts = date.splitn(3, '-').map(|p| p.parse::<i64>().ok());
+    let (year, month, day) = (
+        date_parts.next()??,
+        date_parts.next()??,
+        date_parts.next()??,
+    );
+    let mut time_parts = time
+        .splitn(3, ':')
+        .map(|p| p.split('.').next()?.parse::<i64>().ok());
+    let (hour, minute, second) = (
+        time_parts.next()??,
+        time_parts.next()??,
+        time_parts.next()??,
+    );
+    if !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 60
+    {
+        return None;
+    }
+    // Howard Hinnant's days-from-civil algorithm.
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(((days * 86_400) + hour * 3600 + minute * 60 + second) * 1000)
+}
+
 fn kind_name(kind: NoteKind) -> &'static str {
     match kind {
         NoteKind::Meeting => "meeting",
@@ -241,6 +279,25 @@ pub fn handle_line(source: &dyn NoteSource, line: &str, version: &str) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_back_utc_times() {
+        for ms in [
+            0,
+            951_782_400_000,
+            1_796_109_302_000,
+            -86_400_000,
+            4_107_542_399_000,
+        ] {
+            assert_eq!(parse_iso_utc(&iso_utc(ms)), Some(ms), "{}", iso_utc(ms));
+        }
+        assert_eq!(
+            parse_iso_utc("2026-12-01T07:55:02.123Z"),
+            Some(1_796_111_702_000)
+        );
+        assert_eq!(parse_iso_utc("2026-12-01 07:55:02"), None);
+        assert_eq!(parse_iso_utc("2026-13-01T07:55:02Z"), None);
+    }
 
     struct Fixed(Vec<NoteExport>);
 

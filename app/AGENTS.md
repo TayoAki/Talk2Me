@@ -133,7 +133,8 @@ Pro features (AI cleanup, styles, snippets, command mode) are gated by
   macOS process tap, Windows loopback, Linux PulseAudio monitor) to 16 kHz WAV tracks; used as
   `crate::meeting_capture`. CI's "Meeting capture" workflow records a tone on each OS
 - `notes.rs` / `notes_store.rs` - Talk2Me: voice and meeting notes (recording, the
-  background queue that transcribes and writes them up, SQLite store, webhook, `--mcp`)
+  background queue that transcribes and writes them up, SQLite store, webhook, `--mcp`,
+  the two-way sync folder, which also takes in notes saved from Talk2Me Web in `../web/`)
 - `commands/notes.rs` - Talk2Me notes commands; the pure logic (speech spans, "You"/"Others"
   transcript, note prompts, number checks, MCP protocol) is in `talk2me_core::notes` and
   `talk2me_core::mcp`
