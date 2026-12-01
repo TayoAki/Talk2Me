@@ -51,8 +51,9 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
 - [ ] Meeting notes on a real Mac (macOS 14.6 or later, including the System Audio
       Recording prompt) and a Windows PC: follow
       [`app/docs/testing-meeting-notes.md`](../app/docs/testing-meeting-notes.md).
-      Linux capture is tested automatically; Mac and Windows capture compile in CI
-      but need audio hardware to test.
+      CI records the computer's audio on Linux and macOS 15 (process tap); on the
+      Windows runner loopback returns silence to every client, so a real Windows PC
+      is the only check of Windows loopback.
 - [ ] Re-run the cleanup eval with both Local AI models on an Apple-silicon Mac and
       check latency (`app/AGENTS.md`); expected well under a second warm with Metal.
 - [ ] Write a privacy policy (what leaves the device: nothing by default; with a

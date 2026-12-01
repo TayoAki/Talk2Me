@@ -1,10 +1,21 @@
 # Testing meeting notes on a real Mac or Windows PC
 
 Meeting notes record the microphone and the computer's sound output, so
-nothing joins the call. Linux capture is covered by an automated test that
-plays audio through a PulseAudio/PipeWire sink. On macOS and Windows,
-capture needs real audio hardware and, on macOS, a permission prompt, so
-check it by hand on each release.
+nothing joins the call.
+
+## What CI already proves
+
+The "Meeting capture" workflow (`.github/workflows/capture.yml`) plays a tone
+and records it through each OS's real capture path:
+
+| OS                              | Virtual output       | Result                                                                                                                                                                                                             |
+| ------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Linux (Ubuntu 24.04)            | PulseAudio null sink | The computer's audio is recorded through the sink's monitor                                                                                                                                                        |
+| macOS 15                        | BlackHole 2ch        | The computer's audio is recorded through a Core Audio process tap                                                                                                                                                  |
+| Windows (Server, GitHub runner) | VB-Audio Cable       | Both streams open and the microphone records; the runner's audio engine returns silence for loopback to every client (the `soundcard` library hears nothing either), so loopback audio itself can't be shown there |
+
+So check by hand on each release: Windows loopback on a real PC, and the
+macOS permission prompt, which CI machines don't show.
 
 ## 5-minute check
 
