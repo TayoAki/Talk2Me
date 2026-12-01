@@ -45,9 +45,10 @@ they lack:
   synced both ways through a folder in iCloud Drive, Dropbox, Google Drive or OneDrive:
   read and edit notes on a phone or the web, and drop a phone's voice memo in the
   folder's Inbox to have it turned into a note.
-- **Talk2Me Web for phones and any browser**: the same voice notes, meeting notes
-  (share the meeting's tab in Chrome or Edge; no bot) and board minutes, with speech
-  transcribed in the browser. Notes saved into the synced folder become desktop notes.
+- **Talk2Me Web and phone apps**: the same voice notes, meeting notes (share the
+  meeting's tab in Chrome or Edge; no bot) and board minutes in any browser and as
+  Android and iPhone apps, with speech transcribed on the device. Notes move both
+  ways through the synced folder.
 - **Lifetime license verified offline**: keys are signed with Ed25519 and checked
   in the app, so a license keeps working with no server to run.
 

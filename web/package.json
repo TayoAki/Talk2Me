@@ -15,9 +15,16 @@
     "test:stub-llm": "node tests/stub-llm.mjs",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/*.mjs\" \"scripts/*.mjs\" vite.config.ts public/sw.js",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/*.mjs\" \"scripts/*.mjs\" vite.config.ts public/sw.js",
-    "notices": "node scripts/notices.mjs"
+    "notices": "node scripts/notices.mjs",
+    "cap:sync": "bunx cap sync",
+    "icons": "python3 scripts/native-icons.py"
   },
   "dependencies": {
+    "@capacitor/android": "8.4.3",
+    "@capacitor/core": "8.4.3",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/ios": "8.4.3",
+    "@capacitor/share": "8.0.3",
     "@huggingface/transformers": "3.7.6",
     "lucide-react": "^0.542.0",
     "react": "^18.3.1",
@@ -25,6 +32,7 @@
     "react-markdown": "^10.1.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.4.3",
     "@tailwindcss/vite": "^4.1.16",
     "@types/react": "^18.3.26",
     "@types/react-dom": "^18.3.7",

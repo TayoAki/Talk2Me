@@ -16,10 +16,11 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
 import { canRecordTabAudio, Recording } from "./lib/audio";
 import { core, type NoteTemplate } from "./lib/core";
 import { llmReady, loadLlm, saveLlm, type LlmSettings } from "./lib/llm";
-import { createNote, noteFile, processNote, rewriteNote } from "./lib/pipeline";
+import { createNote, importNoteFiles, noteFile, processNote, rewriteNote } from "./lib/pipeline";
 import { forDisplay } from "./lib/markdown";
 import { LANGUAGES, languageName, loadLanguage, saveLanguage } from "./lib/language";
 import { deleteNote, getAudio, listNotes, subscribe, updateNote, type Note } from "./lib/store";
@@ -391,6 +392,16 @@ function NoteView({ note, onBack }: { note: Note; onBack: () => void }) {
 
   const exportFile = async (share: boolean) => {
     const file = await noteFile(note);
+    if (Capacitor.isNativePlatform()) {
+      // The phone apps have no downloads: the share sheet saves to Files too.
+      try {
+        const { shareFromApp } = await import("./lib/native");
+        await shareFromApp(file, note.title);
+      } catch (e) {
+        if (!/cancel/i.test((e as Error).message)) flash((e as Error).message);
+      }
+      return;
+    }
     if (share && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: note.title });

@@ -23,15 +23,39 @@ desktop app can't go.
   OneDrive on a phone), it becomes a note in the desktop app, where it can be
   searched and read by AI assistants over MCP.
 
+- **From the desktop app.** "Open notes from the desktop app" reads the synced
+  folder's Markdown files: the whole folder in Chrome or Edge on a computer, picked
+  files elsewhere. Desktop notes appear here, and edits saved back from here reach
+  the desktop app as edits to the same note.
+
 | | Voice notes | Meeting notes |
 | --- | --- | --- |
 | Chrome or Edge on a computer | Yes | Yes: share the meeting's tab |
 | Firefox or Safari on a computer | Yes | No: these browsers don't share a tab's sound |
-| iPhone, iPad, Android | Yes | No: record the room as a voice note |
+| iPhone, iPad, Android (app or browser) | Yes | No: record the room as a voice note |
 
-What it doesn't do yet: sync notes back from the desktop app (open the synced
-folder's Markdown files instead), or work as a native app (no lock-screen widget,
-watch app or keyboard).
+## Phone apps
+
+`android/` and `ios/` are Capacitor projects that carry the built site
+(`dist/`) as installable Android and iPhone apps: the same app, with its files on
+the phone, the microphone permission declared, and Share opening the phone's share
+sheet (Save to Files puts a note in the synced folder). The "Phone apps" workflow
+([`.github/workflows/phone-apps.yml`](../.github/workflows/phone-apps.yml)) builds
+both, records and transcribes a voice note on an Android emulator, and starts the
+iPhone app in the simulator.
+
+```bash
+bun run build && bun run cap:sync   # copy the site into both projects
+cd android && ./gradlew assembleDebug  # needs the Android SDK
+open ios/App/App.xcodeproj             # build and run from Xcode on a Mac
+```
+
+Store builds need an Apple developer account and a Play Console account, and
+their signing keys, which never go in this repository. `bun run icons` redraws
+the apps' icons and splash screens from the desktop app's icon.
+
+Not done yet: recording with the screen locked (the apps record while open),
+a home-screen widget, and an Apple Watch app.
 
 ## Run it
 

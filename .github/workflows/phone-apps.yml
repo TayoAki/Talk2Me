@@ -1,0 +1,207 @@
+name: "Phone apps"
+
+# Builds the Android and iPhone apps (Talk2Me Web in a Capacitor shell) and
+# runs each one: Android in an emulator, where a voice note is spoken into the
+# phone's microphone and transcribed on the phone, and iOS in the simulator,
+# where the app must start and load its notes logic. Debug builds, unsigned:
+# store builds need the signing keys, which never live in this repository.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "web/**"
+      - "app/src-tauri/crates/talk2me-core/**"
+      - "app/src-tauri/crates/talk2me-wasm/**"
+      - ".github/workflows/phone-apps.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "app/src-tauri/crates/talk2me-core/**"
+      - "app/src-tauri/crates/talk2me-wasm/**"
+      - ".github/workflows/phone-apps.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Build the web app
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Install wasm-bindgen
+        run: |
+          # Must match the wasm-bindgen version in talk2me-wasm's Cargo.toml.
+          wasm-bindgen --version 2>/dev/null | grep -q " 0.2.110" ||
+            cargo install wasm-bindgen-cli --version 0.2.110 --locked
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+
+  android:
+    name: Android app
+    needs: web
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+
+      - run: bunx cap sync android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build the app
+        working-directory: web/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: talk2me-android-debug
+          path: web/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Install test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng pulseaudio pulseaudio-utils
+          npm install -g playwright@1.63.0
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/shots"
+          espeak-ng -v en-us -s 150 -w "$RUNNER_TEMP/memo.wav" "Note to self. Call the roofing company on Tuesday about the leak in unit twelve."
+
+      - name: Set up a microphone for the emulator
+        run: |
+          pulseaudio -D --exit-idle-time=-1
+          sleep 2
+          pactl load-module module-null-sink sink_name=speakers
+          pactl set-default-sink speakers
+          pactl load-module module-null-sink sink_name=micsink
+          pactl load-module module-remap-source source_name=mic master=micsink.monitor
+          pactl set-default-source mic
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run it on an emulated phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 4096M
+          # The default options turn sound off; the test needs the microphone.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          working-directory: web
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb emu avd hostmicon
+            node tests/android.mjs "$RUNNER_TEMP/memo.wav" "$RUNNER_TEMP/shots"
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+  ios:
+    name: iPhone app
+    needs: web
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+
+      - run: bunx cap sync ios
+
+      - name: Build for the simulator
+        working-directory: web/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/ios-build" \
+            CODE_SIGNING_ALLOWED=NO build | tail -25
+
+      - name: Run it on a simulated iPhone
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime, ds in devices.items() if "iOS" in runtime
+                     for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$RUNNER_TEMP/ios-build/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl privacy "$udid" grant microphone com.talk2me.notes
+          console="$RUNNER_TEMP/shots/ios-console.txt"
+          xcrun simctl launch --console-pty "$udid" com.talk2me.notes > "$console" 2>&1 &
+          for i in $(seq 90); do grep -q "Talk2Me ready\|Talk2Me failed" "$console" && break; sleep 2; done
+          sleep 3
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/shots/ios-launch.png"
+          grep -a "Talk2Me" "$console" || tail -40 "$console"
+          grep -aq "Talk2Me ready on ios: notes logic ok" "$console"
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

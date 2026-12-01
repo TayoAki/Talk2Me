@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Talk2Me</string>
+    <string name="title_activity_main">Talk2Me</string>
+    <string name="package_name">com.talk2me.notes</string>
+    <string name="custom_url_scheme">com.talk2me.notes</string>
+</resources>
