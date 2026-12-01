@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-latest]
+        os: [ubuntu-24.04, macos-15, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -69,9 +69,22 @@ jobs:
           SwitchAudioSource -t input -s "BlackHole 2ch"
           SwitchAudioSource -c -t output
 
+      # Windows 11 (ARM) is a client edition, unlike windows-latest (Server),
+      # and may deliver loopback audio where Server doesn't. The virtual
+      # cable's driver may not install on ARM; the control experiment below
+      # tells what the machine can do.
       - name: Virtual sound card (Windows)
         if: runner.os == 'Windows'
+        continue-on-error: ${{ matrix.os == 'windows-11-arm' }}
         uses: LABSN/sound-ci-helpers@v1
+
+      - name: Audio devices (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status -AutoSize
+          Get-Service audiosrv, AudioEndpointBuilder | Format-Table Name, Status -AutoSize
+          [System.Environment]::OSVersion
 
       # The CI machine denies desktop apps the microphone ("Access is denied").
       # Most PCs allow it; Talk2Me records the computer's audio either way and
@@ -100,4 +113,5 @@ jobs:
         run: cargo test -p talk2me-capture
 
       - name: Record the computer's audio while a tone plays
+        continue-on-error: ${{ matrix.os == 'windows-11-arm' }}
         run: cargo test -p talk2me-capture -- --ignored --nocapture
