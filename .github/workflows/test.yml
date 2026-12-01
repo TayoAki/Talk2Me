@@ -66,6 +66,9 @@ jobs:
           workspaces: "./app/src-tauri -> target"
           key: talk2me-core
 
+      - name: ALSA headers (talk2me-capture uses cpal)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+
       - name: Clippy
         run: cargo clippy -p talk2me-core -p talk2me-capture --all-targets -- -D warnings
 

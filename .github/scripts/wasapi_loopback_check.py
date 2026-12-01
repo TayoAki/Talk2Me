@@ -4,6 +4,7 @@ implementation) while playing a tone, and prints how loud the recording was.
 If this also records silence, the CI machine's audio setup doesn't support
 loopback; if it hears the tone, the problem is in Talk2Me's capture."""
 
+import os
 import threading
 
 import numpy as np
@@ -31,3 +32,8 @@ thread.join()
 data = recorded["data"]
 loud = int((np.abs(data) > 0.05).sum())
 print(f"soundcard loopback: {data.shape[0]} frames, {loud} loud samples, peak {np.abs(data).max():.3f}")
+if loud == 0 and os.environ.get("GITHUB_ENV"):
+    # Tell the capture test this machine can't deliver loopback audio.
+    with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+        env.write("TALK2ME_LOOPBACK_UNAVAILABLE=1\n")
+    print("This machine's audio engine returns silence for loopback.")
