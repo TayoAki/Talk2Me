@@ -238,6 +238,20 @@ await keyboardPage.screenshot({ path: `${shots}/web-keyboard.png` });
 await keyboardPage.close();
 console.log(`keyboard typed: ${keyboardTyped}`);
 
+// Dictation for the iPhone voice keyboard: the app opens to listen
+// (marshmemos://dictate on iPhone; ?start=dictate here), and what's said is
+// written out ready for the keyboard to type.
+await page.goto(`${base}/?models=/models/&start=dictate`);
+await page.getByText("Dictating for the keyboard").waitFor({ timeout: 20_000 });
+await page.waitForTimeout(10_500);
+await page.getByRole("button", { name: /Stop and type it/ }).click();
+const dictated = await page
+  .locator("[data-dictated]")
+  .innerText({ timeout: 300_000 })
+  .catch(() => "");
+console.log(`dictated: ${dictated}`);
+await page.getByRole("button", { name: "Done" }).click();
+
 // The installed app's "Voice note" shortcut (manifest.webmanifest) opens it recording.
 await page.goto(`${base}/?models=/models/&start=voice`);
 const fromShortcut = await page
@@ -274,6 +288,7 @@ await report(browser, [
     heard.includes("de") && /dienstag|dachdecker|wohnung/i.test(germanTranscript),
   ],
   ["the voice keyboard types what's said", /roof/i.test(keyboardTyped)],
+  ["dictation for the iPhone keyboard writes out what's said", /roof/i.test(dictated)],
   [
     "Settings opens on its own and saves from its top bar",
     settingsAlone && savedLanguage === "de" && backHome,

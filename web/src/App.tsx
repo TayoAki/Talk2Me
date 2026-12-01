@@ -17,7 +17,8 @@ import { canRecordTabAudio, Recording } from "./lib/audio";
 import type { NoteTemplate } from "./lib/core";
 import { loadLlm, saveLlm, type LlmSettings } from "./lib/llm";
 import { createNote, importNoteFiles } from "./lib/pipeline";
-import { onQuickAction } from "./lib/quick";
+import { textOf } from "./lib/dictate";
+import { handToKeyboard, onQuickAction } from "./lib/quick";
 import { AUTO, LANGUAGES, languageName, loadLanguage, saveLanguage } from "./lib/language";
 import { listNotes, subscribe, type Note } from "./lib/store";
 import { NoteView } from "./note/NoteView";
@@ -73,7 +74,9 @@ function Waveform({ label, levels, paused }: { label: string; levels: number[]; 
  */
 function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collapsed: boolean }) {
   const [recording, setRecording] = useState<Recording | null>(null);
-  const [kind, setKind] = useState<"voice" | "meeting">("voice");
+  const [kind, setKind] = useState<"voice" | "meeting" | "dictation">("voice");
+  // Dictation for the iPhone voice keyboard: being written out, then ready.
+  const [dictated, setDictated] = useState<{ text: string } | "writing" | null>(null);
   const [template, setTemplate] = useState<NoteTemplate>("standard");
   const [, tick] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -110,15 +113,35 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
     }
   };
 
-  // The app icon's "Voice note" shortcut opens the app recording.
+  const dictate = async (autoStopMs?: number) => {
+    setError(null);
+    setDictated(null);
+    try {
+      setKind("dictation");
+      setRecording(await Recording.start(false));
+      console.info("Marshmemos dictation: listening");
+      if (autoStopMs) setTimeout(() => void stopRef.current(), autoStopMs);
+    } catch (e) {
+      setError(`Couldn't start recording: ${(e as Error).message}`);
+    }
+  };
+
+  // The app icon's "Voice note" shortcut opens the app recording; the iPhone
+  // voice keyboard's Talk button opens it to dictate.
   const recordingRef = useRef(recording);
   recordingRef.current = recording;
   const startRef = useRef(start);
   startRef.current = start;
+  const dictateRef = useRef(dictate);
+  dictateRef.current = dictate;
   useEffect(
     () =>
-      onQuickAction(() => {
+      onQuickAction((action, { autoStopMs }) => {
         if (recordingRef.current) return;
+        if (action === "dictate") {
+          void dictateRef.current(autoStopMs);
+          return;
+        }
         void startRef
           .current(false)
           .then((ok) =>
@@ -131,11 +154,27 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
   );
 
   const stop = async () => {
-    if (!recording) return;
-    const done = await recording.stop();
+    const current = recordingRef.current;
+    if (!current) return;
+    const done = await current.stop();
     setRecording(null);
+    if (kind === "dictation") {
+      setDictated("writing");
+      try {
+        const text = done.me ? await textOf(done.me) : "";
+        const via = await handToKeyboard(text);
+        console.info(`Marshmemos dictation: ${text}${via ? ` (for the keyboard, by ${via})` : ""}`);
+        setDictated({ text });
+      } catch (e) {
+        setDictated(null);
+        setError(`Couldn't transcribe it: ${(e as Error).message}`);
+      }
+      return;
+    }
     onOpen(await createNote(kind, template, done, done.durationMs));
   };
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
 
   const importFile = async (file: File) => {
     const audio = new Audio(URL.createObjectURL(file));
@@ -159,7 +198,9 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
               ? "Paused"
               : kind === "meeting"
                 ? "Recording a meeting"
-                : "Recording a voice note"}
+                : kind === "dictation"
+                  ? "Dictating for the keyboard"
+                  : "Recording a voice note"}
           </span>
           <span className="font-mono text-lg tabular-nums">{fmt(recording.elapsedMs())}</span>
         </div>
@@ -172,7 +213,8 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
         {recording.warning && <p className="text-xs text-warning">{recording.warning}</p>}
         <div className="grid grid-cols-2 gap-2">
           <button className={`${primary} col-span-2 justify-center`} onClick={stop}>
-            <Square size={14} /> Stop and write notes
+            <Square size={14} />{" "}
+            {kind === "dictation" ? "Stop and type it" : "Stop and write notes"}
           </button>
           <button
             className={`${secondary} justify-center`}
@@ -202,6 +244,39 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
             <X size={14} /> Discard
           </button>
         </div>
+      </section>
+    );
+  }
+  if (dictated) {
+    return (
+      <section
+        className="space-y-2 rounded-xl border border-logo-primary/50 bg-logo-primary/5 p-4"
+        data-dictation
+      >
+        {dictated === "writing" ? (
+          <p className="text-sm font-medium">Writing it out…</p>
+        ) : (
+          <>
+            <p className="text-sm font-medium">Ready for the keyboard</p>
+            <p className="text-sm" data-dictated>
+              {dictated.text || "Nothing was heard."}
+            </p>
+            <p className="text-xs text-ink-3">
+              Go back to the app you were in, and the Marshmemos keyboard types it there.
+            </p>
+            <div className="flex gap-2">
+              <button
+                className={secondary}
+                onClick={() => void navigator.clipboard?.writeText(dictated.text)}
+              >
+                Copy
+              </button>
+              <button className={secondary} onClick={() => setDictated(null)}>
+                Done
+              </button>
+            </div>
+          </>
+        )}
       </section>
     );
   }

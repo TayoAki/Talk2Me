@@ -5,8 +5,9 @@ name: "Phone apps"
 # spoken memo is transcribed on the phone, and iOS in the simulator,
 # where the app must start and load its notes logic and the Apple Watch app,
 # paired with it, records a voice note and sends it to the iPhone. On both,
-# the app icon's "Voice note" shortcut must open the app recording, and on
-# Android the voice keyboard must type a spoken memo into a text field. Debug builds, unsigned:
+# the app icon's "Voice note" shortcut must open the app recording; on
+# Android the voice keyboard must type a spoken memo into a text field, and on
+# iPhone the app must carry its voice keyboard and dictate for it. Debug builds, unsigned:
 # store builds need the signing keys, which never live in this repository.
 
 on:
@@ -345,11 +346,30 @@ jobs:
             echo "::warning::The shortcut reached the app, but the simulated iPhone couldn't record."
           fi
 
+          # The voice keyboard: the app carries it, and its Talk button's link
+          # (marshmemos://dictate) opens the app listening. With the test
+          # argument the dictation stops itself, and the text is left for the
+          # keyboard (the simulator's microphone hears silence, so it's empty).
+          keyboard_kind=$(/usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$app/PlugIns/Keyboard.appex/Info.plist" || true)
+          echo "keyboard extension: $keyboard_kind"
+          limit 60 xcrun simctl terminate "$phone" com.marshmemos.notes || true
+          dictation="$shots/ios-console-dictation.txt"
+          start "$phone" com.marshmemos.notes "$dictation" "Marshmemos ready" -marshmemos-dictation-test
+          limit 60 xcrun simctl openurl "$phone" "marshmemos://dictate" || true
+          for i in $(seq 60); do grep -qa "handed to the keyboard" "$dictation" && break; sleep 2; done
+          kill "$started" 2>/dev/null || true
+          mark "the keyboard's dictation is checked"
+          limit 60 xcrun simctl io "$phone" screenshot "$shots/ios-dictation.png" || true
+          echo "--- iPhone, dictating for the keyboard ---"; grep -a "Marshmemos" "$dictation"
+
           limit 60 xcrun simctl shutdown "$phone" || true
           kill "$load" 2>/dev/null || true
           mark "done"
           grep -aqE "[0-9]+ voice notes? from the watch" "$reopened"
           grep -aq "Marshmemos quick action: voice" "$quick"
+          [ "$keyboard_kind" = "com.apple.keyboard-service" ]
+          grep -aq "Marshmemos dictation: listening" "$dictation"
+          grep -aq "Marshmemos dictation handed to the keyboard" "$dictation"
 
       - name: Keep the screenshots
         if: always()

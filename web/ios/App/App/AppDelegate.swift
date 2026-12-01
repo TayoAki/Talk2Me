@@ -16,6 +16,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if ProcessInfo.processInfo.arguments.contains("-marshmemos-quick-voice") {
             QuickAction.open("com.marshmemos.notes.voice")
         }
+        // CI: dictation stops itself after a few seconds, as if Done were tapped.
+        if ProcessInfo.processInfo.arguments.contains("-marshmemos-dictation-test") {
+            QuickAction.autoStopMs = 4000
+        }
         return true
     }
 
@@ -48,8 +52,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-        // Called when the app was launched with a url. Feel free to add additional processing here,
-        // but if you want the App API to support tracking app url opens, make sure to keep this call
+        // marshmemos://dictate: the voice keyboard's Talk button (Keyboard/).
+        if url.scheme == "marshmemos", url.host == "dictate" {
+            QuickAction.open("com.marshmemos.notes.dictate")
+            return true
+        }
         return ApplicationDelegateProxy.shared.application(app, open: url, options: options)
     }
 
@@ -68,6 +75,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 enum QuickAction {
     static let arrived = Notification.Name("MarshmemosQuickAction")
     private(set) static var pending: String?
+    /// Tests only: how soon a dictation stops on its own.
+    static var autoStopMs: Int?
 
     static func open(_ type: String) {
         DispatchQueue.main.async {
@@ -90,6 +99,7 @@ public class QuickActionsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "QuickActions"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "take", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "finishDictation", returnType: CAPPluginReturnPromise),
     ]
 
     override public func load() {
@@ -100,10 +110,35 @@ public class QuickActionsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Leaves what was dictated for the voice keyboard, which types it when
+    /// the person goes back to the app they were in: in the App Group the two
+    /// share, or, in a build not signed for one, on the pasteboard.
+    @objc func finishDictation(_ call: CAPPluginCall) {
+        let text = call.getString("text") ?? ""
+        DispatchQueue.main.async {
+            let group = "group.com.marshmemos.notes"
+            var via = "app group"
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil,
+               let shared = UserDefaults(suiteName: group) {
+                shared.set(text, forKey: "dictation")
+            } else {
+                via = "pasteboard"
+                UIPasteboard.general.setItems([[
+                    "public.utf8-plain-text": text,
+                    "com.marshmemos.dictation": Data(),
+                ]])
+            }
+            print("Marshmemos dictation handed to the keyboard by \(via): \(text)")
+            call.resolve(["via": via])
+        }
+    }
+
     @objc func take(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             if let action = QuickAction.take() {
-                call.resolve(["action": action])
+                var result: [String: Any] = ["action": action]
+                if let ms = QuickAction.autoStopMs { result["autoStopMs"] = ms }
+                call.resolve(result)
             } else {
                 call.resolve()
             }

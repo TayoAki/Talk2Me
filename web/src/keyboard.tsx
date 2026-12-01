@@ -6,7 +6,8 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Delete, Globe, Mic, Square } from "lucide-react";
-import { decodeTo16k, Recording } from "./lib/audio";
+import { Recording } from "./lib/audio";
+import { textOf } from "./lib/dictate";
 import { fmt } from "./ui";
 import "./styles.css";
 
@@ -26,18 +27,6 @@ declare global {
 }
 
 const bridge = () => window.MarshmemosKeyboard;
-
-/** What was said, as one line of text: Whisper's chunks, without its sound labels. */
-async function textOf(blob: Blob): Promise<string> {
-  const { transcribe } = await import("./lib/transcribe");
-  const chunks = await transcribe(await decodeTo16k(blob));
-  return chunks
-    .map((c) => c.text.trim())
-    .filter((t) => t && !/^[[(].*[\])]$/.test(t))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 type State =
   | { kind: "idle"; said?: string }

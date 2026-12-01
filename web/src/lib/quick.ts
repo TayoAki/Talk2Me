@@ -1,39 +1,55 @@
 // The app icon's shortcut (long-press it on the home screen): "Voice note"
-// opens Marshmemos already recording. The phone apps' native side keeps the
-// shortcut the app was opened with (AppDelegate.swift, QuickActionsPlugin.java)
-// until this code takes it; the installed web app's comes in the address
-// (?start=voice, from manifest.webmanifest).
+// opens Marshmemos already recording. On iPhone, the voice keyboard's Talk
+// button opens it to dictate (marshmemos://dictate), and the text goes back
+// to the keyboard. The phone apps' native side keeps the action the app was
+// opened with (AppDelegate.swift, QuickActionsPlugin.java) until this code
+// takes it; the installed web app's comes in the address (?start=voice).
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
-export type QuickAction = "voice";
+export type QuickAction = "voice" | "dictate";
+
+/** Tests only: a dictation that stops itself after this long. */
+export interface QuickOptions {
+  autoStopMs?: number;
+}
 
 interface QuickActionsPlugin {
-  take(): Promise<{ action?: string }>;
+  take(): Promise<{ action?: string; autoStopMs?: number }>;
+  finishDictation(options: { text: string }): Promise<{ via: string }>;
   addListener(event: "action", listener: () => void): Promise<{ remove(): Promise<void> }>;
 }
 
 const QuickActions = registerPlugin<QuickActionsPlugin>("QuickActions");
 
-const known = (action: string | null | undefined): action is QuickAction => action === "voice";
+const known = (action: string | null | undefined): action is QuickAction =>
+  action === "voice" || action === "dictate";
+
+/** Leaves dictated text for the iPhone voice keyboard to type. */
+export const handToKeyboard = (text: string) =>
+  Capacitor.getPlatform() === "ios"
+    ? QuickActions.finishDictation({ text }).then((r) => r.via)
+    : Promise.resolve(null);
 
 /** Calls `run` with each shortcut the app is opened with, now and later. */
-export function onQuickAction(run: (action: QuickAction) => void): () => void {
+export function onQuickAction(
+  run: (action: QuickAction, options: QuickOptions) => void,
+): () => void {
   if (!Capacitor.isNativePlatform()) {
     const url = new URL(location.href);
     const action = url.searchParams.get("start");
     if (known(action)) {
       url.searchParams.delete("start");
       history.replaceState(null, "", url);
-      run(action);
+      run(action, {});
     }
     return () => {};
   }
   const take = () =>
     void QuickActions.take()
-      .then(({ action }) => {
+      .then(({ action, autoStopMs }) => {
         if (known(action)) {
           console.info(`Marshmemos quick action: ${action}`);
-          run(action);
+          run(action, { autoStopMs });
         }
       })
       .catch(() => {});
