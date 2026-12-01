@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   Download,
   FileUp,
   FolderOpen,
+  Loader2,
   Mic,
   Pause,
   Play,
@@ -18,7 +20,7 @@ import { createNote, importNoteFiles } from "./lib/pipeline";
 import { LANGUAGES, languageName, loadLanguage, saveLanguage } from "./lib/language";
 import { listNotes, subscribe, type Note } from "./lib/store";
 import { NoteView } from "./note/NoteView";
-import { date, fmt, primary, secondary } from "./ui";
+import { dayGroup, fmt, primary, secondary, whenInGroup } from "./ui";
 
 const useNotes = () => {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -332,6 +334,18 @@ const preview = (markdown: string) =>
     .map((line) => line.replace(/^\s*([-*]|\d+\.)\s+(\[[ xX]\]\s+)?/, "").replace(/\*\*/g, ""))
     .find((line) => line.trim().length > 0) ?? "";
 
+/** Notes, newest first, under the heading of the day they were made. */
+const groupByDay = (notes: Note[]) => {
+  const groups: [string, Note[]][] = [];
+  for (const note of notes) {
+    const group = dayGroup(note.created_at);
+    const last = groups[groups.length - 1];
+    if (last?.[0] === group) last[1].push(note);
+    else groups.push([group, [note]]);
+  }
+  return groups;
+};
+
 function NoteList({ notes, onOpen }: { notes: Note[]; onOpen: (id: number) => void }) {
   const [search, setSearch] = useState("");
   const shown = useMemo(() => {
@@ -356,35 +370,52 @@ function NoteList({ notes, onOpen }: { notes: Note[]; onOpen: (id: number) => vo
           {notes.length ? "No notes match." : "No notes yet. Record a voice note to get started."}
         </p>
       ) : (
-        <ul className="divide-y divide-line rounded-xl border border-line">
-          {shown.map((n) => (
-            <li key={n.id}>
-              <button
-                className="w-full px-3 py-2.5 text-start hover:bg-wash cursor-pointer"
-                onClick={() => onOpen(n.id)}
-              >
-                <span className="flex items-center gap-2">
-                  {n.kind === "meeting" ? (
-                    <Users size={14} className="text-ink-3" />
-                  ) : (
-                    <Mic size={14} className="text-ink-3" />
-                  )}
-                  <span className="flex-1 truncate text-sm font-medium">
-                    {n.title || "Untitled note"}
-                  </span>
-                  <span className="text-xs text-ink-3">{date(n.created_at)}</span>
-                </span>
-                <span className="mt-0.5 block truncate ps-6 text-xs text-ink-3">
-                  {n.status === "processing"
-                    ? n.stage
-                    : n.status === "failed"
-                      ? `Failed: ${n.error}`
-                      : preview(n.body || n.transcript)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        groupByDay(shown).map(([group, items]) => (
+          <div key={group} className="space-y-1.5">
+            <h2 className="ps-1 text-xs font-medium text-ink-3">{group}</h2>
+            <ul className="divide-y divide-line rounded-xl border border-line">
+              {items.map((n) => (
+                <li key={n.id}>
+                  <button
+                    className="w-full px-3 py-2.5 text-start hover:bg-wash cursor-pointer"
+                    onClick={() => onOpen(n.id)}
+                  >
+                    <span className="flex items-center gap-2">
+                      {n.kind === "meeting" ? (
+                        <Users size={14} className="shrink-0 text-ink-3" />
+                      ) : (
+                        <Mic size={14} className="shrink-0 text-ink-3" />
+                      )}
+                      <span className="flex-1 truncate text-sm font-medium">
+                        {n.title || "Untitled note"}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1.5 ps-6 text-xs text-ink-3">
+                      <span className="shrink-0">{whenInGroup(n.created_at)}</span>
+                      {n.status === "processing" ? (
+                        <>
+                          <Loader2
+                            size={12}
+                            className="shrink-0 animate-spin text-logo-primary"
+                            aria-hidden
+                          />
+                          <span className="truncate text-ink-2">{n.stage}</span>
+                        </>
+                      ) : n.status === "failed" ? (
+                        <>
+                          <AlertTriangle size={12} className="shrink-0 text-error" aria-hidden />
+                          <span className="truncate text-error">Failed: {n.error}</span>
+                        </>
+                      ) : (
+                        <span className="truncate">{preview(n.body || n.transcript)}</span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
       )}
     </section>
   );
