@@ -193,9 +193,33 @@ const PHANTOM_PHRASES: &[&str] = &[
     "um",
 ];
 
-/// Whether a clip's text is most likely invented by the speech model: one of
-/// the phrases it hallucinates, from a clip too short to be a real sentence.
+/// Whether text is only the speech model's labels for sounds that aren't
+/// speech: "[BLANK_AUDIO]", "(soft music)", "[Music]", "*coughs*".
+fn only_sound_labels(text: &str) -> bool {
+    let mut closing: Option<char> = None;
+    for c in text.chars() {
+        match closing {
+            Some(end) if c == end => closing = None,
+            Some(_) => {}
+            None => match c {
+                '[' => closing = Some(']'),
+                '(' => closing = Some(')'),
+                '*' => closing = Some('*'),
+                c if c.is_alphanumeric() => return false,
+                _ => {}
+            },
+        }
+    }
+    true
+}
+
+/// Whether a clip's text is most likely invented by the speech model: a label
+/// for a sound rather than speech, or one of the phrases it hallucinates from
+/// a clip too short to be a real sentence.
 pub fn is_phantom(text: &str, span_ms: u64) -> bool {
+    if only_sound_labels(text) {
+        return true;
+    }
     let cleaned: String = text
         .chars()
         .filter(|c| c.is_alphanumeric() || c.is_whitespace())
@@ -1320,6 +1344,11 @@ mod tests {
             1_500
         ));
         assert!(!is_phantom("you should call her", 1_200));
+        assert!(is_phantom("[BLANK_AUDIO]", 30_000));
+        assert!(is_phantom(" (soft music) ", 9_000));
+        assert!(is_phantom("[Music] *coughs*", 9_000));
+        assert!(!is_phantom("[Music] Welcome back, everyone.", 9_000));
+        assert!(!is_phantom("Budget (draft two) is due Friday.", 9_000));
     }
 
     #[test]
