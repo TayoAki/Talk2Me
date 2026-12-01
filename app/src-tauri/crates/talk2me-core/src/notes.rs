@@ -781,6 +781,63 @@ pub fn to_markdown(note: &NoteExport, created: &str) -> String {
     out
 }
 
+/// The file a note is saved as in the sync folder:
+/// `2026-12-01 Weekly sync (12).md`. The id at the end keeps it stable when
+/// the title changes, and the name is safe on Windows, macOS and Linux.
+pub fn sync_file_name(note: &NoteExport) -> String {
+    let date = crate::mcp::iso_utc(note.created_at);
+    let date = &date[..10];
+    let title: String = note
+        .title
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => ' ',
+            c if c.is_control() => ' ',
+            c => c,
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut title: String = title.chars().take(80).collect();
+    title = title.trim_end_matches(['.', ' ']).to_string();
+    if title.is_empty() {
+        title = "Note".to_string();
+    }
+    format!("{date} {title} ({}).md", note.id)
+}
+
+/// Whether `file_name` is the sync file of note `id`, whatever its title.
+pub fn is_sync_file_of(file_name: &str, id: i64) -> bool {
+    file_name.ends_with(&format!(" ({id}).md"))
+}
+
+/// The note as a Markdown file with YAML front matter, for Obsidian, Notion
+/// imports and phone note apps.
+pub fn to_synced_markdown(note: &NoteExport) -> String {
+    let quote = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
+    let tags = note
+        .tags
+        .iter()
+        .map(|t| quote(t))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let created = crate::mcp::iso_utc(note.created_at);
+    format!(
+        "---\ntitle: {}\ncreated: {}\nkind: {}\nduration_minutes: {}\ntags: [{}]\ntalk2me_id: {}\n---\n\n{}",
+        quote(&note.title),
+        created,
+        match note.kind {
+            NoteKind::Meeting => "meeting",
+            NoteKind::Voice => "voice",
+        },
+        note.duration_secs.div_ceil(60),
+        tags,
+        note.id,
+        to_markdown(note, &created)
+    )
+}
+
 /// Cleans a tag typed by the user: lowercase, no `#`, spaces become dashes.
 pub fn normalize_tag(tag: &str) -> Option<String> {
     let tag: String = tag
@@ -1094,6 +1151,29 @@ mod tests {
             Some("client-calls".into())
         );
         assert_eq!(normalize_tag("##"), None);
+    }
+
+    #[test]
+    fn names_and_writes_sync_files() {
+        let mut note = NoteExport {
+            id: 12,
+            kind: NoteKind::Voice,
+            title: "Q4: plan / \"budget\"?  ".into(),
+            created_at: 1_796_083_199_000,
+            duration_secs: 61,
+            tags: vec!["finance".into(), "q4".into()],
+            notes: "Body".into(),
+            transcript: String::new(),
+        };
+        let name = sync_file_name(&note);
+        assert_eq!(name, "2026-11-30 Q4 plan budget (12).md");
+        assert!(is_sync_file_of(&name, 12));
+        assert!(!is_sync_file_of(&name, 2));
+        note.title = "...".into();
+        assert_eq!(sync_file_name(&note), "2026-11-30 Note (12).md");
+        note.title = "Say \"hi\"".into();
+        let md = to_synced_markdown(&note);
+        assert!(md.starts_with("---\ntitle: \"Say \\\"hi\\\"\"\ncreated: 2026-11-30T23:59:59Z\nkind: voice\nduration_minutes: 2\ntags: [\"finance\", \"q4\"]\ntalk2me_id: 12\n---\n\n# Say"), "{md}");
     }
 
     #[test]

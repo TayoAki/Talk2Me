@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plug, Trash2, Webhook } from "lucide-react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { FolderSync, Plug, Trash2, Webhook } from "lucide-react";
 import { commands, type McpSetup } from "@/bindings";
 import { notify } from "@/stores/noticeStore";
 import { useSettings } from "@/hooks/useSettings";
@@ -23,6 +24,30 @@ export const NotesOptions: React.FC = () => {
   const [styleName, setStyleName] = useState("");
   const [styleInstruction, setStyleInstruction] = useState("");
   const [mcp, setMcp] = useState<McpSetup | null>(null);
+  const syncFolder = getSetting("notes_sync_folder") ?? "";
+
+  const reportSync = (
+    result: { status: "ok"; data: number } | { status: "error"; error: string },
+  ) =>
+    notify({
+      title:
+        result.status === "ok"
+          ? t("settings.notes.options.syncDone", { count: result.data })
+          : t("settings.notes.options.syncFailed", { error: result.error }),
+    });
+
+  const chooseSyncFolder = async () => {
+    const selected = await open({ directory: true, multiple: false });
+    if (typeof selected !== "string") return;
+    const result = await commands.setNotesSyncFolder(selected);
+    await refreshSettings();
+    reportSync(result);
+  };
+
+  const stopSync = async () => {
+    await commands.setNotesSyncFolder("");
+    await refreshSettings();
+  };
 
   useEffect(() => setUrl(savedUrl), [savedUrl]);
   useEffect(() => setAuto(savedAuto), [savedAuto]);
@@ -129,6 +154,40 @@ export const NotesOptions: React.FC = () => {
           />
           {t("settings.notes.options.webhookAuto")}
         </label>
+      </div>
+
+      <div className="px-4 py-3 space-y-2">
+        <div className="flex items-center gap-2">
+          <FolderSync className="w-4 h-4 text-ink-3" />
+          <p className="text-sm font-medium text-text">
+            {t("settings.notes.options.sync")}
+          </p>
+        </div>
+        <p className="text-xs text-ink-3">
+          {t("settings.notes.options.syncDescription")}
+        </p>
+        <p className="text-xs text-text break-all select-text">
+          {syncFolder || t("settings.notes.options.syncNone")}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={chooseSyncFolder}>
+            {t("settings.notes.options.syncChoose")}
+          </Button>
+          {syncFolder && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={async () => reportSync(await commands.syncNotesNow())}
+              >
+                {t("settings.notes.options.syncNow")}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={stopSync}>
+                {t("settings.notes.options.syncOff")}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="px-4 py-3 space-y-2">

@@ -925,6 +925,8 @@ pub fn run(cli_args: CliArgs) {
             commands::notes::test_notes_webhook,
             commands::notes::set_note_styles,
             commands::notes::get_mcp_setup,
+            commands::notes::set_notes_sync_folder,
+            commands::notes::sync_notes_now,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,

@@ -207,6 +207,45 @@ pub fn set_note_styles(app: AppHandle, styles: Vec<NoteStyle>) -> Result<(), Str
     Ok(())
 }
 
+/// Sets the folder notes are saved to as Markdown (empty turns it off) and
+/// saves every finished note there. Returns how many were saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_notes_sync_folder(
+    app: AppHandle,
+    notes: Notes<'_>,
+    folder: String,
+) -> Result<u32, String> {
+    let folder = folder.trim().to_string();
+    if !folder.is_empty() && !PathBuf::from(&folder).is_dir() {
+        return Err("that folder doesn't exist".into());
+    }
+    let mut settings = get_settings(&app);
+    settings.notes_sync_folder = folder.clone();
+    write_settings(&app, settings);
+    if folder.is_empty() {
+        return Ok(0);
+    }
+    let manager = Arc::clone(&notes);
+    tauri::async_runtime::spawn_blocking(move || manager.sync_all())
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|n| n as u32)
+        .map_err(|e| e.to_string())
+}
+
+/// Saves every finished note to the sync folder again.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_notes_now(notes: Notes<'_>) -> Result<u32, String> {
+    let manager = Arc::clone(&notes);
+    tauri::async_runtime::spawn_blocking(move || manager.sync_all())
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|n| n as u32)
+        .map_err(|e| e.to_string())
+}
+
 /// How to connect an AI assistant to the user's notes.
 #[derive(Serialize, Deserialize, Type)]
 pub struct McpSetup {

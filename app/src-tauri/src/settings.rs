@@ -622,6 +622,10 @@ pub struct AppSettings {
     /// The user's own rewrites for notes.
     #[serde(default)]
     pub note_styles: Vec<NoteStyle>,
+    /// A folder (often in iCloud Drive, Dropbox, Google Drive or OneDrive)
+    /// that every note is saved to as Markdown. Empty means off.
+    #[serde(default)]
+    pub notes_sync_folder: String,
 }
 
 fn default_meeting_system_audio() -> bool {
@@ -1186,6 +1190,7 @@ pub fn get_default_settings() -> AppSettings {
         notes_webhook_url: String::new(),
         notes_webhook_auto: false,
         note_styles: Vec::new(),
+        notes_sync_folder: String::new(),
     }
 }
 

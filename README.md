@@ -38,7 +38,9 @@ they lack:
   "You" and "Others", and writes a summary, decisions, action items and open
   questions, offline. Numbers in the notes that weren't said are flagged. Notes can be
   searched, tagged, rewritten (follow-up email, shorter, your own styles), sent to a
-  webhook (Zapier, Make, n8n) and read by AI assistants over MCP (`talk2me --mcp`).
+  webhook (Zapier, Make, n8n), saved as Markdown to a folder (iCloud Drive, Dropbox,
+  Google Drive or OneDrive, to read them on a phone or the web, or an Obsidian vault)
+  and read by AI assistants over MCP (`talk2me --mcp`).
 - **Lifetime license verified offline**: keys are signed with Ed25519 and checked
   in the app, so a license keeps working with no server to run.
 

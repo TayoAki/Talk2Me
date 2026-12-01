@@ -134,11 +134,62 @@ impl NotesManager {
     fn saved(&self, id: i64) {
         match self.store.get(id) {
             Ok(Some(note)) => {
+                if note.status == NoteStatus::Ready {
+                    self.sync_note(&note);
+                }
                 let _ = NotesChanged::Saved { note }.emit(&self.app);
             }
             Ok(None) => {}
             Err(e) => error!("Couldn't read note {id}: {e}"),
         }
+    }
+
+    // --- Folder sync ----------------------------------------------------------
+
+    /// The sync folder, when one is set and still exists.
+    fn sync_folder(&self) -> Option<PathBuf> {
+        let folder = get_settings(&self.app).notes_sync_folder;
+        let folder = PathBuf::from(folder.trim());
+        (!folder.as_os_str().is_empty() && folder.is_dir()).then_some(folder)
+    }
+
+    /// Writes the note to the sync folder as Markdown, replacing its old file
+    /// (the title may have changed). Errors are logged; the note is safe in
+    /// the app either way.
+    fn sync_note(&self, note: &Note) {
+        let Some(folder) = self.sync_folder() else {
+            return;
+        };
+        if let Err(e) = write_synced(&folder, note) {
+            warn!(
+                "Couldn't save note {} to {}: {e}",
+                note.id,
+                folder.display()
+            );
+        }
+    }
+
+    fn unsync_note(&self, id: i64) {
+        if let Some(folder) = self.sync_folder() {
+            remove_synced(&folder, id, None);
+        }
+    }
+
+    /// Saves every finished note to the sync folder. Returns how many.
+    pub fn sync_all(&self) -> Result<usize> {
+        let folder = self
+            .sync_folder()
+            .ok_or_else(|| anyhow!("choose a folder that exists first"))?;
+        let notes = self.store.list(&NoteQuery {
+            limit: Some(1000),
+            ..Default::default()
+        })?;
+        let mut written = 0;
+        for note in notes.iter().filter(|n| n.status == NoteStatus::Ready) {
+            write_synced(&folder, note)?;
+            written += 1;
+        }
+        Ok(written)
     }
 
     fn progress(&self, note_id: i64, stage: NoteStage) {
@@ -645,6 +696,7 @@ impl NotesManager {
         }
         lock(&self.queue).waiting.retain(|&q| q != id);
         self.store.delete(id)?;
+        self.unsync_note(id);
         let _ = NotesChanged::Deleted { id }.emit(&self.app);
         Ok(())
     }
@@ -663,6 +715,34 @@ impl NotesManager {
             })
             .unwrap_or_default();
         Ok(notes::to_markdown(&note.export(), &created))
+    }
+}
+
+/// Writes `note` into `folder` (atomically) and removes any older file of
+/// the same note under another title.
+fn write_synced(folder: &Path, note: &Note) -> Result<()> {
+    let export = note.export();
+    let name = notes::sync_file_name(&export);
+    let path = folder.join(&name);
+    let partial = folder.join(format!(".{name}.partial"));
+    std::fs::write(&partial, notes::to_synced_markdown(&export))?;
+    std::fs::rename(&partial, &path)?;
+    remove_synced(folder, note.id, Some(&name));
+    Ok(())
+}
+
+/// Removes note `id`'s files from `folder`, except `keep`.
+fn remove_synced(folder: &Path, id: i64, keep: Option<&str>) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if notes::is_sync_file_of(&name, id) && Some(name.as_str()) != keep {
+            if let Err(e) = std::fs::remove_file(entry.path()) {
+                warn!("Couldn't remove {}: {e}", entry.path().display());
+            }
+        }
     }
 }
 
@@ -758,6 +838,44 @@ impl ChunkControl for NoteControl<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sync_files_follow_title_changes_and_deletes() {
+        let dir = std::env::temp_dir().join(format!("t2m-sync-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("unrelated (7).md.txt"), "keep").unwrap();
+        let mut note = Note {
+            id: 7,
+            kind: NoteKind::Meeting,
+            created_at: 1_796_083_199_000,
+            duration_ms: 60_000,
+            title: "First title".into(),
+            body: "## Summary\nDone.".into(),
+            transcript: "[00:00] You: done".into(),
+            tags: vec!["team".into()],
+            status: NoteStatus::Ready,
+            error: None,
+            unverified_numbers: Vec::new(),
+            audio: Vec::new(),
+        };
+        write_synced(&dir, &note).unwrap();
+        note.title = "Renamed".into();
+        write_synced(&dir, &note).unwrap();
+        let mut names: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(
+            names,
+            vec!["2026-11-30 Renamed (7).md", "unrelated (7).md.txt"]
+        );
+        let text = std::fs::read_to_string(dir.join("2026-11-30 Renamed (7).md")).unwrap();
+        assert!(text.contains("talk2me_id: 7") && text.contains("## Summary"));
+        remove_synced(&dir, 7, None);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn groups_parts_for_merging() {

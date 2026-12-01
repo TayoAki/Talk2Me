@@ -1330,6 +1330,29 @@ async getMcpSetup() : Promise<Result<McpSetup, string>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Sets the folder notes are saved to as Markdown (empty turns it off) and
+ * saves every finished note there. Returns how many were saved.
+ */
+async setNotesSyncFolder(folder: string) : Promise<Result<number, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_notes_sync_folder", { folder }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Saves every finished note to the sync folder again.
+ */
+async syncNotesNow() : Promise<Result<number, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("sync_notes_now") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1520,7 +1543,12 @@ notes_webhook_auto?: boolean;
 /**
  * The user's own rewrites for notes.
  */
-note_styles?: NoteStyle[] }
+note_styles?: NoteStyle[]; 
+/**
+ * A folder (often in iCloud Drive, Dropbox, Google Drive or OneDrive)
+ * that every note is saved to as Markdown. Empty means off.
+ */
+notes_sync_folder?: string }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
