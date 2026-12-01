@@ -11,6 +11,8 @@
 //! - [`notes`]: voice notes and meeting notes (speech spans, "You"/"Others"
 //!   transcripts, note prompts and checks).
 //! - [`mcp`]: the read-only MCP server that lets AI assistants read notes.
+//! - [`study`]: study cards, quizzes and questions about a note, grounded in
+//!   what was said.
 
 pub mod context;
 pub mod guard;
@@ -20,6 +22,7 @@ pub mod notes;
 pub mod prompt;
 pub mod replacements;
 pub mod snippets;
+pub mod study;
 pub mod style;
 mod text;
 

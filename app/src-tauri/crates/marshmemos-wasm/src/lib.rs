@@ -8,6 +8,7 @@ use marshmemos_core::notes::{
     SpeechSpan, SAMPLE_RATE,
 };
 use marshmemos_core::prompt::ChatPrompt;
+use marshmemos_core::study;
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -310,6 +311,81 @@ pub fn read_note_file(text: &str) -> String {
     serde_json::to_string(&out).unwrap_or_else(|_| "null".into())
 }
 
+#[derive(Deserialize)]
+struct SourceIn {
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    notes: String,
+    #[serde(default)]
+    transcript: String,
+}
+
+fn source_in(json: &str) -> Result<SourceIn, JsError> {
+    Ok(serde_json::from_str(json)?)
+}
+
+fn as_source(s: &SourceIn) -> study::Source<'_> {
+    study::Source {
+        title: &s.title,
+        notes: &s.notes,
+        transcript: &s.transcript,
+    }
+}
+
+/// The prompt for study cards from a note ({title, notes, transcript}).
+#[wasm_bindgen(js_name = studyCardsPrompt)]
+pub fn study_cards_prompt(source_json: &str) -> Result<String, JsError> {
+    Ok(prompt_json(&study::study_cards_prompt(&as_source(
+        &source_in(source_json)?,
+    ))))
+}
+
+/// The study cards in the model's reply, as JSON [{question, answer}].
+#[wasm_bindgen(js_name = parseStudyCards)]
+pub fn parse_study_cards(reply: &str, source_json: &str) -> Result<String, JsError> {
+    let source = source_in(source_json)?;
+    Ok(serde_json::to_string(&study::parse_study_cards(
+        reply,
+        &as_source(&source),
+    ))?)
+}
+
+/// The prompt for a multiple-choice quiz on a note.
+#[wasm_bindgen(js_name = quizPrompt)]
+pub fn quiz_prompt(source_json: &str) -> Result<String, JsError> {
+    Ok(prompt_json(&study::quiz_prompt(&as_source(&source_in(
+        source_json,
+    )?))))
+}
+
+/// The quiz in the model's reply, as JSON [{question, choices, answer, why}].
+#[wasm_bindgen(js_name = parseQuiz)]
+pub fn parse_quiz(reply: &str, source_json: &str) -> Result<String, JsError> {
+    let source = source_in(source_json)?;
+    Ok(serde_json::to_string(&study::parse_quiz(
+        reply,
+        &as_source(&source),
+    ))?)
+}
+
+/// The prompt answering `question` about a note, after the earlier
+/// questions and answers (JSON [[question, answer], …]).
+#[wasm_bindgen(js_name = askPrompt)]
+pub fn ask_prompt(
+    source_json: &str,
+    history_json: &str,
+    question: &str,
+) -> Result<String, JsError> {
+    let source = source_in(source_json)?;
+    let history: Vec<(String, String)> = serde_json::from_str(history_json)?;
+    Ok(prompt_json(&study::ask_prompt(
+        &as_source(&source),
+        &history,
+        question,
+    )))
+}
+
 /// Cleans a tag the way the desktop app does, or "" for none.
 #[wasm_bindgen(js_name = normalizeTag)]
 pub fn normalize_tag(tag: &str) -> String {
@@ -357,6 +433,33 @@ mod tests {
         );
         assert!(long.len() >= 4);
         assert!(long.iter().all(|(s, e)| e - s <= MAX_WINDOW_SECS * rate));
+    }
+
+    #[test]
+    fn study_prompts_and_parsers_round_trip_json() {
+        let source = r#"{"title":"Roof","notes":"","transcript":"Call the roofer on Tuesday."}"#;
+        let prompt: serde_json::Value =
+            serde_json::from_str(&study_cards_prompt(source).unwrap()).unwrap();
+        assert!(prompt["user"].as_str().unwrap().contains("roofer"));
+        let cards: serde_json::Value = serde_json::from_str(
+            &parse_study_cards("Q: When to call?\nA: Tuesday.", source).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(cards[0]["answer"], "Tuesday.");
+        let quiz: serde_json::Value = serde_json::from_str(
+            &parse_quiz(
+                "Q: When?\nA) Monday\nB) Tuesday\nAnswer: B\nWhy: It says Tuesday.",
+                source,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(quiz[0]["answer"], 1);
+        let ask: serde_json::Value = serde_json::from_str(
+            &ask_prompt(source, r#"[["Who?","The roofer."]]"#, "When?").unwrap(),
+        )
+        .unwrap();
+        assert!(ask["user"].as_str().unwrap().ends_with("Question: When?"));
     }
 
     #[test]
