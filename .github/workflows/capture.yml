@@ -11,6 +11,7 @@ on:
     paths:
       - "app/src-tauri/crates/talk2me-capture/**"
       - ".github/workflows/capture.yml"
+      - ".github/scripts/wasapi_loopback_check.py"
 
 permissions:
   contents: read
@@ -85,6 +86,15 @@ jobs:
             Set-ItemProperty -Path $base -Name Value -Value Allow
             Set-ItemProperty -Path "$base\NonPackaged" -Name Value -Value Allow
           }
+
+      # Control experiment: an independent WASAPI loopback implementation on
+      # the same machine. See .github/scripts/wasapi_loopback_check.py.
+      - name: Loopback control experiment (Windows)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: |
+          python -m pip install --quiet soundcard numpy
+          python ../../.github/scripts/wasapi_loopback_check.py
 
       - name: Unit tests
         run: cargo test -p talk2me-capture
