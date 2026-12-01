@@ -16,12 +16,16 @@ const [device] = await _android.devices();
 console.log(`device: ${device.model()} (${device.serial()})`);
 await device.shell(`pm grant ${app} android.permission.RECORD_AUDIO`);
 await device.shell("logcat -c");
-await device.shell(`am start -n ${app}/.MainActivity`);
-const webview = await device.webView({ pkg: app }, { timeout: 120_000 });
-const page = await webview.page();
-page.on("console", (m) => console.log(`console.${m.type()}: ${m.text()}`));
-
-await page.getByText("Voice note").first().waitFor({ timeout: 60_000 });
+// Opens the app (again, if it closed) and returns its web page.
+const open = async () => {
+  await device.shell(`am start -n ${app}/.MainActivity`);
+  const webview = await device.webView({ pkg: app }, { timeout: 120_000 });
+  const page = await webview.page();
+  page.on("console", (m) => console.log(`console.${m.type()}: ${m.text()}`));
+  await page.getByText("Voice note").first().waitFor({ timeout: 60_000 });
+  return page;
+};
+let page = await open();
 const ready = await (async () => {
   for (let i = 0; i < 30; i++) {
     const log = (await device.shell("logcat -d -s Capacitor/Console")).toString();
@@ -48,11 +52,19 @@ const startError = await page
   .innerText()
   .catch(() => "");
 if (startError) console.log(startError);
+let recorded = recording;
 if (recording) {
-  await page.waitForTimeout(2_000);
-  await device.screenshot({ path: `${shots}/android-recording.png` });
-  await page.getByRole("button", { name: /Discard/ }).click();
+  try {
+    await page.waitForTimeout(2_000);
+    await device.screenshot({ path: `${shots}/android-recording.png` });
+    await page.getByRole("button", { name: /Discard/ }).click();
+  } catch (e) {
+    // The app's page went away while recording: note it, and carry on.
+    console.log(`recording failed: ${e.message.split("\n")[0]}`);
+    recorded = false;
+  }
 }
+if (page.isClosed()) page = await open();
 
 // A spoken memo, as a file, transcribed on the phone.
 await page.locator('input[type="file"][accept^="audio"]').setInputFiles({
@@ -91,7 +103,7 @@ const checks = [
   ["the app starts", true],
   ["its notes logic and store loaded", /notes logic ok/.test(ready)],
   ["meeting mode points phones to a computer", meetingHint > 0],
-  ["the microphone opens and records", recording],
+  ["the microphone opens and records", recorded],
   ["the phone transcribed the memo itself", /roof/i.test(transcript)],
 ];
 let failed = 0;
