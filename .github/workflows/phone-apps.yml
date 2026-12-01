@@ -125,6 +125,11 @@ jobs:
           pactl load-module module-null-sink sink_name=micsink
           pactl load-module module-remap-source source_name=mic master=micsink.monitor
           pactl set-default-source mic
+          # Tell the emulator where the sound server is; it doesn't find it alone.
+          server=$(pactl info | sed -n 's/^Server String: //p')
+          echo "Sound server: $server"
+          echo "PULSE_SERVER=unix:$server" >> "$GITHUB_ENV"
+          echo "QEMU_AUDIO_DRV=pa" >> "$GITHUB_ENV"
 
       - name: Enable KVM
         run: |
@@ -193,7 +198,10 @@ jobs:
           # the simulated watch has a microphone to record from.
           brew install --cask blackhole-2ch
           brew install switchaudio-osx
+          # Core Audio only sees a newly installed device after a restart.
+          sudo killall coreaudiod || true
           sleep 5
+          SwitchAudioSource -a
           SwitchAudioSource -t input -s "BlackHole 2ch"
           SwitchAudioSource -c -t input
 
