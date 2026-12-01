@@ -76,7 +76,9 @@ bun run build:wasm # needs Rust, the wasm32-unknown-unknown target and wasm-bind
 `bun run build` builds the WebAssembly, type-checks and writes a static site to
 `dist/`. Host it anywhere that serves files over HTTPS (browsers only allow the
 microphone on secure pages): Cloudflare Pages, Netlify, GitHub Pages, S3. For a
-subfolder, build with `bunx vite build --base /talk2me/`.
+subfolder, build with `bunx vite build --base /talk2me/`. The "Publish the web
+app" workflow puts it on this repository's GitHub Pages address when started by
+hand, once Settings → Pages → Source is set to "GitHub Actions".
 
 The speech engine (`ort-wasm-simd-threaded.jsep.wasm`, about 21 MB, 5 MB
 compressed) is served by the site itself. The Whisper files (about 80 MB) download

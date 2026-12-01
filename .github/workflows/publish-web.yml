@@ -1,0 +1,66 @@
+name: "Publish the web app"
+
+# Puts Talk2Me Web on GitHub Pages (https://<owner>.github.io/<repo>/). It runs
+# only when started by hand (Actions → Publish the web app → Run workflow), and
+# needs Settings → Pages → Source set to "GitHub Actions" once.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Install wasm-bindgen
+        run: |
+          # Must match the wasm-bindgen version in talk2me-wasm's Cargo.toml.
+          wasm-bindgen --version 2>/dev/null | grep -q " 0.2.110" ||
+            cargo install wasm-bindgen-cli --version 0.2.110 --locked
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build for the repository's Pages address
+        run: |
+          bun run build:wasm
+          bunx tsc -b
+          bunx vite build --base "/${GITHUB_REPOSITORY#*/}/"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
