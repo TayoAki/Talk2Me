@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const packages = new Map();
-const outDir = mkdtempSync(path.join(tmpdir(), "talk2me-notices-"));
+const outDir = mkdtempSync(path.join(tmpdir(), "marshmemos-notices-"));
 await build({
   logLevel: "error",
   build: { outDir, emptyOutDir: true },
@@ -84,6 +84,6 @@ ${MIT("2022 OpenAI")}`;
 const rule = "\n\n" + "-".repeat(78) + "\n\n";
 writeFileSync(
   "public/THIRD_PARTY_NOTICES.txt",
-  `Talk2Me Web includes the following third-party software.${rule}${[...sections, whisper].join(rule)}\n`,
+  `Marshmemos Web includes the following third-party software.${rule}${[...sections, whisper].join(rule)}\n`,
 );
 console.log(`${sections.length} packages written to public/THIRD_PARTY_NOTICES.txt`);

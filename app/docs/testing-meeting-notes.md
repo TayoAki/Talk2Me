@@ -17,29 +17,29 @@ and records it through each OS's real capture path:
 So check by hand on each release: Windows loopback on a real PC, and the
 macOS permission prompt, which CI machines don't show.
 
-## 1-minute check, without installing Talk2Me
+## 1-minute check, without installing Marshmemos
 
-Download `talk2me-capture-check` for your system from the latest "Meeting
+Download `marshmemos-capture-check` for your system from the latest "Meeting
 capture" run's artifacts on GitHub (Actions → Meeting capture → the run →
 Artifacts), unzip it and run it. It plays a 2-second beep and prints PASS if
-Talk2Me can record your computer's sound.
+Marshmemos can record your computer's sound.
 
-- **Windows:** double-click `talk2me-capture-check.exe`. It isn't signed, so
+- **Windows:** double-click `marshmemos-capture-check.exe`. It isn't signed, so
   choose **More info → Run anyway**.
-- **macOS:** in Terminal, `chmod +x talk2me-capture-check` and run
-  `./talk2me-capture-check`, or right-click → **Open**. The first run asks
+- **macOS:** in Terminal, `chmod +x marshmemos-capture-check` and run
+  `./marshmemos-capture-check`, or right-click → **Open**. The first run asks
   for System Audio Recording permission.
 
 ## 5-minute check
 
 1. Install the build and finish onboarding with a speech model downloaded.
-   Under **AI Cleanup**, pick Talk2Me Local AI with the **Polished (Qwen3 4B)**
+   Under **AI Cleanup**, pick Marshmemos Local AI with the **Polished (Qwen3 4B)**
    model. The Fast model misses action items in meeting notes.
 2. Open **Notes** and click **Meeting Notes**.
    - **macOS 14.6 or later:** the first time, macOS asks to allow "System
-     Audio Recording". Allow it. If it was denied, turn Talk2Me on under
+     Audio Recording". Allow it. If it was denied, turn Marshmemos on under
      System Settings → Privacy & Security → Screen & System Audio Recording,
-     then quit and reopen Talk2Me.
+     then quit and reopen Marshmemos.
    - **Windows:** no prompt. Windows records the default playback device.
 3. Play a YouTube video with speech for 20 seconds, then say a sentence
    into the microphone. Both meters (You, Others) should move.
@@ -55,7 +55,7 @@ Talk2Me can record your computer's sound.
   or switching to Bluetooth) keeps recording the device that was the
   default when the meeting started. Pick the headphones first.
 - **Speakers instead of headphones:** the microphone also hears the call.
-  Talk2Me drops "You" lines that repeat what "Others" said at the same
+  Marshmemos drops "You" lines that repeat what "Others" said at the same
   time, but headphones give the cleanest transcript.
 - **"Others" is everyone on the call.** The transcript can't tell the other
   people apart.
@@ -68,7 +68,7 @@ Talk2Me can record your computer's sound.
   through the default output (System Settings → Sound → Output).
 - **Windows:** make sure the call app uses the default playback device
   (Settings → System → Sound → Output).
-- **Linux:** Talk2Me needs PulseAudio or PipeWire (`pipewire-pulse`). It
+- **Linux:** Marshmemos needs PulseAudio or PipeWire (`pipewire-pulse`). It
   records the default sink's monitor source.
 - Press Cmd+Shift+D (macOS) or Ctrl+Shift+D to show Debug, then open
   Debug → Log Directory. The log line

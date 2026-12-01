@@ -1,6 +1,6 @@
 // End-to-end check of the claim Worker against the app's own verifier:
 //   node --test license-server/test/claim.test.mjs
-// Needs the license tool built: (cd app/src-tauri && cargo build -p talk2me-license)
+// Needs the license tool built: (cd app/src-tauri && cargo build -p marshmemos-license)
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ import path from "node:path";
 import worker, { issueKey, sessionIsPaid, isoDate } from "../src/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const cli = path.resolve(here, "../../app/src-tauri/target/debug/talk2me-license");
+const cli = path.resolve(here, "../../app/src-tauri/target/debug/marshmemos-license");
 
 function keypair() {
   const seed = randomBytes(32);

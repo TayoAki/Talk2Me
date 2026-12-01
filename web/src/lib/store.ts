@@ -24,7 +24,7 @@ export interface Note {
   desktop_id?: number;
 }
 
-const DB = "talk2me-web";
+const DB = "marshmemos-web";
 let db: Promise<IDBDatabase> | null = null;
 
 const open = () =>

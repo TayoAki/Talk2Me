@@ -1,8 +1,8 @@
 pub mod audio;
 pub mod history;
+pub mod marshmemos;
 pub mod models;
 pub mod notes;
-pub mod talk2me;
 pub mod transcription;
 
 use crate::settings::{

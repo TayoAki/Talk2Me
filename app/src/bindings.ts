@@ -1103,7 +1103,7 @@ async setTextReplacements(rules: Replacement[]) : Promise<Result<null, string>> 
 },
 /**
  * Waits `delay_ms` (so the user can switch to another app), then reports the
- * frontmost app and the category Talk2Me gives it.
+ * frontmost app and the category Marshmemos gives it.
  */
 async detectActiveApp(delayMs: number) : Promise<Result<DetectedApp | null, string>> {
     try {

@@ -1,6 +1,6 @@
 // A stand-in for an OpenAI-compatible AI endpoint, for CI where no language
 // model runs: it answers note prompts with a plain note built from the
-// transcript it was sent, so the tests check Talk2Me Web's plumbing, not a
+// transcript it was sent, so the tests check Marshmemos Web's plumbing, not a
 // model's writing.
 //   node tests/stub-llm.mjs [port]   (default 8097)
 import { createServer } from "node:http";

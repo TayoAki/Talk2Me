@@ -1,7 +1,7 @@
-// Talk2Me Web works offline once loaded: the app and the speech model are
+// Marshmemos Web works offline once loaded: the app and the speech model are
 // kept in the browser's cache. Network first for the app, so updates show up;
 // cache first for model files, which never change at a given URL.
-const CACHE = "talk2me-web-v1";
+const CACHE = "marshmemos-web-v1";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));

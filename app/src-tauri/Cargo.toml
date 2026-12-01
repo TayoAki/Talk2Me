@@ -1,13 +1,13 @@
 [package]
-name = "talk2me"
+name = "marshmemos"
 version = "0.1.0"
-description = "Talk2Me: voice dictation that writes for the app you're in"
-authors = ["Talk2Me"]
+description = "Marshmemos: voice dictation that writes for the app you're in"
+authors = ["Marshmemos"]
 edition = "2021"
-# Talk2Me is proprietary; it includes MIT-licensed code from Handy (see
+# Marshmemos is proprietary; it includes MIT-licensed code from Handy (see
 # THIRD_PARTY_NOTICES.md).
-license = "LicenseRef-Talk2Me-Proprietary"
-default-run = "talk2me"
+license = "LicenseRef-Marshmemos-Proprietary"
+default-run = "marshmemos"
 
 [profile.dev]
 incremental = true # Compile your binary in smaller steps.
@@ -21,7 +21,7 @@ members = [".", "crates/*"]
 # The `_lib` suffix may seem redundant but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "talk2me_app_lib"
+name = "marshmemos_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -72,7 +72,7 @@ symphonia-adapter-libopus = "0.2.9"
 rubato = "5"
 handy-recorder = "0.1.1"
 # Voice notes and meetings: records the microphone and the computer's sound.
-talk2me-capture = { path = "crates/talk2me-capture" }
+marshmemos-capture = { path = "crates/marshmemos-capture" }
 reqwest = { version = "0.12", features = ["json", "stream", "gzip", "brotli", "deflate"] }
 futures-util = "0.3"
 rustfft = "6.4.0"
@@ -96,7 +96,7 @@ transcribe-cpp = { version = "0.5.0", default-features = false, features = [
 handy-keys = "0.3.5"
 ferrous-opencc = "0.2.3"
 clap = { version = "4", features = ["derive"] }
-talk2me-core = { path = "crates/talk2me-core", features = ["specta"] }
+marshmemos-core = { path = "crates/marshmemos-core", features = ["specta"] }
 specta = "=2.0.0-rc.22"
 specta-typescript = "0.0.9"
 tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }

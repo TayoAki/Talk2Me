@@ -1,7 +1,7 @@
 fn main() {
     // Dev builds look for the Local AI sidecar by target triple (local_ai.rs).
     println!(
-        "cargo:rustc-env=TALK2ME_TARGET_TRIPLE={}",
+        "cargo:rustc-env=MARSHMEMOS_TARGET_TRIPLE={}",
         std::env::var("TARGET").unwrap_or_default()
     );
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -13,7 +13,7 @@ fn main() {
     // backend modules (the `dynamic-backends` posture in Cargo.toml). Bake an
     // $ORIGIN-relative rpath into the `handy` binary so it finds libtranscribe
     // next to it in the package — deb/rpm install into the app-private
-    // `/usr/lib/Talk2Me` (the dir tauri already uses for resources; keeps
+    // `/usr/lib/Marshmemos` (the dir tauri already uses for resources; keeps
     // Handy's libs out of the ldconfig-scanned `/usr/lib`, issue #1639) while
     // the AppImage keeps them in `usr/lib` (linuxdeploy's layout), hence both
     // entries. transcribe's
@@ -21,7 +21,7 @@ fn main() {
     // (Windows resolves DLLs from the exe directory, so it needs no rpath;
     // macOS links transcribe-cpp statically via the `metal` feature.)
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib/Talk2Me:$ORIGIN/../lib");
+        println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib/Marshmemos:$ORIGIN/../lib");
     }
 
     // CPAL (handy-recorder's and rodio's) links two CoreAudio functions that
@@ -151,7 +151,7 @@ fn stage_vc_runtime_dlls() {
 /// ggml modules) may be the same dir — the `BTreeSet` below dedups them.
 ///
 /// Where the staged dir lands: Windows bundles it beside `handy.exe` (DLLs resolve
-/// from the exe dir); Linux deb/rpm map it into the app-private `/usr/lib/Talk2Me`
+/// from the exe dir); Linux deb/rpm map it into the app-private `/usr/lib/Marshmemos`
 /// and the AppImage into `usr/lib`, both on the binary's rpath.
 fn stage_transcribe_runtime_libs() {
     use std::collections::BTreeSet;

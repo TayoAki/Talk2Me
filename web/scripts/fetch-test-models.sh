@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads the Whisper files Talk2Me Web uses into public/models, so the
+# Downloads the Whisper files Marshmemos Web uses into public/models, so the
 # end-to-end tests run with ?models=/models/ and fetch nothing else.
 set -euo pipefail
 cd "$(dirname "$0")/.."

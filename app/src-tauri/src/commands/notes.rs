@@ -3,11 +3,11 @@
 use crate::notes::{send_webhook, NoteRecordingState, NotesManager};
 use crate::notes_store::{Note, NoteQuery};
 use crate::settings::{get_settings, write_settings, NoteStyle};
+use marshmemos_core::notes::{NoteKind, NoteTemplate, RewritePreset};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::PathBuf;
 use std::sync::Arc;
-use talk2me_core::notes::{NoteKind, NoteTemplate, RewritePreset};
 use tauri::{AppHandle, State};
 
 /// Most saved rewrites kept.
@@ -197,9 +197,9 @@ pub async fn test_notes_webhook(app: AppHandle) -> Result<(), String> {
         template: NoteTemplate::Standard,
         created_at: chrono::Utc::now().timestamp_millis(),
         duration_ms: 5_000,
-        title: "Talk2Me test note".into(),
-        body: "This is a test from Talk2Me. Your webhook works.".into(),
-        transcript: "This is a test from Talk2Me.".into(),
+        title: "Marshmemos test note".into(),
+        body: "This is a test from Marshmemos. Your webhook works.".into(),
+        transcript: "This is a test from Marshmemos.".into(),
         tags: vec!["test".into()],
         status: crate::notes_store::NoteStatus::Ready,
         error: None,
@@ -290,7 +290,7 @@ pub fn get_mcp_setup() -> Result<McpSetup, String> {
         .unwrap_or_else(|| exe.display().to_string());
     let args = vec!["--mcp".to_string()];
     let config = serde_json::json!({
-        "mcpServers": { "talk2me": { "command": command, "args": args } }
+        "mcpServers": { "marshmemos": { "command": command, "args": args } }
     });
     Ok(McpSetup {
         command,

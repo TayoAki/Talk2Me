@@ -1,13 +1,13 @@
 use crate::utils;
 use log::{debug, warn};
+pub use marshmemos_core::replacements::Replacement;
+pub use marshmemos_core::snippets::Snippet;
+pub use marshmemos_core::style::{AppRule, CategoryStyle};
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use specta::Type;
 use std::collections::HashMap;
 use std::fmt;
-pub use talk2me_core::replacements::Replacement;
-pub use talk2me_core::snippets::Snippet;
-pub use talk2me_core::style::{AppRule, CategoryStyle};
 
 /// A rewrite the user saved for notes, such as "Make it sound like me".
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Type)]
@@ -22,10 +22,10 @@ use tauri_plugin_store::StoreExt;
 pub const APPLE_INTELLIGENCE_PROVIDER_ID: &str = "apple_intelligence";
 pub const APPLE_INTELLIGENCE_DEFAULT_MODEL_ID: &str = "Apple Intelligence";
 
-/// The built-in cleanup prompt. Its text is the base rules; Talk2Me layers the
+/// The built-in cleanup prompt. Its text is the base rules; Marshmemos layers the
 /// app's style, context and vocabulary on top (see `smart.rs`). Any other
 /// prompt is a user prompt and runs as written, with `${output}` replaced.
-pub const SMART_PROMPT_ID: &str = "talk2me_smart";
+pub const SMART_PROMPT_ID: &str = "marshmemos_smart";
 
 /// Shortcut that edits the selected text by voice.
 pub const COMMAND_MODE_BINDING: &str = "command_mode";
@@ -599,7 +599,7 @@ pub struct AppSettings {
     #[serde(default = "default_share_window_titles")]
     pub share_window_titles: bool,
     /// Tone preset and extra instruction per app category.
-    #[serde(default = "talk2me_core::style::default_category_styles")]
+    #[serde(default = "marshmemos_core::style::default_category_styles")]
     pub category_styles: Vec<CategoryStyle>,
     /// The user's app-to-category rules, checked before the built-in tables.
     #[serde(default)]
@@ -624,7 +624,7 @@ pub struct AppSettings {
     pub note_styles: Vec<NoteStyle>,
     /// How meeting recordings are written up: notes, or board minutes.
     #[serde(default)]
-    pub meeting_template: talk2me_core::notes::NoteTemplate,
+    pub meeting_template: marshmemos_core::notes::NoteTemplate,
     /// A folder (often in iCloud Drive, Dropbox, Google Drive or OneDrive)
     /// that every note is saved to as Markdown. Empty means off.
     #[serde(default)]
@@ -887,7 +887,7 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
     // filled in when the local server starts.
     providers.push(PostProcessProvider {
         id: crate::local_ai::LOCAL_AI_PROVIDER_ID.to_string(),
-        label: "Talk2Me Local AI (offline)".to_string(),
+        label: "Marshmemos Local AI (offline)".to_string(),
         base_url: "http://127.0.0.1".to_string(),
         allow_base_url_edit: false,
         models_endpoint: None,
@@ -940,7 +940,7 @@ fn default_post_process_prompts() -> Vec<LLMPrompt> {
         LLMPrompt {
             id: SMART_PROMPT_ID.to_string(),
             name: "Smart cleanup".to_string(),
-            prompt: talk2me_core::prompt::CLEANUP_RULES.to_string(),
+            prompt: marshmemos_core::prompt::CLEANUP_RULES.to_string(),
         },
         LLMPrompt {
         id: "default_improve_transcriptions".to_string(),
@@ -1185,7 +1185,7 @@ pub fn get_default_settings() -> AppSettings {
         overlay_style: default_overlay_style(),
         smart_formatting_enabled: default_smart_formatting_enabled(),
         share_window_titles: default_share_window_titles(),
-        category_styles: talk2me_core::style::default_category_styles(),
+        category_styles: marshmemos_core::style::default_category_styles(),
         app_rules: Vec::new(),
         snippets: Vec::new(),
         text_replacements: Vec::new(),

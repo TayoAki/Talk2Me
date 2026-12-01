@@ -1,7 +1,7 @@
 import { Mic } from "lucide-react";
 
 /**
- * Talk2Me's microphone mark, used as the General icon and on the file-drop
+ * Marshmemos' microphone mark, used as the General icon and on the file-drop
  * overlay. The name is kept from Handy's hand icon to avoid churn.
  */
 const HandyHand = ({

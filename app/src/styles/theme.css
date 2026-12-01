@@ -1,8 +1,8 @@
-/* Talk2Me colors: every color the app uses comes from here. Pick by job:
+/* Marshmemos colors: every color the app uses comes from here. Pick by job:
  * greys (ink-2, ink-3, line-strong, line, wash) for text, edges and fills;
  * logo-primary (accent: links, icons, rings, tints) / background-ui (filled
  * primary actions, white text on it) / accent-wash (selected rows) for the
- * Talk2Me indigo; brand-violet is the gradient's second shade; plum for keys
+ * Marshmemos indigo; brand-violet is the gradient's second shade; plum for keys
  * and picks (onboarding); moss / warning / error (+ -wash) for status.
  * demo-* is illustration, not UI; the wordmark and mascot use the brand
  * gradient from scripts/generate-icons.py.
@@ -14,7 +14,7 @@
      in App.css reference these, so a hex value lives in exactly one place. */
   --light-color-text: #0f0f0f;
   --light-color-background: #fbfbfb;
-  /* Talk2Me indigo. As text on the background it passes WCAG AA (4.7:1 light,
+  /* Marshmemos indigo. As text on the background it passes WCAG AA (4.7:1 light,
      5:1 dark), so it works for links and icons as well as fills. */
   --light-color-logo-primary: #5b5bf6;
   --light-color-logo-stroke: #382731;
@@ -202,7 +202,7 @@
  * Explicit theme override, driven by the `theme` setting via
  * `document.documentElement.dataset.theme`. When set, the higher-specificity
  * attribute selectors win over the `prefers-color-scheme` media query above,
- * so a user can keep Talk2Me light or dark regardless of the OS setting.
+ * so a user can keep Marshmemos light or dark regardless of the OS setting.
  * `system` (or no attribute) leaves the OS in charge.
  *
  * Lives here (not in App.css) so every window that imports the shared palette —

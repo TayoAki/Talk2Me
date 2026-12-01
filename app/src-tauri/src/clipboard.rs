@@ -184,7 +184,7 @@ pub fn capture_selection(app_handle: &AppHandle) -> Option<String> {
     };
 
     let marker = format!(
-        "\u{2063}talk2me-selection-{}",
+        "\u{2063}marshmemos-selection-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())

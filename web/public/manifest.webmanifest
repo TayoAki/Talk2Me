@@ -1,6 +1,6 @@
 {
-  "name": "Talk2Me",
-  "short_name": "Talk2Me",
+  "name": "Marshmemos",
+  "short_name": "Marshmemos",
   "description": "Voice notes and meeting notes, transcribed on your device.",
   "start_url": "./",
   "display": "standalone",

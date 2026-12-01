@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "app/src-tauri/crates/talk2me-capture/**"
+      - "app/src-tauri/crates/marshmemos-capture/**"
       - ".github/workflows/capture.yml"
       - ".github/scripts/wasapi_loopback_check.py"
 
@@ -85,7 +85,7 @@ jobs:
           [System.Environment]::OSVersion
 
       # The CI machine denies desktop apps the microphone ("Access is denied").
-      # Most PCs allow it; Talk2Me records the computer's audio either way and
+      # Most PCs allow it; Marshmemos records the computer's audio either way and
       # says when the microphone is blocked.
       - name: Allow desktop apps to use the microphone (Windows)
         if: runner.os == 'Windows'
@@ -108,10 +108,10 @@ jobs:
           python ../../.github/scripts/wasapi_loopback_check.py
 
       - name: Unit tests
-        run: cargo test -p talk2me-capture
+        run: cargo test -p marshmemos-capture
 
       - name: Record the computer's audio while a tone plays
-        run: cargo test -p talk2me-capture -- --ignored --nocapture
+        run: cargo test -p marshmemos-capture -- --ignored --nocapture
 
   # A one-click check for real computers: download the artifact, run it, and it
   # prints PASS or FAIL. Unsigned: on Windows choose More info > Run anyway; on
@@ -142,20 +142,20 @@ jobs:
       - name: Build (Windows)
         if: runner.os == 'Windows'
         run: |
-          cargo build --release -p talk2me-capture --example capture_check
+          cargo build --release -p marshmemos-capture --example capture_check
           mkdir -p ../../dist
-          cp target/release/examples/capture_check.exe ../../dist/talk2me-capture-check.exe
+          cp target/release/examples/capture_check.exe ../../dist/marshmemos-capture-check.exe
 
       - name: Build a universal binary (macOS)
         if: runner.os == 'macOS'
         run: |
-          cargo build --release -p talk2me-capture --example capture_check --target aarch64-apple-darwin
-          cargo build --release -p talk2me-capture --example capture_check --target x86_64-apple-darwin
+          cargo build --release -p marshmemos-capture --example capture_check --target aarch64-apple-darwin
+          cargo build --release -p marshmemos-capture --example capture_check --target x86_64-apple-darwin
           mkdir -p ../../dist
-          lipo -create -output ../../dist/talk2me-capture-check \
+          lipo -create -output ../../dist/marshmemos-capture-check \
             target/aarch64-apple-darwin/release/examples/capture_check \
             target/x86_64-apple-darwin/release/examples/capture_check
-          file ../../dist/talk2me-capture-check
+          file ../../dist/marshmemos-capture-check
 
       - name: Virtual speakers (macOS, BlackHole)
         if: runner.os == 'macOS'
@@ -168,10 +168,10 @@ jobs:
 
       - name: Run it on the macOS runner
         if: runner.os == 'macOS'
-        run: ../../dist/talk2me-capture-check --no-wait
+        run: ../../dist/marshmemos-capture-check --no-wait
 
       - uses: actions/upload-artifact@v4
         with:
-          name: talk2me-capture-check-${{ runner.os }}
+          name: marshmemos-capture-check-${{ runner.os }}
           path: dist/
           retention-days: 30

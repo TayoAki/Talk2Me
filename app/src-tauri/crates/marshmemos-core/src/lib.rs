@@ -1,4 +1,4 @@
-//! Talk2Me's dictation intelligence, kept free of Tauri so it can be unit
+//! Marshmemos' dictation intelligence, kept free of Tauri so it can be unit
 //! tested and type-checked for every desktop target from any machine.
 //!
 //! - [`context`]: which app the user is dictating into.

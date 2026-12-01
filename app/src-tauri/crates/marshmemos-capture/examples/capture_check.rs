@@ -1,20 +1,20 @@
 //! A one-click check of meeting capture on a real computer: plays a short
-//! tone through the speakers or headphones and checks that Talk2Me's capture
+//! tone through the speakers or headphones and checks that Marshmemos' capture
 //! heard it the way it hears a call (a process tap on macOS, WASAPI loopback
-//! on Windows, the PulseAudio monitor on Linux). No Talk2Me install needed.
+//! on Windows, the PulseAudio monitor on Linux). No Marshmemos install needed.
 //!
 //! ```text
-//! cargo run -p talk2me-capture --example capture_check
+//! cargo run -p marshmemos-capture --example capture_check
 //! ```
 //!
 //! CI builds it for Windows and macOS as the `capture-check` artifact.
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use marshmemos_capture::Capture;
+use marshmemos_core::notes::Speaker;
 use std::io::{BufRead, Write};
 use std::path::Path;
 use std::time::Duration;
-use talk2me_capture::Capture;
-use talk2me_core::notes::Speaker;
 
 fn read_wav(path: &Path) -> Vec<f32> {
     hound::WavReader::open(path)
@@ -75,7 +75,7 @@ fn play_tone() -> Result<String, String> {
 }
 
 fn run() -> Result<bool, String> {
-    let dir = std::env::temp_dir().join(format!("talk2me-capture-check-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("marshmemos-capture-check-{}", std::process::id()));
     let (capture, warnings) = Capture::start(&dir, true, None).map_err(|e| e.to_string())?;
     if let Some(why) = &warnings.microphone {
         println!("Note: the microphone isn't recorded ({why}). That's fine for this check.");
@@ -103,11 +103,11 @@ fn run() -> Result<bool, String> {
 }
 
 fn main() {
-    println!("Talk2Me meeting capture check");
+    println!("Marshmemos meeting capture check");
     println!("Turn the volume up a little: you'll hear a 2-second beep.\n");
     let code = match run() {
         Ok(true) => {
-            println!("\nPASS: Talk2Me can record your computer's sound, so meeting notes will hear the call.");
+            println!("\nPASS: Marshmemos can record your computer's sound, so meeting notes will hear the call.");
             0
         }
         Ok(false) => {

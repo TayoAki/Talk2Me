@@ -40,15 +40,15 @@ jobs:
         with:
           workspaces: "./app/src-tauri -> target"
 
-      # The app plus the talk2me-core and talk2me-license crates.
+      # The app plus the marshmemos-core and marshmemos-license crates.
       - name: Run Rust tests
         run: cargo test --workspace
 
-  # talk2me-core has no system dependencies, so this job is quick. It holds
-  # Talk2Me's own code to clippy (the Handy-derived app crate isn't gated on
+  # marshmemos-core has no system dependencies, so this job is quick. It holds
+  # Marshmemos' own code to clippy (the Handy-derived app crate isn't gated on
   # it) and type-checks the macOS and Windows code paths from Linux.
-  talk2me-core:
-    name: talk2me-core (clippy, cross-target check)
+  marshmemos-core:
+    name: marshmemos-core (clippy, cross-target check)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -64,16 +64,16 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: "./app/src-tauri -> target"
-          key: talk2me-core
+          key: marshmemos-core
 
-      - name: ALSA headers (talk2me-capture uses cpal)
+      - name: ALSA headers (marshmemos-capture uses cpal)
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
 
       - name: Clippy
-        run: cargo clippy -p talk2me-core -p talk2me-capture --all-targets -- -D warnings
+        run: cargo clippy -p marshmemos-core -p marshmemos-capture --all-targets -- -D warnings
 
       - name: Clippy for Windows (x86_64-pc-windows-msvc)
-        run: cargo clippy -p talk2me-core -p talk2me-capture --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy -p marshmemos-core -p marshmemos-capture --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
       - name: Clippy for macOS (aarch64-apple-darwin)
-        run: cargo clippy -p talk2me-core -p talk2me-capture --all-targets --target aarch64-apple-darwin -- -D warnings
+        run: cargo clippy -p marshmemos-core -p marshmemos-capture --all-targets --target aarch64-apple-darwin -- -D warnings

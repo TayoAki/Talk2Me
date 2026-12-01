@@ -1,4 +1,4 @@
-package com.talk2me.notes;
+package com.marshmemos.notes;
 
 import com.getcapacitor.BridgeActivity;
 

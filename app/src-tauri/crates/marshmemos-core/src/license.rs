@@ -4,7 +4,7 @@
 //! is Ed25519 over the payload bytes, both base64url without padding. The app
 //! carries only the public key, so it verifies keys with no server and keeps
 //! working forever, which a lifetime license promises. Keys are issued by the
-//! `talk2me-license` tool (or a payment webhook running it) with the private
+//! `marshmemos-license` tool (or a payment webhook running it) with the private
 //! key, which never ships.
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;

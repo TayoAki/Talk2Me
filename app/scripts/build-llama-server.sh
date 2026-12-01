@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds llama-server (llama.cpp, MIT) as one static executable for Talk2Me's
+# Builds llama-server (llama.cpp, MIT) as one static executable for Marshmemos'
 # Local AI and puts it where Tauri expects a sidecar:
 #   src-tauri/binaries/llama-server-<target-triple>[.exe]
 #

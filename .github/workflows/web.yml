@@ -1,6 +1,6 @@
 name: "Web app"
 
-# Builds Talk2Me Web and runs it end to end in Chromium: a voice note from a
+# Builds Marshmemos Web and runs it end to end in Chromium: a voice note from a
 # fake microphone, and a meeting where a second tab plays the other people's
 # voices and its audio is shared, as a person would share a Meet or Zoom tab.
 # A stub stands in for the AI endpoint; Whisper runs for real in the browser.
@@ -10,15 +10,15 @@ on:
   push:
     paths:
       - "web/**"
-      - "app/src-tauri/crates/talk2me-core/**"
-      - "app/src-tauri/crates/talk2me-wasm/**"
+      - "app/src-tauri/crates/marshmemos-core/**"
+      - "app/src-tauri/crates/marshmemos-wasm/**"
       - "app/src/styles/**"
       - ".github/workflows/web.yml"
   pull_request:
     paths:
       - "web/**"
-      - "app/src-tauri/crates/talk2me-core/**"
-      - "app/src-tauri/crates/talk2me-wasm/**"
+      - "app/src-tauri/crates/marshmemos-core/**"
+      - "app/src-tauri/crates/marshmemos-wasm/**"
       - "app/src/styles/**"
       - ".github/workflows/web.yml"
 
@@ -53,13 +53,13 @@ jobs:
 
       - name: Install wasm-bindgen
         run: |
-          # Must match the wasm-bindgen version in talk2me-wasm's Cargo.toml.
+          # Must match the wasm-bindgen version in marshmemos-wasm's Cargo.toml.
           wasm-bindgen --version 2>/dev/null | grep -q " 0.2.110" ||
             cargo install wasm-bindgen-cli --version 0.2.110 --locked
 
       - name: Test the shared notes logic
         working-directory: app/src-tauri
-        run: cargo test -p talk2me-wasm
+        run: cargo test -p marshmemos-wasm
 
       - uses: oven-sh/setup-bun@v2
 
@@ -103,7 +103,7 @@ jobs:
           bun run test:models
           cp -r public/models dist/
           nohup node tests/stub-llm.mjs 8097 > "$RUNNER_TEMP/stub.log" 2>&1 &
-          TALK2ME_TEST_LLM=http://127.0.0.1:8097 nohup bunx vite preview --port 5174 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          MARSHMEMOS_TEST_LLM=http://127.0.0.1:8097 nohup bunx vite preview --port 5174 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
           for i in $(seq 30); do curl -sf http://localhost:5174/test-llm/health && break; sleep 1; done
 
       - name: Voice note end to end

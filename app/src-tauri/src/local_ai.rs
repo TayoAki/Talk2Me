@@ -1,4 +1,4 @@
-//! Talk2Me Local AI: AI cleanup with no API key and no network.
+//! Marshmemos Local AI: AI cleanup with no API key and no network.
 //!
 //! A small open model runs in `llama-server` (llama.cpp, MIT), which ships
 //! inside the app as a Tauri sidecar built by `scripts/build-llama-server.sh`.
@@ -7,7 +7,7 @@
 //! stops after a few idle minutes to give its memory back.
 //!
 //! The server runs under a guardian: this executable started with
-//! [`GUARDIAN_FLAG`], which kills the server when its stdin closes. Talk2Me
+//! [`GUARDIAN_FLAG`], which kills the server when its stdin closes. Marshmemos
 //! holds the other end, so a crash or force-quit can't leave a model using
 //! gigabytes of RAM in the background.
 
@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 pub const LOCAL_AI_PROVIDER_ID: &str = "local_ai";
 
 /// Argument that turns this executable into the server's guardian.
-pub const GUARDIAN_FLAG: &str = "--talk2me-local-ai-guardian";
+pub const GUARDIAN_FLAG: &str = "--marshmemos-local-ai-guardian";
 
 /// How long the server may sit unused before it is stopped.
 const IDLE_SHUTDOWN: Duration = Duration::from_secs(10 * 60);
@@ -116,11 +116,11 @@ pub fn is_downloaded(m: &LocalModel) -> bool {
 }
 
 /// The llama-server executable: the bundled sidecar next to this executable,
-/// `TALK2ME_LLAMA_SERVER`, the dev build from `scripts/build-llama-server.sh`,
+/// `MARSHMEMOS_LLAMA_SERVER`, the dev build from `scripts/build-llama-server.sh`,
 /// or `llama-server` on PATH.
 pub fn server_binary() -> Option<PathBuf> {
     let name = format!("llama-server{}", std::env::consts::EXE_SUFFIX);
-    if let Some(path) = std::env::var_os("TALK2ME_LLAMA_SERVER").map(PathBuf::from) {
+    if let Some(path) = std::env::var_os("MARSHMEMOS_LLAMA_SERVER").map(PathBuf::from) {
         if path.is_file() {
             return Some(path);
         }
@@ -136,7 +136,7 @@ pub fn server_binary() -> Option<PathBuf> {
     }
     #[cfg(debug_assertions)]
     {
-        let triple = env!("TALK2ME_TARGET_TRIPLE");
+        let triple = env!("MARSHMEMOS_TARGET_TRIPLE");
         let dev = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
             "binaries/llama-server-{triple}{}",
             std::env::consts::EXE_SUFFIX
@@ -207,7 +207,7 @@ async fn download_inner(m: &LocalModel, dir: &Path) -> Result<(), String> {
     let final_path = dir.join(m.file);
     let part_path = dir.join(format!("{}.part", m.file));
     let response = reqwest::Client::builder()
-        .user_agent("Talk2Me")
+        .user_agent("Marshmemos")
         .connect_timeout(Duration::from_secs(20))
         .build()
         .map_err(|e| e.to_string())?
@@ -251,7 +251,7 @@ async fn download_inner(m: &LocalModel, dir: &Path) -> Result<(), String> {
     file.flush().map_err(|e| e.to_string())?;
     drop(file);
 
-    let digest = talk2me_core::license::encode_hex(&hasher.finalize());
+    let digest = marshmemos_core::license::encode_hex(&hasher.finalize());
     if done != m.size_bytes || digest != m.sha256 {
         let _ = std::fs::remove_file(&part_path);
         return Err(format!(

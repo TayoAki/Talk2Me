@@ -16,7 +16,7 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		7A1C00000000000000000002 /* WatchInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C00000000000000000001 /* WatchInbox.swift */; };
-		7A1C00000000000000000004 /* Talk2MeWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C00000000000000000003 /* Talk2MeWatchApp.swift */; };
+		7A1C00000000000000000004 /* MarshmemosWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C00000000000000000003 /* MarshmemosWatchApp.swift */; };
 		7A1C00000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7A1C00000000000000000005 /* Assets.xcassets */; };
 		7A1C00000000000000000008 /* Watch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 7A1C00000000000000000007 /* Watch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -57,7 +57,7 @@
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		7A1C00000000000000000001 /* WatchInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchInbox.swift; sourceTree = "<group>"; };
-		7A1C00000000000000000003 /* Talk2MeWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Talk2MeWatchApp.swift; sourceTree = "<group>"; };
+		7A1C00000000000000000003 /* MarshmemosWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarshmemosWatchApp.swift; sourceTree = "<group>"; };
 		7A1C00000000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7A1C00000000000000000014 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7A1C00000000000000000007 /* Watch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Watch.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -120,7 +120,7 @@
 		7A1C00000000000000000009 /* Watch */ = {
 			isa = PBXGroup;
 			children = (
-				7A1C00000000000000000003 /* Talk2MeWatchApp.swift */,
+				7A1C00000000000000000003 /* MarshmemosWatchApp.swift */,
 				7A1C00000000000000000005 /* Assets.xcassets */,
 				7A1C00000000000000000014 /* Info.plist */,
 			);
@@ -248,7 +248,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				7A1C00000000000000000004 /* Talk2MeWatchApp.swift in Sources */,
+				7A1C00000000000000000004 /* MarshmemosWatchApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -406,7 +406,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
-				PRODUCT_BUNDLE_IDENTIFIER = com.talk2me.notes;
+				PRODUCT_BUNDLE_IDENTIFIER = com.marshmemos.notes;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
@@ -427,7 +427,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.talk2me.notes;
+				PRODUCT_BUNDLE_IDENTIFIER = com.marshmemos.notes;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
@@ -447,7 +447,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.talk2me.notes.watchkitapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.marshmemos.notes.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -470,7 +470,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.talk2me.notes.watchkitapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.marshmemos.notes.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;

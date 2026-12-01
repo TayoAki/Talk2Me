@@ -1,5 +1,5 @@
 import React from "react";
-import Talk2MeMascot from "../icons/Talk2MeMascot";
+import MarshmemosMascot from "../icons/MarshmemosMascot";
 
 interface MascotProps {
   /** Height in px. */
@@ -11,12 +11,12 @@ interface MascotProps {
 // The drawing's viewBox (624×584), so sizes and the wave's pivot match it.
 const BOX_ASPECT = 624 / 584;
 
-/** Talk2Me's mascot, the speech bubble and mic, optionally animated. */
+/** Marshmemos' mascot, the speech bubble and mic, optionally animated. */
 export const Mascot: React.FC<MascotProps> = ({ size, animation = null }) => (
   <span
     style={{ width: size * BOX_ASPECT, height: size }}
     className={`relative block origin-[50%_90%] rotate-[-8deg] select-none ${animation === "wave" ? "animate-wave" : animation === "slap" ? "animate-slap" : ""}`}
   >
-    <Talk2MeMascot className="absolute inset-0 h-full w-full" />
+    <MarshmemosMascot className="absolute inset-0 h-full w-full" />
   </span>
 );

@@ -11,7 +11,7 @@ import { ShowWhatsNewOnUpdate } from "../ShowWhatsNewOnUpdate";
 import { ThemeSelector } from "../ThemeSelector";
 import { LogDirectory } from "../debug";
 
-/** Talk2Me is built on Handy (MIT); its credit links here. */
+/** Marshmemos is built on Handy (MIT); its credit links here. */
 const HANDY_REPO_URL = "https://github.com/cjpais/Handy";
 
 export const AboutSettings: React.FC = () => {

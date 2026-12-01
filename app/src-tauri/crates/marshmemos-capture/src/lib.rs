@@ -15,13 +15,13 @@ use anyhow::{anyhow, Result};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SizedSample};
 use log::{error, info, warn};
+use marshmemos_core::notes::{Speaker, StreamResampler, SAMPLE_RATE};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use talk2me_core::notes::{Speaker, StreamResampler, SAMPLE_RATE};
 
 /// How often the WAV header is rewritten, so a crash loses little audio.
 const FLUSH_EVERY: Duration = Duration::from_secs(10);
@@ -573,7 +573,7 @@ mod tests {
     /// track recorded it: the real capture path of each OS (process tap on
     /// macOS, loopback on Windows, the PulseAudio monitor on Linux). Needs
     /// an output device and, on macOS, the System Audio Recording permission:
-    /// `cargo test -p talk2me-capture -- --ignored --nocapture`
+    /// `cargo test -p marshmemos-capture -- --ignored --nocapture`
     #[test]
     #[ignore = "needs an audio output device (and on macOS, permission)"]
     fn records_the_computers_audio() {
@@ -604,7 +604,7 @@ mod tests {
             .iter()
             .find(|t| t.speaker == Speaker::Others)
             .expect("an Others track");
-        if std::env::var_os("TALK2ME_LOOPBACK_UNAVAILABLE").is_some() {
+        if std::env::var_os("MARSHMEMOS_LOOPBACK_UNAVAILABLE").is_some() {
             // A machine whose audio engine returns silence for loopback (an
             // independent WASAPI client heard nothing either). Still require
             // the loopback stream to deliver audio at the right rate, and the

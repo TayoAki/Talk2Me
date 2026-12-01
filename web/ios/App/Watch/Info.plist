@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Talk2Me</string>
+	<string>Marshmemos</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -21,10 +21,10 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Talk2Me records voice notes on your watch and sends them to your iPhone to be written up.</string>
+	<string>Marshmemos records voice notes on your watch and sends them to your iPhone to be written up.</string>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>
-	<string>com.talk2me.notes</string>
+	<string>com.marshmemos.notes</string>
 </dict>
 </plist>

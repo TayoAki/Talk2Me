@@ -1,10 +1,10 @@
 [package]
-name = "talk2me-capture"
+name = "marshmemos-capture"
 version = "0.1.0"
 edition = "2021"
-license = "LicenseRef-Talk2Me-Proprietary"
+license = "LicenseRef-Marshmemos-Proprietary"
 publish = false
-description = "Records the microphone and the computer's sound output (macOS process tap, Windows loopback, Linux PulseAudio monitor) for Talk2Me's meeting notes."
+description = "Records the microphone and the computer's sound output (macOS process tap, Windows loopback, Linux PulseAudio monitor) for Marshmemos' meeting notes."
 
 [dependencies]
 anyhow = "1"
@@ -12,7 +12,7 @@ anyhow = "1"
 cpal = "0.18"
 hound = "3.5"
 log = "0.4"
-talk2me-core = { path = "../talk2me-core" }
+marshmemos-core = { path = "../marshmemos-core" }
 
 # On Linux the computer's audio comes from the PulseAudio/PipeWire monitor
 # source; cpal's PulseAudio host is pure Rust (no libpulse needed).

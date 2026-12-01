@@ -1,9 +1,9 @@
 // A voice note end to end in a real browser: Chromium's fake microphone plays
-// a spoken memo, Talk2Me Web records it, transcribes it on the device with
+// a spoken memo, Marshmemos Web records it, transcribes it on the device with
 // Whisper, writes the note with the AI endpoint, and exports Markdown.
 //
 // Needs the app served on :5174 (`bun run dev`, or `bun run build` and
-// `bunx vite preview`) with TALK2ME_TEST_LLM set to an OpenAI-compatible
+// `bunx vite preview`) with MARSHMEMOS_TEST_LLM set to an OpenAI-compatible
 // server and the Whisper files in public/models (see web/README.md):
 //   node tests/e2e.mjs memo.wav [screenshot-dir]
 // The memo should ask to call the roofing company on Tuesday.
@@ -37,7 +37,7 @@ const desktopFiles = [
   {
     name: file.name.replace(/\(w\d+\)\.md$/, "(42).md"),
     text: file.markdown
-      .replace(/talk2me_web_id: \d+/, "talk2me_id: 42")
+      .replace(/marshmemos_web_id: \d+/, "marshmemos_id: 42")
       .replace(/^# .*$/m, "# Roof leak (edited on the desktop)"),
   },
   {
@@ -49,7 +49,7 @@ const desktopFiles = [
       "kind: meeting",
       "duration_minutes: 45",
       'tags: ["board"]',
-      "talk2me_id: 7",
+      "marshmemos_id: 7",
       "---",
       "",
       "# Board meeting",
@@ -101,12 +101,12 @@ await report(browser, [
   ["the desktop's title edit arrived", listed.includes("Roof leak (edited on the desktop)")],
   ["the desktop-only note is listed", listed.includes("Board meeting")],
   ["opening the files again changes nothing", /No new notes/.test(again)],
-  ["saved back as the desktop's note", /talk2me_id: 42/.test(back.markdown)],
+  ["saved back as the desktop's note", /marshmemos_id: 42/.test(back.markdown)],
   ["saved back under the desktop's file name", /\(42\)\.md$/.test(back.name)],
   ["transcript mentions the roofing company", /roof/i.test(transcript)],
   ["notes mention Tuesday", /tuesday/i.test(notes)],
   ["checklist items show as boxes", !notes.includes("[ ]")],
-  ["export uses web ids", /talk2me_web_id: \d+/.test(file.markdown)],
+  ["export uses web ids", /marshmemos_web_id: \d+/.test(file.markdown)],
   ["export file name", /\(w\d+\)\.md$/.test(file.name)],
   [`nothing sent to other hosts (${[...thirdParty].join(", ") || "none"})`, thirdParty.size === 0],
 ]);

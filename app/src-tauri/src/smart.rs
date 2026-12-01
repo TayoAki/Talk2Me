@@ -1,7 +1,7 @@
-//! Talk2Me's processing of a finished dictation: snippets, app-aware styles,
+//! Marshmemos' processing of a finished dictation: snippets, app-aware styles,
 //! AI cleanup with output guards, command mode, and replacement rules.
 //!
-//! The pure logic lives in `talk2me-core`; this module feeds it settings, the
+//! The pure logic lives in `marshmemos-core`; this module feeds it settings, the
 //! captured app context and the language model, and decides what to paste.
 
 use crate::licensing;
@@ -11,11 +11,11 @@ use crate::settings::{
     AppSettings, PostProcessApiFormat, APPLE_INTELLIGENCE_PROVIDER_ID, SMART_PROMPT_ID,
 };
 use log::{debug, info, warn};
+use marshmemos_core::context::ActiveContext;
+use marshmemos_core::prompt::{self, ChatPrompt, CleanupInput};
+use marshmemos_core::{guard, replacements, snippets, style};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use talk2me_core::context::ActiveContext;
-use talk2me_core::prompt::{self, ChatPrompt, CleanupInput};
-use talk2me_core::{guard, replacements, snippets, style};
 use tauri::AppHandle;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
@@ -55,7 +55,7 @@ pub fn begin_context_capture(session: u64) {
         .name("context".into())
         .spawn(move || {
             let started = Instant::now();
-            let context = talk2me_core::context::capture();
+            let context = marshmemos_core::context::capture();
             debug!(
                 "Captured app context in {:?}: {:?}",
                 started.elapsed(),

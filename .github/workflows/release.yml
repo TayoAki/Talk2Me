@@ -27,15 +27,15 @@ jobs:
       # before it creates a draft or starts seven builds.
       - name: Check license public key
         env:
-          LICENSE_PUBLIC_KEY: ${{ vars.TALK2ME_LICENSE_PUBLIC_KEY }}
+          LICENSE_PUBLIC_KEY: ${{ vars.MARSHMEMOS_LICENSE_PUBLIC_KEY || vars.TALK2ME_LICENSE_PUBLIC_KEY }}
         run: |
           key="$(printf '%s' "$LICENSE_PUBLIC_KEY" | tr -d '[:space:]')"
           if [ -z "$key" ]; then
-            echo "::error title=TALK2ME_LICENSE_PUBLIC_KEY is not set::Set the repository variable TALK2ME_LICENSE_PUBLIC_KEY to the license public key (see docs/RELEASING.md). A release built without it can't accept license keys."
+            echo "::error title=MARSHMEMOS_LICENSE_PUBLIC_KEY is not set::Set the repository variable MARSHMEMOS_LICENSE_PUBLIC_KEY to the license public key (see docs/RELEASING.md). A release built without it can't accept license keys."
             exit 1
           fi
           if ! [[ "$key" =~ ^[0-9a-fA-F]{64}$ ]]; then
-            echo "::error title=TALK2ME_LICENSE_PUBLIC_KEY is malformed::The repository variable TALK2ME_LICENSE_PUBLIC_KEY must be the 64 hex characters printed by 'talk2me-license keygen'."
+            echo "::error title=MARSHMEMOS_LICENSE_PUBLIC_KEY is malformed::The repository variable MARSHMEMOS_LICENSE_PUBLIC_KEY must be the 64 hex characters printed by 'marshmemos-license keygen'."
             exit 1
           fi
 
@@ -110,7 +110,7 @@ jobs:
       target: ${{ matrix.target }}
       build-args: ${{ matrix.args }}
       sign-binaries: true
-      asset-prefix: "talk2me"
+      asset-prefix: "marshmemos"
       upload-artifacts: false
       release-id: ${{ needs.create-release.outputs.release-id }}
       # Every platform builds the commit the draft release points at.

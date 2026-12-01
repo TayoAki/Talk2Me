@@ -47,7 +47,7 @@ interface Persisted {
   lessons: { hold: boolean; tap: boolean };
   /** Set when All set's panel jumps back to a screen; continuing returns here. */
   returnTo: OnboardingStep | null;
-  /** Start Talk2Me at login: set on All set, saved when they finish. */
+  /** Start Marshmemos at login: set on All set, saved when they finish. */
   atLogin: boolean;
   /** The AI step's answer; "local" downloads offline AI in the background. */
   aiChoice: AiChoice | null;

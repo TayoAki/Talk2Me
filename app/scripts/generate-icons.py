@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates Talk2Me's app and tray icons from the SVG drawings below.
+"""Generates Marshmemos' app and tray icons from the SVG drawings below.
 
 Usage (from app/):  python3 scripts/generate-icons.py
 Needs `rsvg-convert` (librsvg) and `bunx tauri icon` (the Tauri CLI, installed

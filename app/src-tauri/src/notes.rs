@@ -1,6 +1,6 @@
 //! Voice notes and meeting notes: one recording at a time, then a background
 //! queue that transcribes each note and writes it up with the AI provider
-//! (Talk2Me Local AI by default), without blocking dictation.
+//! (Marshmemos Local AI by default), without blocking dictation.
 //!
 //! A meeting's transcript comes from two tracks, the microphone ("You") and
 //! the computer's audio ("Others"), each cut at pauses and transcribed piece
@@ -8,6 +8,9 @@
 
 use anyhow::{anyhow, Result};
 use log::{error, info, warn};
+use marshmemos_core::notes::{
+    self, NoteKind, NoteTemplate, RewritePreset, Segment, SpanOptions, Speaker, SAMPLE_RATE,
+};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::cell::Cell;
@@ -18,9 +21,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
 use std::time::Duration;
-use talk2me_core::notes::{
-    self, NoteKind, NoteTemplate, RewritePreset, Segment, SpanOptions, Speaker, SAMPLE_RATE,
-};
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 
@@ -47,7 +47,7 @@ const SYNC_EVERY: Duration = Duration::from_secs(20);
 pub const INBOX: &str = "Inbox";
 const INBOX_MEETINGS: &str = "Meetings";
 const INBOX_IMPORTED: &str = "Imported";
-/// Recordings Talk2Me can read (`decode_audio_file`).
+/// Recordings Marshmemos can read (`decode_audio_file`).
 const INBOX_EXTENSIONS: &[&str] = &[
     "m4a", "mp3", "aac", "wav", "flac", "ogg", "oga", "opus", "webm", "mp4", "mov",
 ];
@@ -202,7 +202,7 @@ impl NotesManager {
         loop {
             if let Some(folder) = self.sync_folder() {
                 for id in import_web_notes(&self.store, &folder) {
-                    info!("Note {id} came in from Talk2Me Web");
+                    info!("Note {id} came in from Marshmemos Web");
                     self.saved(id);
                 }
                 for id in apply_folder_edits(&self.store, &folder) {
@@ -357,7 +357,7 @@ impl NotesManager {
             );
         }
         if tracks.iter().all(|t| t.samples == 0) {
-            let message = "no audio reached Talk2Me; check the microphone";
+            let message = "no audio reached Marshmemos; check the microphone";
             self.store
                 .set_status(id, NoteStatus::Failed, Some(message))?;
             self.saved(id);
@@ -725,10 +725,10 @@ impl NotesManager {
             .ok_or("the note no longer exists")?;
         let settings = get_settings(&self.app);
         if !crate::smart::ai_configured(&settings) {
-            return Err("set up an AI provider (or Talk2Me Local AI) first".into());
+            return Err("set up an AI provider (or Marshmemos Local AI) first".into());
         }
         if !crate::licensing::pro_available(&self.app) {
-            return Err("rewriting needs a Talk2Me license".into());
+            return Err("rewriting needs a Marshmemos license".into());
         }
         let instruction = match (preset, instruction) {
             (_, Some(custom)) if !custom.trim().is_empty() => custom,
@@ -746,7 +746,7 @@ impl NotesManager {
             &prompt,
             REWRITE_TIMEOUT,
         ))?;
-        let reply = talk2me_core::guard::tidy(&reply, text);
+        let reply = marshmemos_core::guard::tidy(&reply, text);
         if reply.trim().is_empty() {
             return Err("the model returned nothing".into());
         }
@@ -831,7 +831,7 @@ fn apply_folder_edits(store: &NotesStore, folder: &Path) -> Vec<i64> {
     changed
 }
 
-/// Takes in notes that Talk2Me Web saved into `folder`: each becomes a note
+/// Takes in notes that Marshmemos Web saved into `folder`: each becomes a note
 /// here (or updates the one it already became) and its file is removed, since
 /// the app then writes the note's own file. Returns the ids that changed.
 fn import_web_notes(store: &NotesStore, folder: &Path) -> Vec<i64> {
@@ -999,10 +999,10 @@ pub async fn send_webhook(url: &str, note: &Note) -> Result<(), String> {
     if parsed.scheme() != "https" && !(parsed.scheme() == "http" && local) {
         return Err("the webhook address must start with https://".into());
     }
-    let created = talk2me_core::mcp::iso_utc(note.created_at);
+    let created = marshmemos_core::mcp::iso_utc(note.created_at);
     let export = note.export();
     let body = serde_json::json!({
-        "source": "talk2me",
+        "source": "marshmemos",
         "event": "note.ready",
         "note": export,
         "created_at_iso": created,
@@ -1095,7 +1095,7 @@ mod tests {
             vec!["2026-11-30 Renamed (7).md", "unrelated (7).md.txt"]
         );
         let text = std::fs::read_to_string(dir.join("2026-11-30 Renamed (7).md")).unwrap();
-        assert!(text.contains("talk2me_id: 7") && text.contains("## Summary"));
+        assert!(text.contains("marshmemos_id: 7") && text.contains("## Summary"));
         remove_synced(&dir, 7, None);
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&dir);
@@ -1161,11 +1161,11 @@ mod tests {
     }
 
     #[test]
-    fn notes_saved_from_talk2me_web_are_taken_in_once() {
+    fn notes_saved_from_marshmemos_web_are_taken_in_once() {
         let data = temp("web-notes");
         let folder = temp("web-folder");
         let store = NotesStore::open(&data).unwrap();
-        // What Talk2Me Web's Download writes: the desktop format with a web id.
+        // What Marshmemos Web's Download writes: the desktop format with a web id.
         let web = notes::NoteExport {
             id: 1,
             kind: NoteKind::Voice,
@@ -1178,7 +1178,7 @@ mod tests {
         };
         let file = folder.join(notes::sync_file_name(&web).replace("(1).md", "(w1).md"));
         let markdown =
-            notes::to_synced_markdown(&web).replace("\ntalk2me_id: ", "\ntalk2me_web_id: ");
+            notes::to_synced_markdown(&web).replace("\nmarshmemos_id: ", "\nmarshmemos_web_id: ");
         std::fs::write(&file, &markdown).unwrap();
 
         let ids = import_web_notes(&store, &folder);

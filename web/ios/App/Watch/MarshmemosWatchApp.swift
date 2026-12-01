@@ -2,11 +2,11 @@ import AVFoundation
 import SwiftUI
 import WatchConnectivity
 
-/// Talk2Me on the wrist: one button records a voice note, which goes to the
+/// Marshmemos on the wrist: one button records a voice note, which goes to the
 /// iPhone app to be transcribed and written up there. WatchConnectivity keeps
 /// the recording queued until the phone is in reach.
 @main
-struct Talk2MeWatchApp: App {
+struct MarshmemosWatchApp: App {
     @StateObject private var recorder = WatchRecorder()
 
     var body: some Scene {
@@ -15,7 +15,7 @@ struct Talk2MeWatchApp: App {
                 .environmentObject(recorder)
                 .task {
                     // CI's simulator check: record a few seconds and send them.
-                    if ProcessInfo.processInfo.arguments.contains("-talk2me-selftest") {
+                    if ProcessInfo.processInfo.arguments.contains("-marshmemos-selftest") {
                         recorder.toggle()
                         try? await Task.sleep(nanoseconds: 4_000_000_000)
                         recorder.toggle()
@@ -76,7 +76,7 @@ final class WatchRecorder: NSObject, ObservableObject {
                 if granted {
                     self.begin()
                 } else {
-                    self.status = "Allow the microphone for Talk2Me in Settings"
+                    self.status = "Allow the microphone for Marshmemos in Settings"
                 }
             }
         }
@@ -89,7 +89,7 @@ final class WatchRecorder: NSObject, ObservableObject {
             try session.setActive(true)
             let started = Date()
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("talk2me-\(Int(started.timeIntervalSince1970 * 1000)).m4a")
+                .appendingPathComponent("marshmemos-\(Int(started.timeIntervalSince1970 * 1000)).m4a")
             let recorder = try AVAudioRecorder(url: url, settings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVSampleRateKey: 16_000,
@@ -101,10 +101,10 @@ final class WatchRecorder: NSObject, ObservableObject {
             startedAt = started
             isRecording = true
             status = "Recording. Tap to stop."
-            print("Talk2Me watch: recording")
+            print("Marshmemos watch: recording")
         } catch {
             status = "Couldn't record: \(error.localizedDescription)"
-            print("Talk2Me watch: couldn't record: \(error)")
+            print("Marshmemos watch: couldn't record: \(error)")
         }
     }
 
@@ -121,7 +121,7 @@ final class WatchRecorder: NSObject, ObservableObject {
             "duration_ms": durationMs,
         ]
         status = "Sending to your iPhone…"
-        print("Talk2Me watch: sending \(durationMs) ms to the iPhone")
+        print("Marshmemos watch: sending \(durationMs) ms to the iPhone")
         send(recorder.url, details)
     }
 
@@ -144,12 +144,12 @@ final class WatchRecorder: NSObject, ObservableObject {
         session.sendMessage(
             message,
             replyHandler: { _ in
-                print("Talk2Me watch: on your iPhone")
+                print("Marshmemos watch: on your iPhone")
                 try? FileManager.default.removeItem(at: url)
                 Task { @MainActor in self.status = "On your iPhone." }
             },
             errorHandler: { error in
-                print("Talk2Me watch: queuing it instead (\(error.localizedDescription))")
+                print("Marshmemos watch: queuing it instead (\(error.localizedDescription))")
                 queue()
             }
         )
@@ -169,8 +169,8 @@ extension WatchRecorder: WCSessionDelegate {
         error: Error?
     ) {
         let message = error.map { "Not sent yet: \($0.localizedDescription)" }
-            ?? "On your iPhone. Open Talk2Me there to see the note."
-        print("Talk2Me watch: \(message)")
+            ?? "On your iPhone. Open Marshmemos there to see the note."
+        print("Marshmemos watch: \(message)")
         if error == nil {
             try? FileManager.default.removeItem(at: fileTransfer.file.fileURL)
         }

@@ -1,5 +1,5 @@
 //! A Model Context Protocol server over stdio that lets an AI assistant
-//! (Claude, ChatGPT, Cursor) read the user's Talk2Me notes. It is read-only:
+//! (Claude, ChatGPT, Cursor) read the user's Marshmemos notes. It is read-only:
 //! the assistant can list, search and open notes, nothing else.
 //!
 //! Each line on stdin is one JSON-RPC 2.0 message; [`handle_line`] returns
@@ -47,8 +47,8 @@ fn tools() -> Value {
     json!([
         {
             "name": "list_notes",
-            "title": "List Talk2Me notes",
-            "description": "Lists the user's Talk2Me voice notes and meeting notes, newest first. \
+            "title": "List Marshmemos notes",
+            "description": "Lists the user's Marshmemos voice notes and meeting notes, newest first. \
     Optionally filters by words in the note, a tag, or the kind of note. Returns each note's id, \
     title, kind, date, length and tags; open one with get_note.",
             "inputSchema": {
@@ -65,7 +65,7 @@ fn tools() -> Value {
         },
         {
             "name": "get_note",
-            "title": "Open a Talk2Me note",
+            "title": "Open a Marshmemos note",
             "description": "Returns one note as Markdown: title, date, tags, the written notes \
     (summary, decisions, action items) and the full transcript.",
             "inputSchema": {
@@ -253,8 +253,8 @@ pub fn handle_line(source: &dyn NoteSource, line: &str, version: &str) -> Option
                 json!({
                     "protocolVersion": protocol,
                     "capabilities": { "tools": { "listChanged": false } },
-                    "serverInfo": { "name": "talk2me-notes", "title": "Talk2Me notes", "version": version },
-                    "instructions": "Read-only access to the user's Talk2Me voice notes and \
+                    "serverInfo": { "name": "marshmemos-notes", "title": "Marshmemos notes", "version": version },
+                    "instructions": "Read-only access to the user's Marshmemos voice notes and \
                 meeting notes. Use list_notes to find notes (by words, tag or kind) and get_note to read one. \
                 Meeting transcripts label the user as \"You\" and everyone else as \"Others\"."
                 }),
@@ -346,7 +346,7 @@ mod tests {
             r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{}}}"#,
         );
         assert_eq!(r["result"]["protocolVersion"], "2025-03-26");
-        assert_eq!(r["result"]["serverInfo"]["name"], "talk2me-notes");
+        assert_eq!(r["result"]["serverInfo"]["name"], "marshmemos-notes");
         let r = call(
             r#"{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}"#,
         );

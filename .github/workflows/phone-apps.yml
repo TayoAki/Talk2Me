@@ -1,8 +1,8 @@
 name: "Phone apps"
 
-# Builds the Android and iPhone apps (Talk2Me Web in a Capacitor shell) and
-# runs each one: Android in an emulator, where a voice note is spoken into the
-# phone's microphone and transcribed on the phone, and iOS in the simulator,
+# Builds the Android and iPhone apps (Marshmemos Web in a Capacitor shell) and
+# runs each one: Android in an emulator, where the microphone records and a
+# spoken memo is transcribed on the phone, and iOS in the simulator,
 # where the app must start and load its notes logic and the Apple Watch app,
 # paired with it, records a voice note and sends it to the iPhone. Debug builds, unsigned:
 # store builds need the signing keys, which never live in this repository.
@@ -12,14 +12,14 @@ on:
   push:
     paths:
       - "web/**"
-      - "app/src-tauri/crates/talk2me-core/**"
-      - "app/src-tauri/crates/talk2me-wasm/**"
+      - "app/src-tauri/crates/marshmemos-core/**"
+      - "app/src-tauri/crates/marshmemos-wasm/**"
       - ".github/workflows/phone-apps.yml"
   pull_request:
     paths:
       - "web/**"
-      - "app/src-tauri/crates/talk2me-core/**"
-      - "app/src-tauri/crates/talk2me-wasm/**"
+      - "app/src-tauri/crates/marshmemos-core/**"
+      - "app/src-tauri/crates/marshmemos-wasm/**"
       - ".github/workflows/phone-apps.yml"
 
 permissions:
@@ -49,7 +49,7 @@ jobs:
 
       - name: Install wasm-bindgen
         run: |
-          # Must match the wasm-bindgen version in talk2me-wasm's Cargo.toml.
+          # Must match the wasm-bindgen version in marshmemos-wasm's Cargo.toml.
           wasm-bindgen --version 2>/dev/null | grep -q " 0.2.110" ||
             cargo install wasm-bindgen-cli --version 0.2.110 --locked
 
@@ -104,32 +104,17 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: talk2me-android-debug
+          name: marshmemos-android-debug
           path: web/android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Install test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y espeak-ng pulseaudio pulseaudio-utils
+          sudo apt-get install -y espeak-ng
           npm install -g playwright@1.63.0
           echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/shots"
           espeak-ng -v en-us -s 150 -w "$RUNNER_TEMP/memo.wav" "Note to self. Call the roofing company on Tuesday about the leak in unit twelve."
-
-      - name: Set up a microphone for the emulator
-        run: |
-          pulseaudio -D --exit-idle-time=-1
-          sleep 2
-          pactl load-module module-null-sink sink_name=speakers
-          pactl set-default-sink speakers
-          pactl load-module module-null-sink sink_name=micsink
-          pactl load-module module-remap-source source_name=mic master=micsink.monitor
-          pactl set-default-source mic
-          # The emulator's own sound library can't log in to PulseAudio with
-          # today's cookie, so give it a socket that needs no login.
-          pactl load-module module-native-protocol-unix auth-anonymous=1 socket=/tmp/pulse-emulator.socket
-          echo "PULSE_SERVER=unix:/tmp/pulse-emulator.socket" >> "$GITHUB_ENV"
-          echo "QEMU_AUDIO_DRV=pa" >> "$GITHUB_ENV"
 
       - name: Enable KVM
         run: |
@@ -145,13 +130,12 @@ jobs:
           arch: x86_64
           ram-size: 4096M
           disk-size: 4096M
-          # The default options turn sound off; the test needs the microphone.
+          # The default options turn sound off; the test opens the microphone.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           working-directory: web
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            adb emu avd hostmicon
             node tests/android.mjs "$RUNNER_TEMP/memo.wav" "$RUNNER_TEMP/shots"
 
       - name: Keep the screenshots
@@ -223,8 +207,8 @@ jobs:
           read ios_runtime phone_type < <(pick iOS iPhone)
           read watch_runtime watch_type < <(pick watchOS "Apple Watch")
           echo "iPhone: $phone_type on $ios_runtime; watch: $watch_type on $watch_runtime"
-          phone=$(xcrun simctl create "Talk2Me iPhone" "$phone_type" "$ios_runtime")
-          watch=$(xcrun simctl create "Talk2Me Watch" "$watch_type" "$watch_runtime")
+          phone=$(xcrun simctl create "Marshmemos iPhone" "$phone_type" "$ios_runtime")
+          watch=$(xcrun simctl create "Marshmemos Watch" "$watch_type" "$watch_runtime")
           xcrun simctl pair "$watch" "$phone"
           xcrun simctl boot "$phone"
           xcrun simctl boot "$watch"
@@ -233,27 +217,27 @@ jobs:
 
           # The iPhone app: it starts and its notes logic loads.
           xcrun simctl install "$phone" "$app"
-          xcrun simctl privacy "$phone" grant microphone com.talk2me.notes
+          xcrun simctl privacy "$phone" grant microphone com.marshmemos.notes
           console="$shots/ios-console.txt"
-          xcrun simctl launch --console-pty "$phone" com.talk2me.notes > "$console" 2>&1 &
-          for i in $(seq 90); do grep -q "Talk2Me ready\|Talk2Me failed" "$console" && break; sleep 2; done
+          xcrun simctl launch --console-pty "$phone" com.marshmemos.notes > "$console" 2>&1 &
+          for i in $(seq 90); do grep -q "Marshmemos ready\|Marshmemos failed" "$console" && break; sleep 2; done
           sleep 3
           xcrun simctl io "$phone" screenshot "$shots/ios-launch.png"
-          grep -a "Talk2Me" "$console" || tail -40 "$console"
-          grep -aq "Talk2Me ready on ios: notes logic ok" "$console"
+          grep -a "Marshmemos" "$console" || tail -40 "$console"
+          grep -aq "Marshmemos ready on ios: notes logic ok" "$console"
 
           # The watch app: it records and sends the recording to the iPhone.
           xcrun simctl install "$watch" "$app/Watch/Watch.app"
-          xcrun simctl privacy "$watch" grant microphone com.talk2me.notes.watchkitapp
+          xcrun simctl privacy "$watch" grant microphone com.marshmemos.notes.watchkitapp
           watch_console="$shots/watch-console.txt"
-          xcrun simctl launch --console-pty "$watch" com.talk2me.notes.watchkitapp -talk2me-selftest > "$watch_console" 2>&1 &
+          xcrun simctl launch --console-pty "$watch" com.marshmemos.notes.watchkitapp -marshmemos-selftest > "$watch_console" 2>&1 &
           for i in $(seq 60); do grep -q "sending\|couldn't record" "$watch_console" && break; sleep 2; done
           xcrun simctl io "$watch" screenshot "$shots/watch.png"
           for i in $(seq 60); do grep -qE "voice notes? from the watch" "$console" && break; sleep 2; done
           xcrun simctl io "$phone" screenshot "$shots/ios-after-watch.png"
-          echo "--- watch ---"; grep -a "Talk2Me" "$watch_console" || tail -40 "$watch_console"
-          echo "--- iPhone ---"; grep -a "Talk2Me" "$console"
-          grep -aq "Talk2Me watch: sending" "$watch_console"
+          echo "--- watch ---"; grep -a "Marshmemos" "$watch_console" || tail -40 "$watch_console"
+          echo "--- iPhone ---"; grep -a "Marshmemos" "$console"
+          grep -aq "Marshmemos watch: sending" "$watch_console"
           if grep -aqE "voice notes? from the watch" "$console"; then
             echo "The iPhone app made a note of the watch's recording."
           else
@@ -262,17 +246,17 @@ jobs:
 
           # The iPhone side on its own, as if a recording had arrived while the
           # app was closed: it becomes a voice note when the app opens.
-          inbox="$(xcrun simctl get_app_container "$phone" com.talk2me.notes data)/Library/Application Support/WatchInbox"
+          inbox="$(xcrun simctl get_app_container "$phone" com.marshmemos.notes data)/Library/Application Support/WatchInbox"
           mkdir -p "$inbox"
           say -o "$RUNNER_TEMP/memo.aiff" "Note to self. Call the roofing company on Tuesday."
           afconvert -f m4af -d aac "$RUNNER_TEMP/memo.aiff" "$inbox/$(( $(date +%s) * 1000 ))-4000.m4a"
-          xcrun simctl terminate "$phone" com.talk2me.notes || true
+          xcrun simctl terminate "$phone" com.marshmemos.notes || true
           reopened="$shots/ios-console-reopened.txt"
-          xcrun simctl launch --console-pty "$phone" com.talk2me.notes > "$reopened" 2>&1 &
+          xcrun simctl launch --console-pty "$phone" com.marshmemos.notes > "$reopened" 2>&1 &
           for i in $(seq 60); do grep -qE "voice notes? from the watch" "$reopened" && break; sleep 2; done
           sleep 3
           xcrun simctl io "$phone" screenshot "$shots/ios-watch-note.png"
-          echo "--- iPhone, reopened ---"; grep -a "Talk2Me" "$reopened"
+          echo "--- iPhone, reopened ---"; grep -a "Marshmemos" "$reopened"
           grep -aqE "[0-9]+ voice notes? from the watch" "$reopened"
 
       - name: Keep the screenshots

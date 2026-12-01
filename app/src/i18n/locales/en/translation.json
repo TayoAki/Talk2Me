@@ -31,7 +31,7 @@
     "customModelDescription": "Not officially supported",
     "migration": {
       "title": "Your models need an update",
-      "description": "Talk2Me now uses a newer kind of model. Download the new version to keep transcribing. Old versions will be removed.",
+      "description": "Marshmemos now uses a newer kind of model. Download the new version to keep transcribing. Old versions will be removed.",
       "replaces": "Replaces {{name}}",
       "oldFormat": "Old format",
       "failed": "Download failed",
@@ -68,11 +68,11 @@
     "permissions": {
       "microphone": {
         "name": "Microphone",
-        "why": "So Talk2Me can hear you. Audio is turned into text on this computer and never uploaded."
+        "why": "So Marshmemos can hear you. Audio is turned into text on this computer and never uploaded."
       },
       "accessibility": {
         "name": "Accessibility",
-        "why": "So your shortcut works in every app, and Talk2Me can type the text where your cursor is."
+        "why": "So your shortcut works in every app, and Marshmemos can type the text where your cursor is."
       },
       "errors": {
         "checkFailed": "Failed to check permissions. Please try again.",
@@ -86,12 +86,12 @@
       "openSettings": "Open settings",
       "allowed": "Allowed",
       "waiting": "Waiting",
-      "turnOnMac": "Turn on Talk2Me in System Settings, then come back here.",
+      "turnOnMac": "Turn on Marshmemos in System Settings, then come back here.",
       "turnOnWindows": "Turn on microphone access in Windows Settings, then come back here.",
       "hintBoth": "Allow both to continue",
       "hintMicrophone": "Allow the microphone to continue",
       "welcomeBack": "Welcome back. Picking up where you left off.",
-      "relaunch": "Shortcut not responding after this? <relaunch>Relaunch Talk2Me</relaunch> and you'll land right back here."
+      "relaunch": "Shortcut not responding after this? <relaunch>Relaunch Marshmemos</relaunch> and you'll land right back here."
     },
     "shell": {
       "back": "Back",
@@ -102,11 +102,11 @@
       "title": "Speak instead of typing, in any app",
       "subtitle": "Pick the languages you will dictate in",
       "languagesLabel": "Languages",
-      "noMatch": "No language matches “{{query}}”. Talk2Me's models cover about 100 languages; more are in settings.",
+      "noMatch": "No language matches “{{query}}”. Marshmemos' models cover about 100 languages; more are in settings.",
       "appLanguage": "App language",
       "menusIn": "Menus in <b>{{language}}</b>",
       "chinese": {
-        "question": "You speak {{languages}}. Which characters should Talk2Me write?",
+        "question": "You speak {{languages}}. Which characters should Marshmemos write?",
         "label": "Chinese characters",
         "zh-Hans": "Simplified",
         "zh-Hant": "Taiwan",
@@ -167,8 +167,8 @@
         "detail": "{{size}}. Runs on this computer: nothing you say leaves it, and there's no API key.",
         "detailNoSize": "Runs on this computer: nothing you say leaves it, and there's no API key.",
         "downloading": "Downloading in the background. AI Cleanup in Settings shows its progress.",
-        "ready": "Already downloaded. Talk2Me will use it.",
-        "unavailable": "Not included in this build of Talk2Me."
+        "ready": "Already downloaded. Marshmemos will use it.",
+        "unavailable": "Not included in this build of Marshmemos."
       },
       "ownKey": {
         "title": "Use my own API key",
@@ -203,7 +203,7 @@
     },
     "try": {
       "title": "Give it a try!",
-      "subtitle": "Talk2Me's in the corner to help walk you through it",
+      "subtitle": "Marshmemos' in the corner to help walk you through it",
       "noteLabel": "Note",
       "placeholder": "New note",
       "hold": "Hold <keys/> and talk.",
@@ -231,14 +231,14 @@
     },
     "done": {
       "title": "You're all set",
-      "subMac": "Talk2Me's in your menu bar now. Hold or tap <keys/> in any app to talk.",
-      "subTray": "Talk2Me's in your system tray now. Hold or tap <keys/> in any app to talk.",
+      "subMac": "Marshmemos' in your menu bar now. Hold or tap <keys/> in any app to talk.",
+      "subTray": "Marshmemos' in your system tray now. Hold or tap <keys/> in any app to talk.",
       "hint": "You can change these later in Settings",
       "highFiveLabel": "Celebrate",
-      "atLogin": "Start Talk2Me when I log in",
+      "atLogin": "Start Marshmemos when I log in",
       "finish": "Done",
       "panel": {
-        "name": "Talk2Me",
+        "name": "Marshmemos",
         "ready": "Ready",
         "languages": "Languages",
         "model": "Speech model",
@@ -363,7 +363,7 @@
     "general": {
       "title": "General",
       "shortcut": {
-        "title": "Talk2Me Shortcuts",
+        "title": "Marshmemos Shortcuts",
         "description": "Configure keyboard shortcuts to trigger speech-to-text recording",
         "loading": "Loading shortcuts...",
         "none": "No shortcuts configured",
@@ -409,7 +409,7 @@
       },
       "preferredLanguages": {
         "title": "Preferred Languages",
-        "description": "The languages you speak. Talk2Me uses them to recommend models.",
+        "description": "The languages you speak. Marshmemos uses them to recommend models.",
         "noMatch": "No language matches “{{query}}”",
         "weak": "No model recognizes {{languages}} well yet."
       },
@@ -436,17 +436,17 @@
         "fits": "For your languages",
         "untested": "Untested"
       },
-      "untestedNote": "Not tested with Talk2Me. They may be slower or make more mistakes.",
+      "untestedNote": "Not tested with Marshmemos. They may be slower or make more mistakes.",
       "untestedHidden_one": "{{count}} more model isn’t tuned for dictation. Search to find it.",
       "untestedHidden_other": "{{count}} more models aren’t tuned for dictation. Search to find one.",
-      "emptyYours": "No models yet. Pick one below: it downloads, then Talk2Me uses it.",
+      "emptyYours": "No models yet. Pick one below: it downloads, then Marshmemos uses it.",
       "showMore": "Show {{count}} more",
       "showFewer": "Show fewer",
       "download": "Download and use",
       "downloadingThenUse": "{{percent}}% of {{total}}, then switches",
       "loading": "Loading…",
       "deleteAsk": "Delete {{name}}? It frees {{size}}.",
-      "deleteAskActive": "Delete {{name}}? Talk2Me can’t transcribe until you pick another.",
+      "deleteAskActive": "Delete {{name}}? Marshmemos can’t transcribe until you pick another.",
       "cancel": "Cancel",
       "deleteModel": "Delete {{name}}",
       "cancelDownload": "Stop downloading {{name}}",
@@ -460,14 +460,14 @@
         "marks": "? hasn’t been measured yet. — doesn’t hear that language."
       },
       "retiredNotice": {
-        "title": "Old models no longer work with Talk2Me",
+        "title": "Old models no longer work with Marshmemos",
         "description": "They're taking up {{size}} on your computer.",
         "delete": "Delete models",
         "deleteFailed": "Some old models couldn't be deleted. Check the log for details."
       },
       "rescan": {
         "label": "Rescan",
-        "tooltip": "Rescan for models added to the models folder or Hugging Face cache outside Talk2Me"
+        "tooltip": "Rescan for models added to the models folder or Hugging Face cache outside Marshmemos"
       }
     },
     "languages": {
@@ -537,11 +537,11 @@
       },
       "autostart": {
         "label": "Launch on Startup",
-        "description": "Automatically start Talk2Me when you log in to your computer."
+        "description": "Automatically start Marshmemos when you log in to your computer."
       },
       "showTrayIcon": {
         "label": "Show Tray Icon",
-        "description": "Display the Talk2Me icon in the system tray."
+        "description": "Display the Marshmemos icon in the system tray."
       },
       "overlay": {
         "style": {
@@ -672,7 +672,7 @@
       "localAi": {
         "title": "Offline AI (no API key)",
         "description": "Runs a small AI model on this computer. Everything stays here; nothing you say is sent anywhere. The first cleanup after a break takes a few seconds while the model loads, and it unloads after 10 idle minutes to free memory.",
-        "unavailable": "This build of Talk2Me doesn't include offline AI. Choose an API provider below instead.",
+        "unavailable": "This build of Marshmemos doesn't include offline AI. Choose an API provider below instead.",
         "loadFailed": "Couldn't check offline AI.",
         "recommended": "Recommended",
         "details": "{{size}} · {{license}} license",
@@ -690,7 +690,7 @@
         "failed": "Download failed: {{error}}",
         "noModel": "None yet: download one in Offline AI above",
         "modelMissing": "{{name}}, not downloaded: download it in Offline AI above",
-        "modelDescription": "Talk2Me Local AI runs the model you chose in Offline AI above. It needs no API key."
+        "modelDescription": "Marshmemos Local AI runs the model you chose in Offline AI above. It needs no API key."
       },
       "api": {
         "title": "AI Provider",
@@ -755,7 +755,7 @@
       "trialEnded": "Your trial has ended, so AI cleanup and app styles are off. Dictation still works. Add a license key in License to turn them back on.",
       "formatting": {
         "title": "Formatting",
-        "description": "When you start dictating, Talk2Me notes the app you're in and formats the text for it."
+        "description": "When you start dictating, Marshmemos notes the app you're in and formats the text for it."
       },
       "smartFormatting": {
         "label": "Format for Each App",
@@ -798,7 +798,7 @@
         },
         "general": {
           "name": "General",
-          "description": "Every other app, and apps Talk2Me can't detect"
+          "description": "Every other app, and apps Marshmemos can't detect"
         }
       },
       "presets": {
@@ -825,17 +825,17 @@
       },
       "rules": {
         "title": "App Rules",
-        "description": "Choose the style for an app Talk2Me doesn't recognize, or override one it does. The text is matched against the app's name, ID and window title, ignoring case. Your rules are checked first, top to bottom.",
+        "description": "Choose the style for an app Marshmemos doesn't recognize, or override one it does. The text is matched against the app's name, ID and window title, ignoring case. Your rules are checked first, top to bottom.",
         "patternPlaceholder": "App name, ID or window title, e.g. Figma",
         "patternLabel": "App name, ID or window title",
         "add": "Add Rule",
         "remove": "Remove the rule for {{pattern}}",
         "duplicate": "There's already a rule for \"{{pattern}}\"",
-        "empty": "No rules yet. Talk2Me uses its built-in list of apps."
+        "empty": "No rules yet. Marshmemos uses its built-in list of apps."
       },
       "detect": {
         "title": "Test App Detection",
-        "description": "Check which app Talk2Me sees and the style it would use there. After you press Test, switch to that app within 3 seconds.",
+        "description": "Check which app Marshmemos sees and the style it would use there. After you press Test, switch to that app within 3 seconds.",
         "button": "Test",
         "again": "Test Again",
         "countdown": "Switch to the app you want to test… {{seconds}}",
@@ -849,10 +849,10 @@
         "why": "Why",
         "source": {
           "user_rule": "Matched one of your app rules",
-          "built_in": "Recognized from Talk2Me's built-in list",
+          "built_in": "Recognized from Marshmemos' built-in list",
           "fallback": "Not recognized, so the General style applies"
         },
-        "unavailable": "Talk2Me couldn't read the active app. Some desktops, such as GNOME and KDE on Wayland, don't report it. Dictation there uses the General style.",
+        "unavailable": "Marshmemos couldn't read the active app. Some desktops, such as GNOME and KDE on Wayland, don't report it. Dictation there uses the General style.",
         "failed": "Couldn't check the active app: {{error}}"
       }
     },
@@ -860,7 +860,7 @@
       "trialEnded": "Your trial has ended, so snippets are off. Replacements keep working. Add a license key in License to turn snippets back on.",
       "snippets": {
         "title": "Snippets",
-        "description": "Say a trigger phrase and Talk2Me types the saved text.",
+        "description": "Say a trigger phrase and Marshmemos types the saved text.",
         "howTriggers": "Say just the trigger, or \"insert\" and the trigger, to type only the snippet. A trigger of two or more words also works inside a longer sentence.",
         "howVariables": "The text can include <code>{date}</code>, <code>{time}</code>, <code>{weekday}</code> and <code>{clipboard}</code>, filled in when the snippet is typed.",
         "triggerPlaceholder": "Trigger phrase, e.g. my calendar link",
@@ -902,7 +902,7 @@
         "expired": "Trial ended"
       },
       "buy": {
-        "title": "Buy Talk2Me",
+        "title": "Buy Marshmemos",
         "description": "A one-time $10 payment for a lifetime license. Your key is shown as soon as you check out.",
         "button": "Buy for $10"
       },
@@ -921,12 +921,12 @@
         "cancel": "Cancel"
       },
       "errors": {
-        "malformed": "That doesn't look like a Talk2Me license key. Copy the whole key from your purchase page and try again.",
+        "malformed": "That doesn't look like a Marshmemos license key. Copy the whole key from your purchase page and try again.",
         "bad_signature": "This key isn't valid. Check that you copied all of it.",
-        "unsupported_version": "This key needs a newer version of Talk2Me. Update the app, then try again.",
+        "unsupported_version": "This key needs a newer version of Marshmemos. Update the app, then try again.",
         "revoked": "This key has been deactivated. Contact support if you think that's a mistake.",
-        "no_public_key": "This build of Talk2Me can't accept license keys. Official releases can.",
-        "storage": "Talk2Me couldn't save the license on this computer. Try again.",
+        "no_public_key": "This build of Marshmemos can't accept license keys. Official releases can.",
+        "storage": "Marshmemos couldn't save the license on this computer. Try again.",
         "unknown": "Something went wrong ({{error}}). Try again."
       }
     },
@@ -981,7 +981,7 @@
       },
       "updateChecks": {
         "label": "Check for Updates",
-        "description": "Automatically check for new versions of Talk2Me",
+        "description": "Automatically check for new versions of Marshmemos",
         "lockedDescription": "Disabled by system configuration (HANDY_DISABLE_UPDATER)"
       },
       "whatsNewPreview": {
@@ -1088,7 +1088,7 @@
       },
       "keyboardDiagnostic": {
         "title": "Keyboard Diagnostic",
-        "description": "Checks whether keyboard events reach Talk2Me. Only event counts are recorded — never which keys you press.",
+        "description": "Checks whether keyboard events reach Marshmemos. Only event counts are recorded — never which keys you press.",
         "run": "Run 10s diagnostic",
         "running": "Listening… press your shortcut a few times (e.g. Option+Space)",
         "secureInputLabel": "Secure Input",
@@ -1102,7 +1102,7 @@
         "mouse": "Mouse",
         "verdictBlocked": "Secure Input is blocking key events — keyed shortcuts cannot work until it is resolved.",
         "verdictSuspicious": "Modifier events arrived but no key events — something is suppressing keys even though Secure Input reports disabled. Please report this on GitHub.",
-        "verdictOk": "Key events are reaching Talk2Me normally.",
+        "verdictOk": "Key events are reaching Marshmemos normally.",
         "verdictNoEvents": "No events captured — did you press any keys during the test?",
         "failed": "Diagnostic failed: {{error}}"
       }
@@ -1111,33 +1111,33 @@
       "title": "About",
       "version": {
         "title": "Version",
-        "description": "Current version of Talk2Me"
+        "description": "Current version of Marshmemos"
       },
       "whatsNewUpdates": {
         "label": "Show What's New",
-        "description": "Show release notes after Talk2Me updates"
+        "description": "Show release notes after Marshmemos updates"
       },
       "appDataDirectory": {
         "title": "App Data Directory",
-        "description": "Location where Talk2Me stores its data"
+        "description": "Location where Marshmemos stores its data"
       },
       "acknowledgments": {
         "title": "Acknowledgments",
         "handy": {
           "title": "Handy",
-          "description": "The open-source dictation app Talk2Me is built on",
+          "description": "The open-source dictation app Marshmemos is built on",
           "details": "Based on Handy by CJ Pais (MIT License). Thanks to CJ and everyone who contributes to Handy.",
           "button": "View on GitHub"
         },
         "ggml": {
           "title": "ggml",
           "description": "High-performance tensor library for on-device machine learning inference",
-          "details": "Talk2Me's local speech-to-text is built on transcribe.cpp and ggml. Thanks to the amazing work by Georgi Gerganov and contributors."
+          "details": "Marshmemos' local speech-to-text is built on transcribe.cpp and ggml. Thanks to the amazing work by Georgi Gerganov and contributors."
         }
       }
     },
     "notes": {
-      "trialEnded": "Your trial has ended, so Talk2Me won't write or rewrite notes. Recording and transcripts keep working. Add a license key in License to turn notes back on.",
+      "trialEnded": "Your trial has ended, so Marshmemos won't write or rewrite notes. Recording and transcripts keep working. Add a license key in License to turn notes back on.",
       "betterModel": "Meeting notes are much better with the Polished (Qwen3 4B) model: it catches action items and decisions the Fast model misses. Choose it in AI Cleanup.",
       "recorder": {
         "voiceNote": "Voice Note",
@@ -1194,7 +1194,7 @@
         "titlePlaceholder": "Title",
         "tagPlaceholder": "Add a tag",
         "removeTag": "Remove tag {{tag}}",
-        "noNotesYet": "No written notes yet. Set up Talk2Me Local AI or another AI provider in AI Cleanup, then choose Write Notes Again.",
+        "noNotesYet": "No written notes yet. Set up Marshmemos Local AI or another AI provider in AI Cleanup, then choose Write Notes Again.",
         "noTranscript": "No transcript yet.",
         "writeAgain": "Write Notes Again",
         "transcribeAgain": "Transcribe Again",
@@ -1222,7 +1222,7 @@
         "discardRewrite": "Discard",
         "customRewrite": "Or describe your own rewrite…",
         "runCustom": "Rewrite",
-        "unverified": "Check these numbers: Talk2Me couldn't match them to what was said: {{numbers}}",
+        "unverified": "Check these numbers: Marshmemos couldn't match them to what was said: {{numbers}}",
         "speakers": "\"You\" is your microphone and \"Others\" is everyone heard through your computer.",
         "trackMe": "Your microphone",
         "trackOthers": "Computer audio",
@@ -1251,8 +1251,8 @@
         "webhookTestSent": "Test note sent",
         "webhookFailed": "Webhook error: {{error}}",
         "sync": "Save Notes to a Folder",
-        "syncDescription": "Every note is saved as a Markdown file in a folder you choose. Pick one in iCloud Drive, Dropbox, Google Drive or OneDrive to read and edit your notes on your phone or the web: edits to a note's title, tags or notes come back into Talk2Me.",
-        "syncInbox": "Record on your phone: save a voice memo to the folder's Inbox (or Inbox/Meetings for a meeting) and Talk2Me turns it into a note while this computer is on. Notes made in Talk2Me Web and saved to this folder become notes here too.",
+        "syncDescription": "Every note is saved as a Markdown file in a folder you choose. Pick one in iCloud Drive, Dropbox, Google Drive or OneDrive to read and edit your notes on your phone or the web: edits to a note's title, tags or notes come back into Marshmemos.",
+        "syncInbox": "Record on your phone: save a voice memo to the folder's Inbox (or Inbox/Meetings for a meeting) and Marshmemos turns it into a note while this computer is on. Notes made in Marshmemos Web and saved to this folder become notes here too.",
         "syncChoose": "Choose Folder",
         "syncNow": "Save All Now",
         "syncOff": "Stop",
@@ -1287,7 +1287,7 @@
     "portableUpdateBrowseButton": "Open GitHub Releases"
   },
   "whatsNew": {
-    "title": "New in Talk2Me v{{version}}"
+    "title": "New in Marshmemos v{{version}}"
   },
   "common": {
     "playbackPosition": "Playback position",
@@ -1314,7 +1314,7 @@
     "microphoneSilentTitle": "Microphone Is Silent",
     "microphoneSilent": "Your microphone sent only silence. Check that it isn't muted, or choose a different microphone in Settings.",
     "recordingFailedTitle": "Failed to Start Recording",
-    "modelLoadFailed": "Talk2Me couldn't load this model. Try again or choose a different one.",
+    "modelLoadFailed": "Marshmemos couldn't load this model. Try again or choose a different one.",
     "modelLoadFailedTitle": "Failed to Load Model",
     "noModelSelected": "Download or select a model in Settings > Models.",
     "noModelSelectedTitle": "No Model Selected",
@@ -1322,7 +1322,7 @@
     "pasteFailedTitle": "Failed to Paste Text",
     "pasteFailed": "Text could not be pasted into the active application.",
     "pasteBlockedElevatedTitle": "Can't Paste into Admin Apps",
-    "pasteBlockedElevated": "The active application is running as administrator, so Talk2Me can't paste into it. You can copy the transcript from History.",
+    "pasteBlockedElevated": "The active application is running as administrator, so Marshmemos can't paste into it. You can copy the transcript from History.",
     "postProcessFailedTitle": "Pasted Without AI Cleanup",
     "postProcessFailed": "AI cleanup didn't finish or its result didn't look right, so the transcript was pasted as is.",
     "filePostProcessFailedTitle": "Transcribed Without AI Cleanup",
@@ -1345,11 +1345,11 @@
   },
   "appLanguage": {
     "title": "Application Language",
-    "description": "Change the language of the Talk2Me interface"
+    "description": "Change the language of the Marshmemos interface"
   },
   "theme": {
     "title": "Application Theme",
-    "description": "Choose whether Talk2Me follows your system theme or stays light or dark",
+    "description": "Choose whether Marshmemos follows your system theme or stays light or dark",
     "options": {
       "system": "System",
       "light": "Light",

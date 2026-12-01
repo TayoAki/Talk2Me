@@ -1,10 +1,10 @@
 [package]
-name = "talk2me-core"
+name = "marshmemos-core"
 version = "0.1.0"
 edition = "2021"
-license = "LicenseRef-Talk2Me-Proprietary"
+license = "LicenseRef-Marshmemos-Proprietary"
 publish = false
-description = "Talk2Me's dictation intelligence: app context, styles, prompts, output guards, snippets and license checks."
+description = "Marshmemos' dictation intelligence: app context, styles, prompts, output guards, snippets and license checks."
 
 [features]
 default = []

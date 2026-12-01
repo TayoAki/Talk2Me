@@ -30,7 +30,7 @@ on:
       asset-prefix:
         required: false
         type: string
-        default: "talk2me"
+        default: "marshmemos"
       asset-name-pattern:
         required: false
         type: string
@@ -115,34 +115,34 @@ jobs:
           fi
 
       # The license public key and buy URL are compiled in with option_env!,
-      # so they're exported only when set: an empty TALK2ME_BUY_URL would
+      # so they're exported only when set: an empty MARSHMEMOS_BUY_URL would
       # replace the app's default link with "". A release without the public
       # key could never accept a license key, so it stops here instead.
       - name: Configure license public key and buy URL
         shell: bash
         env:
-          LICENSE_PUBLIC_KEY: ${{ vars.TALK2ME_LICENSE_PUBLIC_KEY }}
-          BUY_URL: ${{ vars.TALK2ME_BUY_URL }}
+          LICENSE_PUBLIC_KEY: ${{ vars.MARSHMEMOS_LICENSE_PUBLIC_KEY || vars.TALK2ME_LICENSE_PUBLIC_KEY }}
+          BUY_URL: ${{ vars.MARSHMEMOS_BUY_URL || vars.TALK2ME_BUY_URL }}
           IS_RELEASE: ${{ inputs.release-id != '' }}
         run: |
           set -eo pipefail # optional variables may be empty
           key="$(printf '%s' "$LICENSE_PUBLIC_KEY" | tr -d '[:space:]')"
           if [ -z "$key" ]; then
             if [ "$IS_RELEASE" = "true" ]; then
-              echo "::error title=TALK2ME_LICENSE_PUBLIC_KEY is not set::Set the repository variable TALK2ME_LICENSE_PUBLIC_KEY to the license public key (see docs/RELEASING.md). A release built without it can't accept license keys."
+              echo "::error title=MARSHMEMOS_LICENSE_PUBLIC_KEY is not set::Set the repository variable MARSHMEMOS_LICENSE_PUBLIC_KEY to the license public key (see docs/RELEASING.md). A release built without it can't accept license keys."
               exit 1
             fi
-            echo "::notice::TALK2ME_LICENSE_PUBLIC_KEY is not set, so this build can't accept license keys."
+            echo "::notice::MARSHMEMOS_LICENSE_PUBLIC_KEY is not set, so this build can't accept license keys."
           elif ! [[ "$key" =~ ^[0-9a-fA-F]{64}$ ]]; then
-            echo "::error title=TALK2ME_LICENSE_PUBLIC_KEY is malformed::The repository variable TALK2ME_LICENSE_PUBLIC_KEY must be the 64 hex characters printed by 'talk2me-license keygen'."
+            echo "::error title=MARSHMEMOS_LICENSE_PUBLIC_KEY is malformed::The repository variable MARSHMEMOS_LICENSE_PUBLIC_KEY must be the 64 hex characters printed by 'marshmemos-license keygen'."
             exit 1
           else
-            echo "TALK2ME_LICENSE_PUBLIC_KEY=$key" >> "$GITHUB_ENV"
+            echo "MARSHMEMOS_LICENSE_PUBLIC_KEY=$key" >> "$GITHUB_ENV"
           fi
           if [ -n "$BUY_URL" ]; then
-            echo "TALK2ME_BUY_URL=$BUY_URL" >> "$GITHUB_ENV"
+            echo "MARSHMEMOS_BUY_URL=$BUY_URL" >> "$GITHUB_ENV"
           elif [ "$IS_RELEASE" = "true" ]; then
-            echo "::warning::TALK2ME_BUY_URL is not set, so Buy opens the app's built-in default link."
+            echo "::warning::MARSHMEMOS_BUY_URL is not set, so Buy opens the app's built-in default link."
           fi
 
       # Decides which signers run. Secrets can't be tested in `if:`, so this
@@ -546,7 +546,7 @@ jobs:
           #     statically linking libomp.
           echo "TRANSCRIBE_CMAKE_ARGS=-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF" >> $env:GITHUB_ENV
 
-      # Bundle the VC++ runtime app-local so Talk2Me starts on machines without a
+      # Bundle the VC++ runtime app-local so Marshmemos starts on machines without a
       # current Microsoft redistributable. build.rs stages DLLs from these dirs
       # into transcribe-libs/, using the same VS install that compiled the code.
       # x64 also needs vcomp140.dll for ggml OpenMP; ARM64 disables OpenMP.
@@ -611,7 +611,7 @@ jobs:
       # transcribe-cpp-sys's CMake install during the cargo build, but nothing
       # ships them. Pre-build the app so that install dir exists, then expose it
       # via LD_LIBRARY_PATH so the AppImage's linuxdeploy can resolve
-      # libtranscribe.so (a NEEDED of `talk2me`) while bundling. tauri-action
+      # libtranscribe.so (a NEEDED of `marshmemos`) while bundling. tauri-action
       # reuses this compile incrementally. build.rs stages the runtime and
       # dlopen'd modules into transcribe-libs/, which tauri.conf.json includes.
       - name: Pre-build and locate transcribe-cpp backend libs (Linux)
@@ -640,7 +640,7 @@ jobs:
           echo "Located transcribe-cpp libs in: $LIBDIR"
           ls -la "$LIBDIR"
           echo "LD_LIBRARY_PATH=$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
-          # linuxdeploy resolves `talk2me`'s NEEDED libs via `ldd` and HARD-FAILS
+          # linuxdeploy resolves `marshmemos`'s NEEDED libs via `ldd` and HARD-FAILS
           # on an unresolved one (it does not warn-and-skip). libtranscribe.so
           # lives only in the cargo build tree, so also publish it (and the ggml
           # libs it pulls in) to the system linker cache — belt-and-suspenders
@@ -729,7 +729,7 @@ jobs:
             bun -e 'const e = process.env; process.stdout.write(JSON.stringify({ bundle: { windows: { signCommand: {
               cmd: "trusted-signing-cli",
               args: ["-e", e.AZURE_TRUSTED_SIGNING_ENDPOINT.trim(), "-a", e.AZURE_TRUSTED_SIGNING_ACCOUNT.trim(),
-                     "-c", e.AZURE_TRUSTED_SIGNING_PROFILE.trim(), "-d", "Talk2Me", "%1"] } } } }, null, 2))' > "$conf"
+                     "-c", e.AZURE_TRUSTED_SIGNING_PROFILE.trim(), "-d", "Marshmemos", "%1"] } } } }, null, 2))' > "$conf"
             cat "$conf"
             args="$args --config $conf"
           fi
@@ -838,7 +838,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          # The runtime smoke test launches the packaged talk2me binary, which links
+          # The runtime smoke test launches the packaged marshmemos binary, which links
           # GTK (via tao) even for the headless --list-devices path and therefore
           # needs a display to start. CI runners are headless, so provide a virtual
           # X server via xvfb-run.
@@ -875,7 +875,7 @@ jobs:
             local root="$1"
             local label="$2"
             local vulkan_icd="${3:-}"
-            # Run under a virtual X server: talk2me initializes GTK on startup even
+            # Run under a virtual X server: marshmemos initializes GTK on startup even
             # on the headless --list-devices path, which fails without a display.
             # An AppImage audit supplies Mesa's software ICD so GPU registration
             # is deterministic even on a runner without physical graphics.
@@ -884,9 +884,9 @@ jobs:
               export VK_ICD_FILENAMES="$vulkan_icd"
             fi
             HANDY_NO_GTK_LAYER_SHELL=1 \
-            LD_LIBRARY_PATH="${root}/usr/lib/Talk2Me:${root}/usr/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
-              xvfb-run -a "${root}/usr/bin/talk2me" --list-devices \
-                >/tmp/talk2me-package-smoke.log 2>&1
+            LD_LIBRARY_PATH="${root}/usr/lib/Marshmemos:${root}/usr/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+              xvfb-run -a "${root}/usr/bin/marshmemos" --list-devices \
+                >/tmp/marshmemos-package-smoke.log 2>&1
             echo "${label} --list-devices smoke passed"
           }
 
@@ -900,13 +900,13 @@ jobs:
               fi
               listing="$(mktemp)"
               dpkg-deb -c "$deb" > "$listing"
-              require_pattern "$listing" 'usr/bin/talk2me$' "talk2me binary"
+              require_pattern "$listing" 'usr/bin/marshmemos$' "marshmemos binary"
               require_pattern "$listing" 'usr/bin/llama-server$' "llama-server sidecar"
-              require_pattern "$listing" 'usr/lib/Talk2Me/libtranscribe\.so(\.[0-9]+)+$' "transcribe runtime library (SONAME)"
-              require_pattern "$listing" 'usr/lib/Talk2Me/libggml-cpu.*\.so' "ggml CPU backend module"
+              require_pattern "$listing" 'usr/lib/Marshmemos/libtranscribe\.so(\.[0-9]+)+$' "transcribe runtime library (SONAME)"
+              require_pattern "$listing" 'usr/lib/Marshmemos/libggml-cpu.*\.so' "ggml CPU backend module"
               # The app's libs must stay out of the ldconfig-scanned /usr/lib
-              # (Handy issue #1639): app-private libs belong in /usr/lib/Talk2Me
-              # only. `[^/]+` excludes the Talk2Me/ subdir, so only direct hits match.
+              # (Handy issue #1639): app-private libs belong in /usr/lib/Marshmemos
+              # only. `[^/]+` excludes the Marshmemos/ subdir, so only direct hits match.
               if grep -Eq 'usr/lib/[^/]+\.so' "$listing"; then
                 echo "ERROR: libraries installed directly into /usr/lib (Handy issue #1639):" >&2
                 grep -E 'usr/lib/[^/]+\.so' "$listing" >&2
@@ -928,10 +928,10 @@ jobs:
               echo "Auditing rpm package: ${rpm_pkg}"
               listing="$(mktemp)"
               rpm -qpl "$rpm_pkg" > "$listing"
-              require_pattern "$listing" '/usr/bin/talk2me$' "talk2me binary"
+              require_pattern "$listing" '/usr/bin/marshmemos$' "marshmemos binary"
               require_pattern "$listing" '/usr/bin/llama-server$' "llama-server sidecar"
-              require_pattern "$listing" '/usr/lib/Talk2Me/libtranscribe\.so(\.[0-9]+)+$' "transcribe runtime library (SONAME)"
-              require_pattern "$listing" '/usr/lib/Talk2Me/libggml-cpu.*\.so' "ggml CPU backend module"
+              require_pattern "$listing" '/usr/lib/Marshmemos/libtranscribe\.so(\.[0-9]+)+$' "transcribe runtime library (SONAME)"
+              require_pattern "$listing" '/usr/lib/Marshmemos/libggml-cpu.*\.so' "ggml CPU backend module"
               # Same /usr/lib pollution guard as the deb audit (Handy issue #1639).
               if grep -Eq 'usr/lib/[^/]+\.so' "$listing"; then
                 echo "ERROR: libraries installed directly into /usr/lib (Handy issue #1639):" >&2
@@ -946,12 +946,12 @@ jobs:
             for appimage in "${BUNDLE_DIR}"/appimage/*.AppImage; do
               echo "Auditing AppImage package: ${appimage}"
               workdir="$(mktemp -d)"
-              cp "$appimage" "${workdir}/Talk2Me.AppImage"
-              chmod +x "${workdir}/Talk2Me.AppImage"
+              cp "$appimage" "${workdir}/Marshmemos.AppImage"
+              chmod +x "${workdir}/Marshmemos.AppImage"
               (
                 cd "$workdir"
-                ./Talk2Me.AppImage --appimage-extract >/dev/null
-                require_path "squashfs-root/usr/bin/talk2me" "AppImage talk2me binary"
+                ./Marshmemos.AppImage --appimage-extract >/dev/null
+                require_path "squashfs-root/usr/bin/marshmemos" "AppImage marshmemos binary"
                 require_path "squashfs-root/usr/bin/llama-server" "AppImage llama-server sidecar"
                 # Gear Lever and other integration tools consume the root entry;
                 # appimagetool does not update the copy under usr/share/applications.
@@ -998,9 +998,9 @@ jobs:
                 # llvmpipe is intentionally not exposed as a compute device by
                 # ggml, but reaching this log proves the module loaded against a
                 # usable system Vulkan loader/ICD instead of failing silently.
-                if ! grep -q 'load_backend: loaded Vulkan backend' /tmp/talk2me-package-smoke.log; then
+                if ! grep -q 'load_backend: loaded Vulkan backend' /tmp/marshmemos-package-smoke.log; then
                   echo "ERROR: AppImage could not initialize its Vulkan backend with a usable system ICD" >&2
-                  cat /tmp/talk2me-package-smoke.log >&2
+                  cat /tmp/marshmemos-package-smoke.log >&2
                   exit 1
                 fi
               )
@@ -1061,9 +1061,9 @@ jobs:
           function Assert-PackageContents {
             param([string]$Root, [string]$Label)
 
-            $app = Get-ChildItem $Root -Filter "talk2me.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            $app = Get-ChildItem $Root -Filter "marshmemos.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
             if (-not $app) {
-              throw "$Label package is missing talk2me.exe"
+              throw "$Label package is missing marshmemos.exe"
             }
             if (-not (Get-ChildItem $Root -Filter "llama-server.exe" -Recurse -ErrorAction SilentlyContinue)) {
               throw "$Label package is missing the llama-server.exe sidecar"
@@ -1077,7 +1077,7 @@ jobs:
             $deviceOutput = (& $app.FullName --list-devices | Out-String)
             $deviceOutput | Write-Host
             if ($LASTEXITCODE -ne 0) {
-              throw "$Label talk2me.exe --list-devices failed"
+              throw "$Label marshmemos.exe --list-devices failed"
             }
             if ("${{ inputs.target }}" -like "aarch64*" -and $deviceOutput -match "kind=(vulkan|cuda|metal|gpu)") {
               throw "$Label Windows ARM64 package unexpectedly exposed a GPU compute device"

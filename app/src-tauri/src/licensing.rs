@@ -1,17 +1,17 @@
-//! Talk2Me's license key and trial.
+//! Marshmemos' license key and trial.
 //!
 //! The key and the trial start date live in their own store, apart from
 //! settings, so resetting settings doesn't touch either. Keys are verified
 //! offline against the public key compiled into release builds
-//! (`TALK2ME_LICENSE_PUBLIC_KEY`); see `crates/talk2me-core/src/license.rs`.
+//! (`MARSHMEMOS_LICENSE_PUBLIC_KEY`); see `crates/marshmemos-core/src/license.rs`.
 
 use crate::notices::{self, Notice, NoticeCode, NoticeSource};
 use log::{info, warn};
+use marshmemos_core::license::{self, Entitlement};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
-use talk2me_core::license::{self, Entitlement};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_store::StoreExt;
 
@@ -26,8 +26,8 @@ pub const TRIAL_DAYS: u32 = 14;
 /// revoke a key.
 const REVOKED_IDS: &[&str] = &[];
 
-/// Where "Buy" goes. Set `TALK2ME_BUY_URL` when building releases.
-pub const BUY_URL: &str = match option_env!("TALK2ME_BUY_URL") {
+/// Where "Buy" goes. Set `MARSHMEMOS_BUY_URL` when building releases.
+pub const BUY_URL: &str = match option_env!("MARSHMEMOS_BUY_URL") {
     Some(url) => url,
     None => "https://github.com/TayoAki/Talk2Me#buy",
 };
@@ -43,12 +43,12 @@ fn now_secs() -> u64 {
 }
 
 /// The public key licenses are checked against: the one compiled in, or in
-/// debug builds the `TALK2ME_LICENSE_PUBLIC_KEY` environment variable at run
+/// debug builds the `MARSHMEMOS_LICENSE_PUBLIC_KEY` environment variable at run
 /// time, so keys can be tested without a release build.
 fn public_key() -> Option<license::VerifyingKey> {
-    let compiled = option_env!("TALK2ME_LICENSE_PUBLIC_KEY").map(str::to_string);
+    let compiled = option_env!("MARSHMEMOS_LICENSE_PUBLIC_KEY").map(str::to_string);
     #[cfg(debug_assertions)]
-    let compiled = compiled.or_else(|| std::env::var("TALK2ME_LICENSE_PUBLIC_KEY").ok());
+    let compiled = compiled.or_else(|| std::env::var("MARSHMEMOS_LICENSE_PUBLIC_KEY").ok());
     compiled.and_then(|hex| license::parse_public_key(&hex).ok())
 }
 

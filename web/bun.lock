@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "talk2me-web",
+      "name": "marshmemos-web",
       "dependencies": {
         "@capacitor/android": "8.4.3",
         "@capacitor/core": "8.4.3",

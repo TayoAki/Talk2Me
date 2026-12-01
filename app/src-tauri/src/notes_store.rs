@@ -4,13 +4,13 @@
 //! starting the app.
 
 use anyhow::{anyhow, Result};
+use marshmemos_core::mcp::{NoteFilter, NoteSource};
+use marshmemos_core::notes::{NoteExport, NoteKind, NoteTemplate, Speaker, WebNote};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use rusqlite_migration::{Migrations, M};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::{Path, PathBuf};
-use talk2me_core::mcp::{NoteFilter, NoteSource};
-use talk2me_core::notes::{NoteExport, NoteKind, NoteTemplate, Speaker, WebNote};
 
 static MIGRATIONS: &[M] = &[
     M::up(
@@ -139,7 +139,7 @@ pub struct NoteQuery {
 /// Tags as the app keeps them: cleaned up, without repeats.
 fn clean_tags(tags: &[String]) -> Vec<String> {
     tags.iter()
-        .filter_map(|t| talk2me_core::notes::normalize_tag(t))
+        .filter_map(|t| marshmemos_core::notes::normalize_tag(t))
         .fold(Vec::new(), |mut acc, t| {
             if !acc.contains(&t) {
                 acc.push(t);
@@ -155,12 +155,12 @@ pub struct NotesStore {
 }
 
 /// The app's data directory when the app isn't running (for `--mcp`): the
-/// portable folder, or where Tauri keeps it for `com.talk2me.desktop`.
+/// portable folder, or where Tauri keeps it for `com.marshmemos.desktop`.
 pub fn default_data_dir() -> Option<PathBuf> {
     if let Some(dir) = crate::portable::data_dir() {
         return Some(dir.clone());
     }
-    const ID: &str = "com.talk2me.desktop";
+    const ID: &str = "com.marshmemos.desktop";
     let env = |key: &str| {
         std::env::var_os(key)
             .filter(|v| !v.is_empty())
@@ -306,7 +306,7 @@ impl NotesStore {
         if let Some(tag) = query
             .tag
             .as_deref()
-            .and_then(talk2me_core::notes::normalize_tag)
+            .and_then(marshmemos_core::notes::normalize_tag)
         {
             values.push(format!("%\"{tag}\"%"));
             sql.push_str(&format!(" AND tags LIKE ?{}", values.len()));
@@ -382,7 +382,7 @@ impl NotesStore {
         Ok(())
     }
 
-    /// A finished note made in Talk2Me Web, kept with the time it was made.
+    /// A finished note made in Marshmemos Web, kept with the time it was made.
     pub fn insert_web_note(&self, note: &WebNote) -> Result<Note> {
         let folder = format!("{}-{}-web", note.created_at, kind_str(note.kind));
         std::fs::create_dir_all(self.folder(&folder))?;
@@ -486,18 +486,18 @@ impl NoteSource for NotesStore {
     }
 }
 
-/// `talk2me --mcp`: serves notes to an AI assistant over stdio until stdin
+/// `marshmemos --mcp`: serves notes to an AI assistant over stdio until stdin
 /// closes. Returns the process exit code.
 pub fn run_mcp_server() -> i32 {
     use std::io::{BufRead, Write};
     let Some(dir) = default_data_dir() else {
-        eprintln!("talk2me --mcp: can't find the app's data directory");
+        eprintln!("marshmemos --mcp: can't find the app's data directory");
         return 2;
     };
     let store = match NotesStore::open(&dir) {
         Ok(store) => store,
         Err(e) => {
-            eprintln!("talk2me --mcp: {e}");
+            eprintln!("marshmemos --mcp: {e}");
             return 2;
         }
     };
@@ -506,7 +506,7 @@ pub fn run_mcp_server() -> i32 {
     let mut stdout = std::io::stdout().lock();
     for line in stdin.lock().lines() {
         let Ok(line) = line else { break };
-        if let Some(reply) = talk2me_core::mcp::handle_line(&store, &line, version) {
+        if let Some(reply) = marshmemos_core::mcp::handle_line(&store, &line, version) {
             if writeln!(stdout, "{reply}")
                 .and_then(|()| stdout.flush())
                 .is_err()

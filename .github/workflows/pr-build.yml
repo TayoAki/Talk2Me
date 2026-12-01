@@ -73,6 +73,6 @@ jobs:
       target: ${{ matrix.target }}
       build-args: ${{ matrix.args }}
       sign-binaries: false
-      asset-prefix: ${{ github.event.pull_request.number && format('talk2me-pr-{0}', github.event.pull_request.number) || 'talk2me-test' }}
+      asset-prefix: ${{ github.event.pull_request.number && format('marshmemos-pr-{0}', github.event.pull_request.number) || 'marshmemos-test' }}
       upload-artifacts: true
       is-debug-build: ${{ contains(matrix.args, '--debug') }}

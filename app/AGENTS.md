@@ -1,27 +1,27 @@
 # AGENTS.md
 
-Guidance for AI coding assistants (and people) working on the Talk2Me desktop app.
+Guidance for AI coding assistants (and people) working on the Marshmemos desktop app.
 
-Talk2Me is a paid, proprietary voice dictation app forked from the MIT-licensed
+Marshmemos is a paid, proprietary voice dictation app forked from the MIT-licensed
 [Handy](https://github.com/cjpais/Handy) (see `THIRD_PARTY_NOTICES.md`). Most of the
-platform code below is Handy's; Talk2Me's own logic lives in
-`src-tauri/crates/talk2me-core/` and the `smart.rs`, `licensing.rs` and `local_ai.rs`
+platform code below is Handy's; Marshmemos' own logic lives in
+`src-tauri/crates/marshmemos-core/` and the `smart.rs`, `licensing.rs` and `local_ai.rs`
 modules. Its source is public on GitHub, but it is not open source. Research,
 competitor teardowns and quality test sets live in a private repository; never
 add them here.
 
-## Rules specific to Talk2Me
+## Rules specific to Marshmemos
 
 - Never copy code from GPL/AGPL or unlicensed projects, including the reference
   clones kept with the private research repository. Read them for ideas only.
 - Never commit license signing keys, updater keys or API keys. The license
-  public key is injected at build time through `TALK2ME_LICENSE_PUBLIC_KEY`.
-- Put new dictation logic in `talk2me-core` when it doesn't need Tauri, with
+  public key is injected at build time through `MARSHMEMOS_LICENSE_PUBLIC_KEY`.
+- Put new dictation logic in `marshmemos-core` when it doesn't need Tauri, with
   unit tests, and check it still type-checks for other platforms:
-  `cargo check -p talk2me-core --all-targets --target x86_64-pc-windows-msvc`
+  `cargo check -p marshmemos-core --all-targets --target x86_64-pc-windows-msvc`
   and `--target aarch64-apple-darwin`.
 - After changing prompts or guards, run the cleanup eval against a local model:
-  `cargo run -p talk2me-core --example eval_cleanup -- http://127.0.0.1:8091`
+  `cargo run -p marshmemos-core --example eval_cleanup -- http://127.0.0.1:8091`
   (start `llama-server` first; see `src-tauri/src/local_ai.rs`). The built-in
   cases are a public sample; run the private test sets with
   `--cases <file.json>`, and never commit those files to this repository.
@@ -64,7 +64,7 @@ bun run format:frontend   # Prettier only
 bun run format:backend    # cargo fmt only
 ```
 
-**Talk2Me Local AI (optional for development):**
+**Marshmemos Local AI (optional for development):**
 
 ```bash
 bun run build:local-ai   # builds src-tauri/binaries/llama-server-<triple>
@@ -76,7 +76,7 @@ Debug builds find that binary automatically; release builds bundle it with
 **Tests:**
 
 ```bash
-cd src-tauri && cargo test --workspace   # app + talk2me-core + talk2me-license
+cd src-tauri && cargo test --workspace   # app + marshmemos-core + marshmemos-license
 ```
 
 **Model Setup (Required for Development):**
@@ -90,17 +90,17 @@ For detailed platform-specific build setup, see [BUILD.md](BUILD.md).
 
 ## Architecture Overview
 
-Talk2Me is a cross-platform desktop dictation application built with Tauri 2.x (Rust backend + React/TypeScript frontend).
+Marshmemos is a cross-platform desktop dictation application built with Tauri 2.x (Rust backend + React/TypeScript frontend).
 
-### Talk2Me's dictation pipeline
+### Marshmemos' dictation pipeline
 
 1. `actions.rs` `TranscribeAction::start`: the shortcut starts recording and
    `smart::begin_context_capture` reads the frontmost app while it still has focus.
 2. `stop`: command mode copies the selection first (`clipboard::capture_selection`);
    the audio is transcribed (Handy's engine).
 3. `smart::process`: snippets (whole-utterance or placeholder-protected), the app's
-   category and style (`talk2me_core::style`), AI cleanup with the layered prompt
-   (`talk2me_core::prompt`) and output guards (`talk2me_core::guard`), falling back
+   category and style (`marshmemos_core::style`), AI cleanup with the layered prompt
+   (`marshmemos_core::prompt`) and output guards (`marshmemos_core::guard`), falling back
    to the transcript with a light rule-based style; then replacement rules.
 4. Paste (Handy's `clipboard.rs`), history, notices.
 
@@ -126,19 +126,19 @@ Pro features (AI cleanup, styles, snippets, command mode) are gated by
 - `overlay.rs` - Recording overlay window (platform-specific)
 - `signal_handle.rs` - `send_transcription_input()` reusable function
 - `utils.rs` - Platform detection helpers
-- `smart.rs` - Talk2Me: snippets, app-aware styles, AI cleanup, command mode
-- `licensing.rs` - Talk2Me: trial and license key state
-- `local_ai.rs` - Talk2Me: bundled llama-server and local model downloads
-- `crates/talk2me-capture/` - Talk2Me: records the mic and the computer's sound output (cpal:
+- `smart.rs` - Marshmemos: snippets, app-aware styles, AI cleanup, command mode
+- `licensing.rs` - Marshmemos: trial and license key state
+- `local_ai.rs` - Marshmemos: bundled llama-server and local model downloads
+- `crates/marshmemos-capture/` - Marshmemos: records the mic and the computer's sound output (cpal:
   macOS process tap, Windows loopback, Linux PulseAudio monitor) to 16 kHz WAV tracks; used as
   `crate::meeting_capture`. CI's "Meeting capture" workflow records a tone on each OS
-- `notes.rs` / `notes_store.rs` - Talk2Me: voice and meeting notes (recording, the
+- `notes.rs` / `notes_store.rs` - Marshmemos: voice and meeting notes (recording, the
   background queue that transcribes and writes them up, SQLite store, webhook, `--mcp`,
-  the two-way sync folder, which also takes in notes saved from Talk2Me Web in `../web/`)
-- `commands/notes.rs` - Talk2Me notes commands; the pure logic (speech spans, "You"/"Others"
-  transcript, note prompts, number checks, MCP protocol) is in `talk2me_core::notes` and
-  `talk2me_core::mcp`
-- `commands/talk2me.rs` - Talk2Me settings commands
+  the two-way sync folder, which also takes in notes saved from Marshmemos Web in `../web/`)
+- `commands/notes.rs` - Marshmemos notes commands; the pure logic (speech spans, "You"/"Others"
+  transcript, note prompts, number checks, MCP protocol) is in `marshmemos_core::notes` and
+  `marshmemos_core::mcp`
+- `commands/marshmemos.rs` - Marshmemos settings commands
 
 ### Frontend Structure (src/)
 
@@ -198,7 +198,7 @@ Settings are stored using Tauri's store plugin with reactive updates:
 
 ### Single Instance Architecture
 
-The app enforces single instance behavior — launching when already running brings the settings window to front rather than creating a new process. Remote control flags (`--toggle-transcription`, etc.) work by launching a second instance that sends args to the running instance via `tauri_plugin_single_instance`, then exits. If Talk2Me isn't running, the toggle flags start it and begin recording; `--cancel` does nothing.
+The app enforces single instance behavior — launching when already running brings the settings window to front rather than creating a new process. Remote control flags (`--toggle-transcription`, etc.) work by launching a second instance that sends args to the running instance via `tauri_plugin_single_instance`, then exits. If Marshmemos isn't running, the toggle flags start it and begin recording; `--cancel` does nothing.
 
 ## Error notices
 
@@ -206,7 +206,7 @@ The app enforces single instance behavior — launching when already running bri
 
 **Adding a new error:**
 
-1. Add a `NoticeCode` in `src-tauri/src/notices.rs`, with its level in `NoticeCode::level` and its title in `NoticeCode::tray_title`. **Error** means nothing came out, or Talk2Me can't do its job. **Warning** means the user got a result, but not the one they set up.
+1. Add a `NoticeCode` in `src-tauri/src/notices.rs`, with its level in `NoticeCode::level` and its title in `NoticeCode::tray_title`. **Error** means nothing came out, or Marshmemos can't do its job. **Warning** means the user got a result, but not the one they set up.
 2. Add the title as `errors.<name>Title` in `src/i18n/locales/en/translation.json`, in Title Case and using the app's terms, then add the key to the other locales (`bun run check:translations` fails otherwise). The `Title` suffix is what makes `build.rs` give the tray `strings.<name>_title`. A dictation title has to fit the overlay pill, at most 215px of 12px text.
 3. Map the code to its title and optional explanation in `NOTICE_DISPLAY` in `src/lib/notices.ts`. TypeScript won't compile until you do.
 4. Call `notices::raise` where the failure happens, and regenerate `bindings.ts` by running the app in debug:
@@ -221,8 +221,8 @@ notices::raise(
 **Rules:**
 
 - Rust sends codes, never display strings. Use `with_detail` for what only Rust knows, such as a model name or a raw error.
-- Talk2Me keeps one notice per `NoticeSource`, and a newer one replaces it. A notice ends when its source next succeeds or when the user dismisses it in the footer. When a source next succeeds, call `notices::clear` before raising anything about that session, or the clear wipes the session's own notice.
-- A message from the frontend goes through `notify` in `stores/noticeStore.ts`, the app's only toast. Without a `key` it's a click's result and ends with its pop-up, such as a failed copy. With one it stays in the footer until dismissed or cleared, such as a file Talk2Me can't read. It's text the frontend already translated, so it needs no `NoticeCode`, and it doesn't show in the tray.
+- Marshmemos keeps one notice per `NoticeSource`, and a newer one replaces it. A notice ends when its source next succeeds or when the user dismisses it in the footer. When a source next succeeds, call `notices::clear` before raising anything about that session, or the clear wipes the session's own notice.
+- A message from the frontend goes through `notify` in `stores/noticeStore.ts`, the app's only toast. Without a `key` it's a click's result and ends with its pop-up, such as a failed copy. With one it stays in the footer until dismissed or cleared, such as a file Marshmemos can't read. It's text the frontend already translated, so it needs no `NoticeCode`, and it doesn't show in the tray.
 - A dictation notice replaces the overlay, so call `raise` instead of hiding the overlay. If a newer session owns the overlay by then, call `raise_without_overlay`.
 - A raised notice pops up in the window as a toast. Its X dismisses the notice; otherwise the toast times out and the notice stays in the tray and footer, where the user can bring it back up. During onboarding it pops up below the top bar, and the footer lists it once onboarding ends. Only dictation notices show on the overlay.
 
@@ -270,19 +270,19 @@ For translation contribution guidelines, see [CONTRIBUTING_TRANSLATIONS.md](CONT
 
 ## CLI Parameters
 
-Talk2Me supports command-line parameters on all platforms for integration with scripts, window managers, and autostart configurations.
+Marshmemos supports command-line parameters on all platforms for integration with scripts, window managers, and autostart configurations.
 
 **Implementation:** `cli.rs` (definitions), `main.rs` (parsing), `lib.rs` (applying), `signal_handle.rs` (shared logic)
 
-| Flag                     | Description                                                 |
-| ------------------------ | ----------------------------------------------------------- |
-| `--toggle-transcription` | Toggle recording on/off; starts it if Talk2Me isn't running |
-| `--toggle-post-process`  | Toggle recording with post-processing on/off                |
-| `--cancel`               | Cancel the current operation on a running instance          |
-| `--start-hidden`         | Launch without showing the main window (tray icon visible)  |
-| `--no-tray`              | Launch without system tray (closing window quits the app)   |
-| `--debug`                | Enable debug mode with verbose (Trace) logging              |
-| `--mcp`                  | Serve notes to AI assistants over MCP (stdio, read-only)    |
+| Flag                     | Description                                                    |
+| ------------------------ | -------------------------------------------------------------- |
+| `--toggle-transcription` | Toggle recording on/off; starts it if Marshmemos isn't running |
+| `--toggle-post-process`  | Toggle recording with post-processing on/off                   |
+| `--cancel`               | Cancel the current operation on a running instance             |
+| `--start-hidden`         | Launch without showing the main window (tray icon visible)     |
+| `--no-tray`              | Launch without system tray (closing window quits the app)      |
+| `--debug`                | Enable debug mode with verbose (Trace) logging                 |
+| `--mcp`                  | Serve notes to AI assistants over MCP (stdio, read-only)       |
 
 **Key design decisions:**
 
@@ -297,7 +297,7 @@ Access debug features: `Cmd+Shift+D` (macOS) or `Ctrl+Shift+D` (Windows/Linux)
 ## Platform Notes
 
 - **macOS**: Metal acceleration, accessibility permissions required for keyboard shortcuts. Meeting notes record the computer's sound through a Core Audio process tap (macOS 14.6+, "System Audio Recording" permission, `NSAudioCaptureUsageDescription` in `Info.plist`); test by hand with [docs/testing-meeting-notes.md](docs/testing-meeting-notes.md)
-- **Windows**: Vulkan acceleration, code signing. Implicit Vulkan layers (overlays, capture hooks) are disabled for the Talk2Me process via `VK_LOADER_LAYERS_DISABLE=~implicit~` set in `main.rs`; opt out with `HANDY_KEEP_VULKAN_IMPLICIT_LAYERS=1` or by setting `VK_LOADER_LAYERS_DISABLE` yourself
+- **Windows**: Vulkan acceleration, code signing. Implicit Vulkan layers (overlays, capture hooks) are disabled for the Marshmemos process via `VK_LOADER_LAYERS_DISABLE=~implicit~` set in `main.rs`; opt out with `HANDY_KEEP_VULKAN_IMPLICIT_LAYERS=1` or by setting `VK_LOADER_LAYERS_DISABLE` yourself
 - **Linux**: Vulkan, limited Wayland support, overlay uses GTK layer shell (disable with `HANDY_NO_GTK_LAYER_SHELL=1`)
 - `HANDY_*` environment variables keep their upstream names (for example `HANDY_DISABLE_UPDATER=1` force-disables the self-updater).
 

@@ -5,10 +5,10 @@ const INDIGO = "#5B5BF6";
 const VIOLET = "#A855F7";
 
 /**
- * Talk2Me's mascot: the app icon's speech bubble and microphone, drawn as a
+ * Marshmemos' mascot: the app icon's speech bubble and microphone, drawn as a
  * gradient bubble with a white mic. Shapes come from scripts/generate-icons.py.
  */
-const Talk2MeMascot = ({ className }: { className?: string }) => {
+const MarshmemosMascot = ({ className }: { className?: string }) => {
   // useId has colons, which url(#…) references don't accept everywhere.
   const gradient = `t2m-mascot-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
@@ -46,4 +46,4 @@ const Talk2MeMascot = ({ className }: { className?: string }) => {
   );
 };
 
-export default Talk2MeMascot;
+export default MarshmemosMascot;

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { commands, type LocalAiStatus } from "@/bindings";
 import { useSettingsStore } from "./settingsStore";
 
-/** Provider id of Talk2Me Local AI in the AI cleanup provider list. */
+/** Provider id of Marshmemos Local AI in the AI cleanup provider list. */
 export const LOCAL_AI_PROVIDER_ID = "local_ai";
 
 /** The model onboarding offers and the AI Cleanup page recommends. */

@@ -616,9 +616,9 @@ pub fn tray_tooltip() -> String {
 
 fn version_label() -> String {
     if cfg!(debug_assertions) {
-        format!("Talk2Me v{} (Dev)", env!("CARGO_PKG_VERSION"))
+        format!("Marshmemos v{} (Dev)", env!("CARGO_PKG_VERSION"))
     } else {
-        format!("Talk2Me v{}", env!("CARGO_PKG_VERSION"))
+        format!("Marshmemos v{}", env!("CARGO_PKG_VERSION"))
     }
 }
 

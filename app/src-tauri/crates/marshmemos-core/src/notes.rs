@@ -10,7 +10,7 @@
 use crate::prompt::{command_prompt, ChatPrompt};
 use serde::{Deserialize, Serialize};
 
-/// Sample rate of every track Talk2Me records and transcribes.
+/// Sample rate of every track Marshmemos records and transcribes.
 pub const SAMPLE_RATE: u32 = 16_000;
 
 /// What kind of recording a note came from.
@@ -1085,7 +1085,7 @@ pub fn to_synced_markdown(note: &NoteExport) -> String {
         .join(", ");
     let created = crate::mcp::iso_utc(note.created_at);
     format!(
-        "---\ntitle: {}\ncreated: {}\nkind: {}\nduration_minutes: {}\ntags: [{}]\ntalk2me_id: {}\n---\n\n{}",
+        "---\ntitle: {}\ncreated: {}\nkind: {}\nduration_minutes: {}\ntags: [{}]\nmarshmemos_id: {}\n---\n\n{}",
         quote(&note.title),
         created,
         match note.kind {
@@ -1110,8 +1110,8 @@ pub struct SyncedNote {
     pub body: String,
 }
 
-/// A note made in Talk2Me Web and saved into the sync folder: it carries the
-/// browser's `talk2me_web_id` and has no desktop id yet.
+/// A note made in Marshmemos Web and saved into the sync folder: it carries the
+/// browser's `marshmemos_web_id` and has no desktop id yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WebNote {
     pub kind: NoteKind,
@@ -1127,9 +1127,9 @@ pub struct WebNote {
 /// The parts of a note file written by [`to_synced_markdown`], by either app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoteFile {
-    /// The desktop app's id (`talk2me_id`).
+    /// The desktop app's id (`marshmemos_id`).
     pub id: Option<i64>,
-    /// Talk2Me Web's id (`talk2me_web_id`).
+    /// Marshmemos Web's id (`marshmemos_web_id`).
     pub web_id: Option<i64>,
     /// Milliseconds since the Unix epoch, to the second.
     pub created: Option<i64>,
@@ -1169,8 +1169,8 @@ pub fn read_note_file(text: &str) -> Option<NoteFile> {
         };
         let value = value.trim();
         match key.trim() {
-            "talk2me_id" => file.id = value.parse::<i64>().ok(),
-            "talk2me_web_id" => file.web_id = value.parse::<i64>().ok(),
+            "marshmemos_id" => file.id = value.parse::<i64>().ok(),
+            "marshmemos_web_id" => file.web_id = value.parse::<i64>().ok(),
             "created" => file.created = crate::mcp::parse_iso_utc(value),
             "kind" => {
                 file.kind = match value {
@@ -1245,7 +1245,7 @@ pub fn parse_synced_markdown(text: &str) -> Option<SyncedNote> {
     })
 }
 
-/// Reads a note that Talk2Me Web saved into the sync folder, so the desktop
+/// Reads a note that Marshmemos Web saved into the sync folder, so the desktop
 /// app can take it in. `None` for files the desktop app wrote itself and for
 /// anything else.
 pub fn parse_web_markdown(text: &str) -> Option<WebNote> {
@@ -1667,7 +1667,7 @@ mod tests {
         assert_eq!(sync_file_name(&note), "2026-11-30 Note (12).md");
         note.title = "Say \"hi\"".into();
         let md = to_synced_markdown(&note);
-        assert!(md.starts_with("---\ntitle: \"Say \\\"hi\\\"\"\ncreated: 2026-11-30T23:59:59Z\nkind: voice\nduration_minutes: 2\ntags: [\"finance\", \"q4\"]\ntalk2me_id: 12\n---\n\n# Say"), "{md}");
+        assert!(md.starts_with("---\ntitle: \"Say \\\"hi\\\"\"\ncreated: 2026-11-30T23:59:59Z\nkind: voice\nduration_minutes: 2\ntags: [\"finance\", \"q4\"]\nmarshmemos_id: 12\n---\n\n# Say"), "{md}");
     }
 
     #[test]
@@ -1724,7 +1724,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_notes_saved_from_talk2me_web() {
+    fn reads_notes_saved_from_marshmemos_web() {
         let note = NoteExport {
             id: 1,
             kind: NoteKind::Voice,
@@ -1735,9 +1735,9 @@ mod tests {
             notes: "## Action items\n- [ ] Call the roofer".into(),
             transcript: "Call the roofing company on Tuesday.\n\nAsk for a quote.".into(),
         };
-        // Talk2Me Web writes the same file with its own kind of id.
+        // Marshmemos Web writes the same file with its own kind of id.
         let desktop = to_synced_markdown(&note);
-        let web = desktop.replace("\ntalk2me_id: ", "\ntalk2me_web_id: ");
+        let web = desktop.replace("\nmarshmemos_id: ", "\nmarshmemos_web_id: ");
         assert_eq!(
             parse_web_markdown(&web),
             Some(WebNote {

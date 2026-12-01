@@ -1,6 +1,6 @@
-// Talk2Me's notes logic (talk2me-core compiled to WebAssembly): the same
+// Marshmemos' notes logic (marshmemos-core compiled to WebAssembly): the same
 // transcripts, prompts and checks as the desktop app.
-import init, * as wasm from "../wasm/talk2me_wasm.js";
+import init, * as wasm from "../wasm/marshmemos_wasm.js";
 
 export type NoteKind = "voice" | "meeting";
 export type NoteTemplate = "standard" | "board_minutes";

@@ -26,9 +26,9 @@ if (Capacitor.isNativePlatform()) {
       const tone = new Float32Array(16_000).map((_, i) => Math.sin(i / 8) * 0.3);
       const found = c.speechWindows(tone).length > 0;
       console.info(
-        `Talk2Me ready on ${Capacitor.getPlatform()}: notes logic ${found ? "ok" : "BROKEN"}, ${notes.length} notes`,
+        `Marshmemos ready on ${Capacitor.getPlatform()}: notes logic ${found ? "ok" : "BROKEN"}, ${notes.length} notes`,
       );
     })
-    .catch((e) => console.error(`Talk2Me failed to start: ${(e as Error).message}`));
+    .catch((e) => console.error(`Marshmemos failed to start: ${(e as Error).message}`));
   void import("./lib/watch").then((watch) => watch.receiveWatchRecordings());
 }

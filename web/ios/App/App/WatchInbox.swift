@@ -3,10 +3,10 @@ import Foundation
 import WatchConnectivity
 
 /// Receives the voice notes recorded on the Apple Watch and keeps them until
-/// the app's notes code (Talk2Me Web, in the web view) takes them in.
+/// the app's notes code (Marshmemos Web, in the web view) takes them in.
 final class WatchInbox: NSObject, WCSessionDelegate {
     static let shared = WatchInbox()
-    static let arrived = Notification.Name("Talk2MeWatchRecordingArrived")
+    static let arrived = Notification.Name("MarshmemosWatchRecordingArrived")
 
     static var folder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -50,11 +50,11 @@ final class WatchInbox: NSObject, WCSessionDelegate {
             let target = Self.folder.appendingPathComponent("\(created)-\(duration).m4a")
             try? FileManager.default.removeItem(at: target)
             try save(target)
-            print("Talk2Me: a recording arrived from the watch")
+            print("Marshmemos: a recording arrived from the watch")
             NotificationCenter.default.post(name: Self.arrived, object: nil)
             return true
         } catch {
-            print("Talk2Me: couldn't keep a recording from the watch: \(error)")
+            print("Marshmemos: couldn't keep a recording from the watch: \(error)")
             return false
         }
     }
@@ -119,7 +119,7 @@ public class WatchInboxPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-/// The app's web view, with Talk2Me's own plugin registered.
+/// The app's web view, with Marshmemos' own plugin registered.
 class ViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(WatchInboxPlugin())

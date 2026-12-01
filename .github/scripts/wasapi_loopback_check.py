@@ -2,7 +2,7 @@
 speakers' loopback with the `soundcard` library (an independent WASAPI
 implementation) while playing a tone, and prints how loud the recording was.
 If this also records silence, the CI machine's audio setup doesn't support
-loopback; if it hears the tone, the problem is in Talk2Me's capture."""
+loopback; if it hears the tone, the problem is in Marshmemos' capture."""
 
 import os
 import threading
@@ -35,5 +35,5 @@ print(f"soundcard loopback: {data.shape[0]} frames, {loud} loud samples, peak {n
 if loud == 0 and os.environ.get("GITHUB_ENV"):
     # Tell the capture test this machine can't deliver loopback audio.
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-        env.write("TALK2ME_LOOPBACK_UNAVAILABLE=1\n")
+        env.write("MARSHMEMOS_LOOPBACK_UNAVAILABLE=1\n")
     print("This machine's audio engine returns silence for loopback.")

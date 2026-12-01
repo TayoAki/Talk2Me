@@ -40,7 +40,7 @@ export const takeWatchRecordings = () =>
       }
       if (recordings.length > 0) {
         const notes = recordings.length === 1 ? "voice note" : "voice notes";
-        console.info(`Talk2Me: ${recordings.length} ${notes} from the watch`);
+        console.info(`Marshmemos: ${recordings.length} ${notes} from the watch`);
       }
       return recordings.length;
     } finally {
@@ -51,7 +51,7 @@ export const takeWatchRecordings = () =>
 /** On an iPhone: takes in the watch's recordings now, as they arrive, and on return to the app. */
 export function receiveWatchRecordings() {
   if (Capacitor.getPlatform() !== "ios") return;
-  const take = () => void takeWatchRecordings().catch((e) => console.error(`Talk2Me: ${e}`));
+  const take = () => void takeWatchRecordings().catch((e) => console.error(`Marshmemos: ${e}`));
   take();
   void WatchInbox.addListener("arrived", take);
   document.addEventListener("visibilitychange", () => {

@@ -1,14 +1,14 @@
 import { useId } from "react";
 
 /** The product name, drawn as text. */
-const PRODUCT_NAME = "Talk2Me";
+const PRODUCT_NAME = "Marshmemos";
 
 /** Brand gradient, as in scripts/generate-icons.py. */
 const INDIGO = "#5B5BF6";
 const VIOLET = "#A855F7";
 
 /**
- * Talk2Me's wordmark in the brand gradient (the name is kept from Handy, which
+ * Marshmemos' wordmark in the brand gradient (the name is kept from Handy, which
  * this app is built on, to avoid churn). It fills `width`; `textLength` keeps
  * it inside the box whichever system font draws it.
  */

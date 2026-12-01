@@ -19,7 +19,7 @@ type PostProcessProviderState = {
   selectedProvider: PostProcessProvider | undefined;
   isCustomProvider: boolean;
   isAppleProvider: boolean;
-  /** Talk2Me Local AI: no key, no base URL, models come from its own card. */
+  /** Marshmemos Local AI: no key, no base URL, models come from its own card. */
   isLocalProvider: boolean;
   appleIntelligenceUnavailable: boolean;
   baseUrl: string;

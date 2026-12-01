@@ -191,7 +191,7 @@ fn build_headers(provider: &PostProcessProvider, api_key: &str) -> Result<Header
     );
     headers.insert(
         USER_AGENT,
-        HeaderValue::from_static("Talk2Me/0.1 (+https://github.com/TayoAki/Talk2Me)"),
+        HeaderValue::from_static("Marshmemos/0.1 (+https://github.com/TayoAki/Talk2Me)"),
     );
     headers.insert("X-Title", HeaderValue::from_static("Handy"));
 

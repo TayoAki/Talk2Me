@@ -4,17 +4,17 @@
 //!
 //! ```text
 //! llama-server -m model.gguf --port 8091 --jinja -c 4096 &
-//! cargo run -p talk2me-core --example eval_notes -- http://127.0.0.1:8091 meeting.txt --template board_minutes
+//! cargo run -p marshmemos-core --example eval_notes -- http://127.0.0.1:8091 meeting.txt --template board_minutes
 //! ```
 //!
 //! Keep real transcripts out of this repository: they belong with the
 //! private test sets.
 
+use marshmemos_core::notes::{self, NoteKind, NoteTemplate};
+use marshmemos_core::prompt::ChatPrompt;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
-use talk2me_core::notes::{self, NoteKind, NoteTemplate};
-use talk2me_core::prompt::ChatPrompt;
 
 fn post(base: &str, prompt: &ChatPrompt) -> Result<String, String> {
     let rest = base.trim_start_matches("http://");

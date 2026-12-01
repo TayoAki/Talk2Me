@@ -696,7 +696,7 @@ function Settings({ onClose }: { onClose: () => void }) {
       <OfflineModel />
       <p className="text-xs text-ink-3">
         Notes stay in this browser. Use Share or Download to save one as Markdown: saved into the
-        folder the Talk2Me desktop app syncs, it becomes a note in the desktop app too.
+        folder the Marshmemos desktop app syncs, it becomes a note in the desktop app too.
       </p>
       <a
         className="block text-xs text-ink-3 underline"
@@ -724,7 +724,7 @@ export default function App() {
     <main className="safe-page mx-auto max-w-2xl space-y-6">
       <header className="flex items-center justify-between">
         <h1 className="bg-gradient-to-r from-logo-primary to-brand-violet bg-clip-text text-2xl font-bold text-transparent">
-          Talk2Me
+          Marshmemos
         </h1>
         <button className={secondary} onClick={() => setSettings((v) => !v)} aria-label="Settings">
           <SettingsIcon size={14} /> Settings

@@ -3,16 +3,16 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 // Tests point the AI endpoint at a local llama-server through /test-llm.
-const testLlm = process.env.TALK2ME_TEST_LLM
+const testLlm = process.env.MARSHMEMOS_TEST_LLM
   ? {
       "/test-llm": {
-        target: process.env.TALK2ME_TEST_LLM,
+        target: process.env.MARSHMEMOS_TEST_LLM,
         rewrite: (path: string) => path.replace(/^\/test-llm/, ""),
       },
     }
   : undefined;
 
-// Talk2Me Web: a static site; nothing runs on a server.
+// Marshmemos Web: a static site; nothing runs on a server.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {

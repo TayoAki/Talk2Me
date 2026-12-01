@@ -1,4 +1,4 @@
-# Talk2Me license claim page
+# Marshmemos license claim page
 
 A Cloudflare Worker (one file, no dependencies) that gives buyers their license
 key right after they pay with a Stripe Payment Link. Nothing is stored: the key
@@ -13,7 +13,7 @@ Buyer pays on Stripe ─► redirected to /claim?session_id=cs_live_…
 ```
 
 The app verifies keys offline with the public key compiled into release builds
-(`TALK2ME_LICENSE_PUBLIC_KEY`), so the Worker is only needed at purchase time.
+(`MARSHMEMOS_LICENSE_PUBLIC_KEY`), so the Worker is only needed at purchase time.
 If it is down, buyers can still get keys from you by hand (see below).
 
 ## Setup (once)
@@ -23,13 +23,13 @@ If it is down, buyers can still get keys from you by hand (see below).
 
    ```bash
    cd app/src-tauri
-   cargo run -p talk2me-license -- keygen --out ~/talk2me-license-secret.key
+   cargo run -p marshmemos-license -- keygen --out ~/marshmemos-license-secret.key
    ```
 
    Put the printed public key in the GitHub repository variable
-   `TALK2ME_LICENSE_PUBLIC_KEY` so release builds embed it.
+   `MARSHMEMOS_LICENSE_PUBLIC_KEY` so release builds embed it.
 
-2. **Stripe**: create a Product (Talk2Me, $10, one-time) and a Payment Link for it.
+2. **Stripe**: create a Product (Marshmemos, $10, one-time) and a Payment Link for it.
    Under *After payment*, choose "Don't show confirmation page" and redirect to
    `https://<your-worker>/claim?session_id={CHECKOUT_SESSION_ID}`.
    Create a restricted API key with **Checkout Sessions: Read** only.
@@ -46,7 +46,7 @@ If it is down, buyers can still get keys from you by hand (see below).
    Optionally set `PAYMENT_LINK_ID` (only that link's purchases get keys) and
    `DOWNLOAD_URL` in `wrangler.toml`.
 
-4. Set the repository variable `TALK2ME_BUY_URL` to the Payment Link URL so the app's
+4. Set the repository variable `MARSHMEMOS_BUY_URL` to the Payment Link URL so the app's
    Buy button opens it.
 
 ## Issuing a key by hand
@@ -55,7 +55,7 @@ For a support request, a giveaway or a purchase outside Stripe:
 
 ```bash
 cd app/src-tauri
-cargo run -p talk2me-license -- issue --secret-file ~/talk2me-license-secret.key \
+cargo run -p marshmemos-license -- issue --secret-file ~/marshmemos-license-secret.key \
   --id manual-0001 --email buyer@example.com --name "Buyer Name"
 ```
 
@@ -76,7 +76,7 @@ same way `claim()` does here.
 ## Tests
 
 ```bash
-(cd ../app/src-tauri && cargo build -p talk2me-license)
+(cd ../app/src-tauri && cargo build -p marshmemos-license)
 node --test test/claim.test.mjs
 ```
 

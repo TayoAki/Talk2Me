@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Talk2Me",
+  "productName": "Marshmemos",
   "version": "0.1.0",
-  "identifier": "com.talk2me.desktop",
+  "identifier": "com.marshmemos.desktop",
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
@@ -28,7 +28,7 @@
     "createUpdaterArtifacts": false,
     "targets": "all",
     "resources": ["resources/**/*"],
-    "license": "LicenseRef-Talk2Me-Proprietary",
+    "license": "LicenseRef-Marshmemos-Proprietary",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -47,7 +47,7 @@
       "deb": {
         "depends": ["libgtk-layer-shell0", "libssl3t64 | libssl3"],
         "files": {
-          "/usr/lib/Talk2Me": "transcribe-libs"
+          "/usr/lib/Marshmemos": "transcribe-libs"
         }
       },
       "rpm": {
@@ -56,7 +56,7 @@
           "type": "none"
         },
         "files": {
-          "/usr/lib/Talk2Me": "transcribe-libs"
+          "/usr/lib/Marshmemos": "transcribe-libs"
         }
       },
       "appimage": {
@@ -72,7 +72,7 @@
         "installerIcon": "icons/icon.ico"
       }
     },
-    "publisher": "Talk2Me",
+    "publisher": "Marshmemos",
     "shortDescription": "Voice dictation that writes for the app you are in"
   },
   "plugins": {

@@ -1,10 +1,10 @@
 [package]
-name = "talk2me-wasm"
+name = "marshmemos-wasm"
 version = "0.1.0"
 edition = "2021"
-license = "LicenseRef-Talk2Me-Proprietary"
+license = "LicenseRef-Marshmemos-Proprietary"
 publish = false
-description = "Talk2Me's notes logic (transcripts, prompts, checks, sync files) for Talk2Me Web, compiled to WebAssembly."
+description = "Marshmemos' notes logic (transcripts, prompts, checks, sync files) for Marshmemos Web, compiled to WebAssembly."
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -12,6 +12,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-talk2me-core = { path = "../talk2me-core" }
+marshmemos-core = { path = "../marshmemos-core" }
 # Pinned to the version in Cargo.lock; wasm-bindgen-cli must match it.
 wasm-bindgen = "=0.2.110"

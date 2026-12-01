@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Talk2Me uses the microphone to turn what you say into text.</string>
+  <string>Marshmemos uses the microphone to turn what you say into text.</string>
   <key>NSAudioCaptureUsageDescription</key>
-  <string>Talk2Me records your computer's sound during meeting notes, so what others say on a call is in your notes. Nothing joins the call.</string>
+  <string>Marshmemos records your computer's sound during meeting notes, so what others say on a call is in your notes. Nothing joins the call.</string>
 </dict>
 </plist>

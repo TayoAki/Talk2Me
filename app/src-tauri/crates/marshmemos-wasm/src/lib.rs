@@ -1,14 +1,14 @@
-//! Talk2Me's notes logic for Talk2Me Web: the same transcript building,
+//! Marshmemos' notes logic for Marshmemos Web: the same transcript building,
 //! prompts, checks and sync-file format as the desktop app, so a note written
 //! in a phone browser follows the same rules. Values cross the boundary as
 //! JSON strings to keep the JavaScript side simple.
 
-use serde::{Deserialize, Serialize};
-use talk2me_core::notes::{
+use marshmemos_core::notes::{
     self, NoteExport, NoteKind, NoteTemplate, RewritePreset, Segment, SpanOptions, Speaker,
     SpeechSpan, SAMPLE_RATE,
 };
-use talk2me_core::prompt::ChatPrompt;
+use marshmemos_core::prompt::ChatPrompt;
+use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
 /// One transcribed stretch of a recording, as the browser's speech model
@@ -238,9 +238,9 @@ fn export_of(n: NoteIn) -> NoteExport {
 }
 
 /// The note as Markdown with front matter, in the desktop app's sync format.
-/// A note made in the browser is marked `talk2me_web_id`, since web notes have
+/// A note made in the browser is marked `marshmemos_web_id`, since web notes have
 /// their own numbering, and the desktop app takes it in as a new note. A note
-/// that came from the desktop app keeps its `talk2me_id`, so saving it back
+/// that came from the desktop app keeps its `marshmemos_id`, so saving it back
 /// into the folder is an edit to that note.
 #[wasm_bindgen(js_name = syncedMarkdown)]
 pub fn synced_markdown(note_json: &str) -> Result<String, JsError> {
@@ -250,7 +250,7 @@ pub fn synced_markdown(note_json: &str) -> Result<String, JsError> {
     Ok(if from_desktop {
         markdown
     } else {
-        markdown.replacen("\ntalk2me_id: ", "\ntalk2me_web_id: ", 1)
+        markdown.replacen("\nmarshmemos_id: ", "\nmarshmemos_web_id: ", 1)
     })
 }
 
@@ -402,7 +402,7 @@ mod tests {
         let note = r#"{"id":7,"kind":"voice","title":"Idea","created_at":1796083199000,
                        "duration_secs":30,"tags":["x"],"notes":"Body","transcript":"said"}"#;
         let md = synced_markdown(note).unwrap();
-        assert!(md.contains("talk2me_web_id: 7"));
+        assert!(md.contains("marshmemos_web_id: 7"));
         // The desktop app takes web notes in as new notes, not as edits.
         assert!(notes::parse_synced_markdown(&md).is_none());
         assert!(notes::parse_web_markdown(&md).is_some());

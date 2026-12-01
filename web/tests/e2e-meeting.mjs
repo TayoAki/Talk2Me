@@ -1,5 +1,5 @@
 // Meeting notes end to end without a bot: a second tab stands in for the
-// meeting and plays the other people's voices, Talk2Me Web records that tab's
+// meeting and plays the other people's voices, Marshmemos Web records that tab's
 // audio plus the microphone, and the transcript must tell You from Others
 // before the notes are written.
 //
@@ -30,7 +30,7 @@ const meeting = createServer((req, res) => {
   }
 }).listen(5175);
 
-const micSink = process.env.TALK2ME_TEST_MIC_SINK ?? "micsink";
+const micSink = process.env.MARSHMEMOS_TEST_MIC_SINK ?? "micsink";
 const speak = (wav) =>
   new Promise((resolve, reject) =>
     spawn("paplay", ["-d", micSink, wav], { stdio: "inherit" })

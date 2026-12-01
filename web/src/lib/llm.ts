@@ -1,4 +1,4 @@
-// Writing notes needs a language model. Talk2Me Web calls an
+// Writing notes needs a language model. Marshmemos Web calls an
 // OpenAI-compatible endpoint you choose (OpenAI, OpenRouter, Groq, a local
 // Ollama or llama.cpp server...) straight from the browser. Only the
 // transcript's text is sent, and only there. The key stays in this browser.
@@ -10,7 +10,7 @@ export interface LlmSettings {
   model: string;
 }
 
-const KEY = "talk2me-web.llm";
+const KEY = "marshmemos-web.llm";
 
 export const loadLlm = (): LlmSettings => {
   try {

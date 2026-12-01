@@ -7,7 +7,7 @@ export const LANGUAGES = (
   "mg as tt haw ln ha ba jw su"
 ).split(" ");
 
-const LANGUAGE_KEY = "talk2me-web.language";
+const LANGUAGE_KEY = "marshmemos-web.language";
 
 /** The spoken language: the saved choice, else this browser's if Whisper knows it. */
 export const loadLanguage = (): string => {

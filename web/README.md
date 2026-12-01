@@ -1,4 +1,4 @@
-# Talk2Me Web
+# Marshmemos Web
 
 Voice notes and meeting notes in a browser, on a phone or a computer, installable
 as an app (a PWA). It is the companion to the desktop app for the places the
@@ -11,8 +11,8 @@ desktop app can't go.
   only there.
 - **The same rules as the desktop app.** Transcripts, prompts, the board minutes
   template, the check for numbers nobody said and the Markdown file format all come
-  from `talk2me-core`, compiled to WebAssembly in
-  [`app/src-tauri/crates/talk2me-wasm`](../app/src-tauri/crates/talk2me-wasm).
+  from `marshmemos-core`, compiled to WebAssembly in
+  [`app/src-tauri/crates/marshmemos-wasm`](../app/src-tauri/crates/marshmemos-wasm).
 - **Meetings without a bot.** In Chrome or Edge on a computer, Meeting notes asks
   which tab to share. Share the Meet, Zoom or Teams tab with "Share tab audio" on,
   and the tab's sound is recorded as "Others" and your microphone as "You". On
@@ -76,7 +76,7 @@ bun run build:wasm # needs Rust, the wasm32-unknown-unknown target and wasm-bind
 `bun run build` builds the WebAssembly, type-checks and writes a static site to
 `dist/`. Host it anywhere that serves files over HTTPS (browsers only allow the
 microphone on secure pages): Cloudflare Pages, Netlify, GitHub Pages, S3. For a
-subfolder, build with `bunx vite build --base /talk2me/`. The "Publish the web
+subfolder, build with `bunx vite build --base /marshmemos/`. The "Publish the web
 app" workflow puts it on this repository's GitHub Pages address when started by
 hand, once Settings → Pages → Source is set to "GitHub Actions".
 
@@ -102,7 +102,7 @@ to any host but the app's own. CI runs them in the "Web app" workflow
 ```bash
 bun run test:models                      # Whisper into public/models (78 MB)
 bun run test:stub-llm &                  # or any OpenAI-compatible server
-TALK2ME_TEST_LLM=http://127.0.0.1:8097 bun run dev &
+MARSHMEMOS_TEST_LLM=http://127.0.0.1:8097 bun run dev &
 espeak-ng -w memo.wav "Note to self. Call the roofing company on Tuesday."
 bun run test:voice memo.wav
 ```

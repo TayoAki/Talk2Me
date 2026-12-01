@@ -1,6 +1,6 @@
 # Build Instructions
 
-This guide covers how to set up the development environment and build Talk2Me from source across different platforms.
+This guide covers how to set up the development environment and build Marshmemos from source across different platforms.
 
 ## Prerequisites
 
@@ -76,7 +76,7 @@ This guide covers how to set up the development environment and build Talk2Me fr
 
 ```bash
 git clone https://github.com/TayoAki/Talk2Me.git
-cd Talk2Me/app
+cd Marshmemos/app
 ```
 
 ### 2. Install Dependencies
@@ -91,7 +91,7 @@ bun install
 bun tauri dev
 ```
 
-### 4. (Optional) Build Talk2Me Local AI
+### 4. (Optional) Build Marshmemos Local AI
 
 ```bash
 bun run build:local-ai
@@ -111,28 +111,28 @@ This compiles a release binary and generates platform-specific bundles (deb, rpm
 
 ## Linux Install (from source)
 
-The raw binary (`src-tauri/target/release/talk2me`) cannot run standalone — it needs Tauri resource files (tray icons, sounds, VAD model) to be co-located at the expected path.
+The raw binary (`src-tauri/target/release/marshmemos`) cannot run standalone — it needs Tauri resource files (tray icons, sounds, VAD model) to be co-located at the expected path.
 
 **Install from the deb bundle** (works on any Linux distro):
 
 ```bash
 cd /tmp
-ar x /path/to/Talk2Me/app/src-tauri/target/release/bundle/deb/Talk2Me_*_amd64.deb data.tar.gz
+ar x /path/to/Marshmemos/app/src-tauri/target/release/bundle/deb/Marshmemos_*_amd64.deb data.tar.gz
 tar xzf data.tar.gz
-sudo cp usr/bin/talk2me /usr/bin/
+sudo cp usr/bin/marshmemos /usr/bin/
 sudo cp -a usr/lib/. /usr/lib/
 sudo cp -r usr/share/icons/hicolor/* /usr/share/icons/hicolor/
-sudo cp usr/share/applications/Talk2Me.desktop /usr/share/applications/
+sudo cp usr/share/applications/Marshmemos.desktop /usr/share/applications/
 ```
 
-The runtime libraries live in the app-private `/usr/lib/Talk2Me/` (on the binary's rpath), so no `ldconfig` step is needed.
+The runtime libraries live in the app-private `/usr/lib/Marshmemos/` (on the binary's rpath), so no `ldconfig` step is needed.
 
 After subsequent rebuilds, copy the binary and any refreshed runtime libraries:
 
 ```bash
-sudo cp src-tauri/target/release/talk2me /usr/bin/
-sudo mkdir -p /usr/lib/Talk2Me
-sudo cp -a src-tauri/transcribe-libs/. /usr/lib/Talk2Me/
+sudo cp src-tauri/target/release/marshmemos /usr/bin/
+sudo mkdir -p /usr/lib/Marshmemos
+sudo cp -a src-tauri/transcribe-libs/. /usr/lib/Marshmemos/
 ```
 
 Resources only need re-copying if they change upstream (new icons, sounds, models, etc.).
@@ -143,15 +143,15 @@ Resources only need re-copying if they change upstream (new icons, sounds, model
 
 Local builds use the ad-hoc `signingIdentity: "-"`. A rebuild can have a new macOS code
 identity while the old **System Settings > Privacy & Security > Accessibility** entry
-remains visibly enabled, leaving Talk2Me on `Waiting...`.
+remains visibly enabled, leaving Marshmemos on `Waiting...`.
 
-After installing the final bundle at `/Applications/Talk2Me.app`, quit Talk2Me, clear only its
+After installing the final bundle at `/Applications/Marshmemos.app`, quit Marshmemos, clear only its
 stale Accessibility record, then reopen it:
 
 ```bash
-osascript -e 'tell application id "com.talk2me.desktop" to quit' || true
-tccutil reset Accessibility com.talk2me.desktop
-open /Applications/Talk2Me.app
+osascript -e 'tell application id "com.marshmemos.desktop" to quit' || true
+tccutil reset Accessibility com.marshmemos.desktop
+open /Applications/Marshmemos.app
 ```
 
 Grant Accessibility again when prompted. This does not reset Microphone or other TCC
@@ -161,8 +161,8 @@ For optional diagnosis, compare the designated requirements of the previous and 
 bundles:
 
 ```bash
-codesign -dr - /path/to/previous/Talk2Me.app 2>&1
-codesign -dr - /Applications/Talk2Me.app 2>&1
+codesign -dr - /path/to/previous/Marshmemos.app 2>&1
+codesign -dr - /Applications/Marshmemos.app 2>&1
 ```
 
 An ad-hoc requirement contains a `cdhash`; a changed requirement confirms the rebuild is
@@ -178,7 +178,7 @@ and stale-permission report.
 The error from Tauri:
 
 ```
-Bundling Talk2Me_*_amd64.AppImage
+Bundling Marshmemos_*_amd64.AppImage
 failed to bundle project `failed to run linuxdeploy`
 ```
 
@@ -187,7 +187,7 @@ Tauri swallows the real linuxdeploy error. To see it, run linuxdeploy manually:
 ```bash
 cd src-tauri/target/release/bundle/appimage
 ~/.cache/tauri/linuxdeploy-x86_64.AppImage --appimage-extract-and-run \
-  --appdir Talk2Me.AppDir --plugin gtk --output appimage
+  --appdir Marshmemos.AppDir --plugin gtk --output appimage
 ```
 
 **Workaround:** The binary, deb, and rpm bundles all build fine — only the AppImage step fails. To skip it:
@@ -242,7 +242,7 @@ around either case with a short Cargo target directory:
 $env:CARGO_TARGET_DIR = "C:\h"
 
 # Or persist it for all future terminals (note: redirects ALL your
-# Rust projects' build output, not just Talk2Me):
+# Rust projects' build output, not just Marshmemos):
 [Environment]::SetEnvironmentVariable('CARGO_TARGET_DIR', 'C:\h', 'User')
 ```
 
@@ -253,11 +253,11 @@ and `bun run tauri build` work normally.
 
 ### Windows `tauri build` fails at bundling with `program not found`
 
-If the build compiles all the way to `Built application at: ...\talk2me.exe` and
+If the build compiles all the way to `Built application at: ...\marshmemos.exe` and
 then fails with:
 
 ```
-Signing C:\...\talk2me.exe with a custom signing command
+Signing C:\...\marshmemos.exe with a custom signing command
 failed to bundle project `program not found`
 ```
 

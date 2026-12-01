@@ -1,4 +1,4 @@
-# Releasing Talk2Me
+# Releasing Marshmemos
 
 Releases are built by the **Release** workflow (`.github/workflows/release.yml`).
 It builds all seven platform targets from scratch and uploads them to a **draft**
@@ -19,11 +19,11 @@ Actions**, on the **Secrets** and **Variables** tabs (repository level).
 From `app/src-tauri`, write the secret key to a file **outside the repository**:
 
 ```bash
-cargo run -p talk2me-license -- keygen --out ~/talk2me-license-secret.key
+cargo run -p marshmemos-license -- keygen --out ~/marshmemos-license-secret.key
 ```
 
 It prints the public key (64 hex characters). Save it as the repository
-**variable** `TALK2ME_LICENSE_PUBLIC_KEY` (a variable, not a secret: it's
+**variable** `MARSHMEMOS_LICENSE_PUBLIC_KEY` (a variable, not a secret: it's
 public and is compiled into every build). The Release workflow stops before
 creating a draft if this variable is missing or malformed.
 
@@ -38,7 +38,7 @@ The secret key file signs license keys:
 
 ### 2. Buy link (optional)
 
-Set the **variable** `TALK2ME_BUY_URL` to where the app's Buy button should go,
+Set the **variable** `MARSHMEMOS_BUY_URL` to where the app's Buy button should go,
 such as your Stripe Payment Link. If it's unset, builds use the default in
 `app/src-tauri/src/licensing.rs` and the release log warns.
 
@@ -48,11 +48,11 @@ From `app/` (so `bunx` uses the project's Tauri CLI), generate the updater
 keypair outside the repository:
 
 ```bash
-bunx tauri signer generate -w ~/.tauri/talk2me-updater.key
+bunx tauri signer generate -w ~/.tauri/marshmemos-updater.key
 ```
 
-That writes the private key to `~/.tauri/talk2me-updater.key` and the public key
-to `~/.tauri/talk2me-updater.key.pub`. Set:
+That writes the private key to `~/.tauri/marshmemos-updater.key` and the public key
+to `~/.tauri/marshmemos-updater.key.pub`. Set:
 
 - **secret** `TAURI_SIGNING_PRIVATE_KEY`: the contents of the `.key` file.
 - **secret** `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: the password you chose
@@ -155,8 +155,8 @@ use the secrets: PR builds receive none of them.
 
 | Name                                 | Kind     | Needed for          | What it does                                                                                                |
 | ------------------------------------ | -------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `TALK2ME_LICENSE_PUBLIC_KEY`         | Variable | Releases (required) | License public key (64 hex characters) compiled into the app to verify license keys.                        |
-| `TALK2ME_BUY_URL`                    | Variable | Optional            | Where the app's Buy button goes; defaults to the link in `licensing.rs`.                                    |
+| `MARSHMEMOS_LICENSE_PUBLIC_KEY`         | Variable | Releases (required) | License public key (64 hex characters) compiled into the app to verify license keys.                        |
+| `MARSHMEMOS_BUY_URL`                    | Variable | Optional            | Where the app's Buy button goes; defaults to the link in `licensing.rs`.                                    |
 | `TAURI_SIGNING_PRIVATE_KEY`          | Secret   | Updater             | Signs the updater artifacts. Together with `TAURI_UPDATER_PUBKEY`, turns on `.sig` files and `latest.json`. |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Secret   | Updater (optional)  | Password of the updater private key, if it has one.                                                         |
 | `TAURI_UPDATER_PUBKEY`               | Variable | Updater             | Updater public key written into the build's `plugins.updater.pubkey`.                                       |

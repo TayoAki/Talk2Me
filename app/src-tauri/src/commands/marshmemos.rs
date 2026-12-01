@@ -1,12 +1,12 @@
-//! Commands for Talk2Me's settings: app-aware formatting, snippets and
+//! Commands for Marshmemos' settings: app-aware formatting, snippets and
 //! replacement rules.
 
 use crate::settings::{get_settings, write_settings, AppRule, CategoryStyle, Replacement, Snippet};
+use marshmemos_core::context::ActiveContext;
+use marshmemos_core::style::{self, AppCategory, ClassificationSource};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::time::Duration;
-use talk2me_core::context::ActiveContext;
-use talk2me_core::style::{self, AppCategory, ClassificationSource};
 use tauri::AppHandle;
 
 /// Most rules, snippets or replacements kept, so a runaway import can't
@@ -100,7 +100,7 @@ pub struct DetectedApp {
 }
 
 /// Waits `delay_ms` (so the user can switch to another app), then reports the
-/// frontmost app and the category Talk2Me gives it.
+/// frontmost app and the category Marshmemos gives it.
 #[tauri::command]
 #[specta::specta]
 pub async fn detect_active_app(
@@ -108,7 +108,7 @@ pub async fn detect_active_app(
     delay_ms: u32,
 ) -> Result<Option<DetectedApp>, String> {
     tokio::time::sleep(Duration::from_millis(u64::from(delay_ms.min(10_000)))).await;
-    let context = tauri::async_runtime::spawn_blocking(talk2me_core::context::capture)
+    let context = tauri::async_runtime::spawn_blocking(marshmemos_core::context::capture)
         .await
         .map_err(|e| e.to_string())?;
     let settings = get_settings(&app);

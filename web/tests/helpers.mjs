@@ -1,5 +1,5 @@
 // Shared by the end-to-end tests: a Chromium whose fake microphone plays a
-// WAV file, Talk2Me Web pointed at the test AI endpoint, and helpers to wait
+// WAV file, Marshmemos Web pointed at the test AI endpoint, and helpers to wait
 // for a note and export it.
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 // Playwright may be installed globally rather than in this package.
 const { chromium } = createRequire(import.meta.url)("playwright");
 
-export const base = process.env.TALK2ME_WEB_URL ?? "http://localhost:5174";
+export const base = process.env.MARSHMEMOS_WEB_URL ?? "http://localhost:5174";
 
 /**
  * Starts the browser. With `fakeMicrophone`, Chromium's microphone plays that
@@ -41,11 +41,11 @@ export async function launch({ fakeMicrophone, headed = false, args = [] } = {})
   await context.addInitScript(() => {
     if (location.port !== "5174") return;
     localStorage.setItem(
-      "talk2me-web.llm",
+      "marshmemos-web.llm",
       JSON.stringify({ baseUrl: `${location.origin}/test-llm/v1`, model: "local", apiKey: "" }),
     );
   });
-  // Talk2Me Web promises nothing leaves the device but the transcript's text,
+  // Marshmemos Web promises nothing leaves the device but the transcript's text,
   // sent to the AI endpoint the person chose: record any other host.
   const thirdParty = new Set();
   context.on("request", (r) => {

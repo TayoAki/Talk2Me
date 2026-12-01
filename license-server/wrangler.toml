@@ -1,14 +1,14 @@
-# Cloudflare Worker that shows a Talk2Me license key after a Stripe purchase.
+# Cloudflare Worker that shows a Marshmemos license key after a Stripe purchase.
 # Deploy: npx wrangler deploy   (from this folder; see README.md)
-name = "talk2me-license"
+name = "marshmemos-license"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
 [vars]
-PRODUCT_NAME = "Talk2Me"
+PRODUCT_NAME = "Marshmemos"
 # PAYMENT_LINK_ID = "plink_..."      # only accept this Payment Link's sessions
 # DOWNLOAD_URL = "https://github.com/TayoAki/Talk2Me/releases/latest"
 
 # Secrets (never put them here):
-#   npx wrangler secret put LICENSE_SECRET_KEY   # from talk2me-license keygen
+#   npx wrangler secret put LICENSE_SECRET_KEY   # from marshmemos-license keygen
 #   npx wrangler secret put STRIPE_SECRET_KEY    # restricted key, Checkout Sessions: read

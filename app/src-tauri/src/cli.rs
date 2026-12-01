@@ -2,7 +2,7 @@ use clap::Parser;
 use std::path::PathBuf;
 
 #[derive(Parser, Debug, Clone, Default)]
-#[command(name = "talk2me", about = "Talk2Me - voice dictation")]
+#[command(name = "marshmemos", about = "Marshmemos - voice dictation")]
 pub struct CliArgs {
     /// Start with the main window hidden
     #[arg(long)]
@@ -67,7 +67,7 @@ pub struct CliArgs {
 
     /// With --transcribe-file: also run snippets, app formatting and AI
     /// cleanup on the transcript, exactly as a dictation would, and print the
-    /// result. Uses the AI provider set in the app (or Talk2Me Local AI).
+    /// result. Uses the AI provider set in the app (or Marshmemos Local AI).
     #[arg(long, requires = "transcribe_file")]
     pub polish: bool,
 

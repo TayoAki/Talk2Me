@@ -1,18 +1,18 @@
-// Talk2Me license claim page: a Cloudflare Worker with no dependencies.
+// Marshmemos license claim page: a Cloudflare Worker with no dependencies.
 //
 // Sell with a Stripe Payment Link whose "after payment" redirect is
 //   https://<worker>/claim?session_id={CHECKOUT_SESSION_ID}
 // The Worker asks Stripe whether that Checkout Session is paid, then signs a
-// license key for it with the Talk2Me private key and shows it to the buyer.
+// license key for it with the Marshmemos private key and shows it to the buyer.
 // Ed25519 signatures are deterministic and the payload only uses fields of the
 // session, so revisiting the link shows the same key: nothing is stored.
 //
 // Secrets (wrangler secret put ...):
-//   LICENSE_SECRET_KEY  64 hex chars, from `talk2me-license keygen`
+//   LICENSE_SECRET_KEY  64 hex chars, from `marshmemos-license keygen`
 //   STRIPE_SECRET_KEY   a restricted key with read access to Checkout Sessions
 // Optional variables:
 //   PAYMENT_LINK_ID     only accept sessions from this Payment Link (plink_...)
-//   PRODUCT_NAME        shown on the page (default "Talk2Me")
+//   PRODUCT_NAME        shown on the page (default "Marshmemos")
 //   DOWNLOAD_URL        link to the installers
 
 const KEY_PREFIX = "T2M1";
@@ -48,7 +48,7 @@ async function importSigningKey(secretHex) {
 
 /**
  * Signs a license payload into a key the app accepts. The payload shape must
- * match `LicensePayload` in crates/talk2me-core/src/license.rs.
+ * match `LicensePayload` in crates/marshmemos-core/src/license.rs.
  */
 export async function issueKey(secretHex, { id, email, name = "", plan = "lifetime", issued }) {
   const payload = { v: 1, id, email, name, plan, issued };
@@ -116,7 +116,7 @@ function page(title, body, status = 200) {
 }
 
 async function claim(url, env) {
-  const product = env.PRODUCT_NAME || "Talk2Me";
+  const product = env.PRODUCT_NAME || "Marshmemos";
   const sessionId = url.searchParams.get("session_id") || "";
   if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) {
     return page("Link not valid", `<h1>This link isn't valid</h1>

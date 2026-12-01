@@ -1,24 +1,24 @@
-//! `talk2me-license`: creates the signing keypair and issues license keys.
+//! `marshmemos-license`: creates the signing keypair and issues license keys.
 //!
 //! ```text
-//! talk2me-license keygen --out ~/talk2me-signing.key
-//! talk2me-license issue --secret-file ~/talk2me-signing.key --id order_123 --email a@b.com
-//! talk2me-license verify --public-key <hex> <KEY>
+//! marshmemos-license keygen --out ~/marshmemos-signing.key
+//! marshmemos-license issue --secret-file ~/marshmemos-signing.key --id order_123 --email a@b.com
+//! marshmemos-license verify --public-key <hex> <KEY>
 //! ```
 //!
 //! The secret key file must never be committed or shipped. The public key is
-//! baked into release builds through the `TALK2ME_LICENSE_PUBLIC_KEY`
+//! baked into release builds through the `MARSHMEMOS_LICENSE_PUBLIC_KEY`
 //! environment variable at compile time.
 
 use clap::{Parser, Subcommand};
+use marshmemos_core::license::{self, issue, LicensePayload};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use talk2me_core::license::{self, issue, LicensePayload};
 
 #[derive(Parser)]
-#[command(name = "talk2me-license", about = "Talk2Me license keys")]
+#[command(name = "marshmemos-license", about = "Marshmemos license keys")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -109,7 +109,9 @@ fn run(cli: Cli) -> Result<(), String> {
                 "Secret key written to {} (keep it private and backed up).",
                 out.display()
             );
-            println!("Public key (set TALK2ME_LICENSE_PUBLIC_KEY to this when building releases):");
+            println!(
+                "Public key (set MARSHMEMOS_LICENSE_PUBLIC_KEY to this when building releases):"
+            );
             println!("{public}");
             Ok(())
         }

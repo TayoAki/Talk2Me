@@ -1,6 +1,6 @@
 # Launch checklist
 
-What stands between this repository and selling Talk2Me for $10. Items marked
+What stands between this repository and selling Marshmemos for $10. Items marked
 **you** need an account, a payment or a decision; the rest is done or scripted.
 Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASING.md).
 
@@ -12,7 +12,7 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
       check; VoiceInk sells this way too. Add a license file that states the
       terms (all rights reserved, or a source-available license) so "public"
       isn't read as "open source".
-- [ ] **you**: Pick a name you can own. Check the trademark and domain for "Talk2Me"
+- [ ] **you**: Pick a name you can own. Check the trademark and domain for "Marshmemos"
       (it's a common phrase) before printing it on a store page.
 - [ ] **you**: Merchant of record or not. Stripe Payment Links (supported by
       `license-server/`) make you responsible for sales tax/VAT; Polar or Paddle
@@ -25,8 +25,8 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
 
 ## Accounts and keys
 
-- [ ] **you**: Generate the license keypair (`talk2me-license keygen`) and store the
-      secret key offline in two places. Set `TALK2ME_LICENSE_PUBLIC_KEY`.
+- [ ] **you**: Generate the license keypair (`marshmemos-license keygen`) and store the
+      secret key offline in two places. Set `MARSHMEMOS_LICENSE_PUBLIC_KEY`.
 - [ ] **you**: Generate updater keys (`bunx tauri signer generate`) and set the updater
       secret and variable.
 - [ ] **you**: Apple Developer Program ($99/year) for a Developer ID certificate and
@@ -34,7 +34,7 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
 - [ ] **you**: Windows code signing (Azure Trusted Signing or an OV/EV certificate).
       Unsigned installers trigger SmartScreen warnings.
 - [ ] **you**: Stripe product ($10, one-time) and Payment Link redirecting to the claim
-      Worker; deploy the Worker (`license-server/README.md`); set `TALK2ME_BUY_URL`.
+      Worker; deploy the Worker (`license-server/README.md`); set `MARSHMEMOS_BUY_URL`.
 
 ## Before the first release
 
@@ -61,7 +61,7 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
       and an end-user license agreement. Link both from the store page and the app.
 - [ ] Support address and a refund policy; revoke refunded keys by listing their ids
       in `REVOKED_IDS` in the next update.
-- [ ] Translations: new Talk2Me screens are English-only and fall back to English in
+- [ ] Translations: new Marshmemos screens are English-only and fall back to English in
       the other 28 languages. Translate them or ship English-only at first.
 
 ## Known limitations to state honestly
@@ -77,4 +77,4 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
   be reliable.
 - No phone, web or watch app. Notes sync both ways through a folder in iCloud Drive,
   Dropbox, Google Drive or OneDrive, and phone voice memos dropped in its Inbox become
-  notes, but only while the computer with Talk2Me is on.
+  notes, but only while the computer with Marshmemos is on.

@@ -18,7 +18,7 @@ mod licensing;
 mod llm_client;
 pub mod local_ai;
 mod managers;
-use talk2me_capture as meeting_capture;
+use marshmemos_capture as meeting_capture;
 mod memory;
 mod notes;
 pub mod notes_store;
@@ -262,7 +262,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // Choose the appropriate initial icon based on theme
     let initial_icon_path = tray::get_icon_path(initial_theme, tray::TrayIconState::Idle, false);
 
-    let mut tray_builder = TrayIconBuilder::with_id("talk2me")
+    let mut tray_builder = TrayIconBuilder::with_id("marshmemos")
         .icon(
             Image::from_path(
                 app_handle
@@ -347,7 +347,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             }
             "start_meeting" => {
                 if let Some(notes) = app.try_state::<Arc<notes::NotesManager>>() {
-                    if let Err(e) = notes.start_recording(talk2me_core::notes::NoteKind::Meeting) {
+                    if let Err(e) = notes.start_recording(marshmemos_core::notes::NoteKind::Meeting)
+                    {
                         log::warn!("Couldn't start meeting notes: {e}");
                         show_main_window(app);
                     }
@@ -661,7 +662,7 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
             let name = parts.next().unwrap_or_default();
             let id = parts.next().unwrap_or(name);
             let title = parts.next().unwrap_or_default();
-            talk2me_core::context::ActiveContext::new(name, id, title)
+            marshmemos_core::context::ActiveContext::new(name, id, title)
         });
         let inputs = smart::DictationInputs {
             context,
@@ -724,7 +725,7 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-/// `talk2me --mcp`: serves the user's notes to an AI assistant over stdio.
+/// `marshmemos --mcp`: serves the user's notes to an AI assistant over stdio.
 pub fn run_mcp_server() -> i32 {
     portable::init();
     notes_store::run_mcp_server()
@@ -891,13 +892,13 @@ pub fn run(cli_args: CliArgs) {
             notices::get_active_notices,
             notices::dismiss_notice,
             notices::dismiss_overlay_notice,
-            commands::talk2me::change_smart_formatting_setting,
-            commands::talk2me::change_share_window_titles_setting,
-            commands::talk2me::set_category_style,
-            commands::talk2me::set_app_rules,
-            commands::talk2me::set_snippets,
-            commands::talk2me::set_text_replacements,
-            commands::talk2me::detect_active_app,
+            commands::marshmemos::change_smart_formatting_setting,
+            commands::marshmemos::change_share_window_titles_setting,
+            commands::marshmemos::set_category_style,
+            commands::marshmemos::set_app_rules,
+            commands::marshmemos::set_snippets,
+            commands::marshmemos::set_text_replacements,
+            commands::marshmemos::detect_active_app,
             licensing::get_license_status,
             licensing::activate_license,
             licensing::remove_license,
@@ -988,11 +989,11 @@ pub fn run(cli_args: CliArgs) {
                     Target::new(if let Some(data_dir) = portable::data_dir() {
                         TargetKind::Folder {
                             path: data_dir.join("logs"),
-                            file_name: Some("talk2me".into()),
+                            file_name: Some("marshmemos".into()),
                         }
                     } else {
                         TargetKind::LogDir {
-                            file_name: Some("talk2me".into()),
+                            file_name: Some("marshmemos".into()),
                         }
                     })
                     .filter(|metadata| {

@@ -1,11 +1,11 @@
-# Talk2Me desktop app
+# Marshmemos desktop app
 
 **Voice dictation that writes for the app you're in.** Hold a shortcut, speak, and
 clean, correctly formatted text appears wherever your cursor is: an email reads like an
 email, a Slack message like a chat, a terminal command stays a command.
 
-Talk2Me runs speech recognition on your computer, and its AI cleanup can run on your
-computer too (Talk2Me Local AI), so it works with no account, no API key and no
+Marshmemos runs speech recognition on your computer, and its AI cleanup can run on your
+computer too (Marshmemos Local AI), so it works with no account, no API key and no
 internet connection. It's a one-time purchase.
 
 ## Features
@@ -17,11 +17,11 @@ internet connection. It's a one-time purchase.
 - **AI cleanup**: removes filler words, applies spoken corrections ("no wait, Thursday"),
   formats numbers, lists and punctuation, and never answers or rewrites what you said
   (outputs that try are rejected and the plain transcript is pasted instead).
-- **App-aware styles**: Talk2Me notes the app you're dictating into (email, work chat,
+- **App-aware styles**: Marshmemos notes the app you're dictating into (email, work chat,
   personal chat, AI chat, code editor, terminal, document) and formats for it. Each
   category has a preset (Formal, Casual, Very casual, Verbatim) and optional
   instructions; your own app rules override the built-in ones.
-- **Talk2Me Local AI**: offline AI cleanup with a bundled llama.cpp server and a small
+- **Marshmemos Local AI**: offline AI cleanup with a bundled llama.cpp server and a small
   open model (1.1 GB or 2.5 GB) downloaded on request. Or bring your own key for
   OpenAI, Anthropic, Groq, OpenRouter, Cerebras, AWS Bedrock, or any OpenAI-compatible
   server (Ollama, LM Studio).
@@ -48,7 +48,7 @@ bun install
 mkdir -p src-tauri/resources/models
 curl -L -o src-tauri/resources/models/silero-vad-v6.2-F32.gguf \
   https://huggingface.co/handy-computer/silero-vad-v6.2-gguf/resolve/main/silero-vad-v6.2-F32.gguf
-bun run build:local-ai        # optional: Talk2Me Local AI sidecar
+bun run build:local-ai        # optional: Marshmemos Local AI sidecar
 bun run tauri dev
 ```
 
@@ -64,65 +64,65 @@ Release and signing setup is in [../docs/RELEASING.md](../docs/RELEASING.md).
 
 ## Credits
 
-Talk2Me is built on [Handy](https://github.com/cjpais/Handy) by CJ Pais and its
+Marshmemos is built on [Handy](https://github.com/cjpais/Handy) by CJ Pais and its
 contributors (MIT), and runs Local AI with [llama.cpp](https://github.com/ggml-org/llama.cpp)
 (MIT). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Talk2Me itself is proprietary; see the repository root for its license terms.
+Marshmemos itself is proprietary; see the repository root for its license terms.
 
 ## Integrations
 
 ### Debug Mode
 
-Talk2Me includes an advanced debug mode for development and troubleshooting. Access it by pressing:
+Marshmemos includes an advanced debug mode for development and troubleshooting. Access it by pressing:
 
 - **macOS**: `Cmd+Shift+D`
 - **Windows/Linux**: `Ctrl+Shift+D`
 
 ### CLI Parameters
 
-Talk2Me supports command-line flags for controlling a running instance and customizing startup behavior. These work on all platforms (macOS, Windows, Linux). Largely this is a beta feature.
+Marshmemos supports command-line flags for controlling a running instance and customizing startup behavior. These work on all platforms (macOS, Windows, Linux). Largely this is a beta feature.
 
-**Remote control flags** (sent to an already-running instance via the single-instance plugin; if Talk2Me isn't running, the toggle flags start it and begin recording):
+**Remote control flags** (sent to an already-running instance via the single-instance plugin; if Marshmemos isn't running, the toggle flags start it and begin recording):
 
 ```bash
-talk2me --toggle-transcription    # Toggle recording on/off
-talk2me --toggle-post-process     # Toggle recording with post-processing on/off
-talk2me --cancel                  # Cancel the current operation
+marshmemos --toggle-transcription    # Toggle recording on/off
+marshmemos --toggle-post-process     # Toggle recording with post-processing on/off
+marshmemos --cancel                  # Cancel the current operation
 ```
 
 **Startup flags:**
 
 ```bash
-talk2me --start-hidden            # Start without showing the main window
-talk2me --no-tray                 # Start without the system tray icon
-talk2me --debug                   # Enable debug mode with verbose logging
-talk2me --help                    # Show all available flags
+marshmemos --start-hidden            # Start without showing the main window
+marshmemos --no-tray                 # Start without the system tray icon
+marshmemos --debug                   # Enable debug mode with verbose logging
+marshmemos --help                    # Show all available flags
 ```
 
 Flags can be combined for autostart scenarios:
 
 ```bash
-talk2me --start-hidden --no-tray
+marshmemos --start-hidden --no-tray
 ```
 
-> **macOS tip:** When Talk2Me is installed as an app bundle, invoke the binary directly:
+> **macOS tip:** When Marshmemos is installed as an app bundle, invoke the binary directly:
 >
 > ```bash
-> /Applications/Talk2Me.app/Contents/MacOS/Talk2Me --toggle-transcription
+> /Applications/Marshmemos.app/Contents/MacOS/Marshmemos --toggle-transcription
 > ```
 
 ### Transcription hook
 
-Advanced users on macOS and Linux can rewrite text right before Talk2Me pastes it. Put an executable at `hooks/transcription` in Talk2Me's app data folder (`~/Library/Application Support/com.talk2me.desktop/` on macOS, `~/.local/share/com.talk2me.desktop/` on Linux). Talk2Me writes the text to its stdin, after any LLM post-processing, and pastes its stdout. One trailing newline is removed, and empty output pastes nothing. If the hook fails or runs longer than 30 seconds, the original text is pasted.
+Advanced users on macOS and Linux can rewrite text right before Marshmemos pastes it. Put an executable at `hooks/transcription` in Marshmemos' app data folder (`~/Library/Application Support/com.marshmemos.desktop/` on macOS, `~/.local/share/com.marshmemos.desktop/` on Linux). Marshmemos writes the text to its stdin, after any LLM post-processing, and pastes its stdout. One trailing newline is removed, and empty output pastes nothing. If the hook fails or runs longer than 30 seconds, the original text is pasted.
 
-The hook doesn't get your shell's `PATH`: on macOS, Talk2Me started from the Dock or Finder only sees `/usr/bin:/bin:/usr/sbin:/sbin`. Use absolute paths for anything else, such as `/opt/homebrew/bin/opencc`.
+The hook doesn't get your shell's `PATH`: on macOS, Marshmemos started from the Dock or Finder only sees `/usr/bin:/bin:/usr/sbin:/sbin`. Use absolute paths for anything else, such as `/opt/homebrew/bin/opencc`.
 
 Example that prefixes `#` when Terminal is the frontmost app (macOS):
 
 ```bash
-mkdir -p ~/Library/Application\ Support/com.talk2me.desktop/hooks
-cd ~/Library/Application\ Support/com.talk2me.desktop/hooks
+mkdir -p ~/Library/Application\ Support/com.marshmemos.desktop/hooks
+cd ~/Library/Application\ Support/com.marshmemos.desktop/hooks
 cat > transcription << 'EOF'
 #!/bin/bash
 app=$(osascript -e 'tell application "System Events" to get name of first application process whose frontmost is true')
@@ -137,19 +137,19 @@ This project is actively being developed and has some [known issues](https://git
 
 ### Bluetooth Headset Microphones (macOS)
 
-Using a Bluetooth headset microphone on macOS may temporarily reduce playback quality or volume while recording because Bluetooth switches to bidirectional audio. Keep your headphones as the output device and select your Mac's built-in or an external microphone in Talk2Me to avoid this.
+Using a Bluetooth headset microphone on macOS may temporarily reduce playback quality or volume while recording because Bluetooth switches to bidirectional audio. Keep your headphones as the output device and select your Mac's built-in or an external microphone in Marshmemos to avoid this.
 
 ### fn and Globe Key Shortcuts (macOS)
 
 Shortcuts that include the `fn` (Globe) key **only work on Apple keyboards** — your Mac's built-in keyboard or an Apple external keyboard. They will never trigger on a third-party keyboard, even while it is connected to the same Mac.
 
-This is a hardware limitation rather than a Talk2Me bug. `fn` is not part of the standard USB HID keyboard specification: Apple reports it through a vendor-specific usage that macOS honors only from Apple devices, while third-party keyboards handle their `Fn` key entirely in firmware and send nothing to the computer. There is no event for Talk2Me to listen for.
+This is a hardware limitation rather than a Marshmemos bug. `fn` is not part of the standard USB HID keyboard specification: Apple reports it through a vendor-specific usage that macOS honors only from Apple devices, while third-party keyboards handle their `Fn` key entirely in firmware and send nothing to the computer. There is no event for Marshmemos to listen for.
 
 If you switch between a MacBook keyboard and an external one, pick a shortcut built from standard modifiers (`ctrl`, `option`, `shift`, `command`) or a regular key instead.
 
 ### Administrator Apps (Windows)
 
-Windows doesn't let Talk2Me paste into apps that are running as administrator, so Talk2Me shows an error and the transcript is saved in History. With the Talk2Me Keys keyboard implementation, the shortcut also won't work while an administrator app is focused. This is expected. To use Talk2Me with these apps, run Talk2Me as administrator too.
+Windows doesn't let Marshmemos paste into apps that are running as administrator, so Marshmemos shows an error and the transcript is saved in History. With the Marshmemos Keys keyboard implementation, the shortcut also won't work while an administrator app is focused. This is expected. To use Marshmemos with these apps, run Marshmemos as administrator too.
 
 ### Linux Notes
 
@@ -159,7 +159,7 @@ On Linux, new installs paste with **Shift+Insert** (**Clipboard (Shift+Insert)**
 
 **Text Input Tools:**
 
-Talk2Me needs a tool to send the paste key (or to type, with Direct). Install the appropriate one for your display server:
+Marshmemos needs a tool to send the paste key (or to type, with Direct). Install the appropriate one for your display server:
 
 | Display Server | Recommended Tool | Install Command                                    |
 | -------------- | ---------------- | -------------------------------------------------- |
@@ -172,7 +172,7 @@ Talk2Me needs a tool to send the paste key (or to type, with Direct). Install th
 - **Wayland**: Install `wtype` (preferred) or `dotool` for text input to work correctly
 - **dotool setup**: Requires adding your user to the `input` group: `sudo usermod -aG input $USER` (then log out and back in)
 
-Without these tools, Talk2Me falls back to enigo which may have limited compatibility, especially on Wayland.
+Without these tools, Marshmemos falls back to enigo which may have limited compatibility, especially on Wayland.
 
 **Wayland Support (Linux):**
 
@@ -182,7 +182,7 @@ Without these tools, Talk2Me falls back to enigo which may have limited compatib
 **Other Notes:**
 
 - **Runtime library dependency (`libgtk-layer-shell.so.0`)**:
-  - Talk2Me links `gtk-layer-shell` on Linux. If startup fails with `error while loading shared libraries: libgtk-layer-shell.so.0`, install the runtime package for your distro:
+  - Marshmemos links `gtk-layer-shell` on Linux. If startup fails with `error while loading shared libraries: libgtk-layer-shell.so.0`, install the runtime package for your distro:
 
     | Distro        | Package to install    | Example command                        |
     | ------------- | --------------------- | -------------------------------------- |
@@ -192,31 +192,31 @@ Without these tools, Talk2Me falls back to enigo which may have limited compatib
 
   - For building from source on Ubuntu/Debian, you may also need `libgtk-layer-shell-dev`.
 
-- The recording overlay is disabled by default on Linux (`Overlay Position: None`) because certain compositors treat it as the active window. When the overlay is visible it can steal focus, which prevents Talk2Me from pasting back into the application that triggered transcription. If you enable the overlay anyway, be aware that clipboard-based pasting might fail or end up in the wrong window.
-- Talk2Me picks the WebKit renderer on Linux from the linked WebKitGTK version: 2.54 and newer keep the compositor on shared memory (`WEBKIT_DMABUF_RENDERER_FORCE_SHM=1`), older releases disable DMA-BUF rendering (`WEBKIT_DISABLE_DMABUF_RENDERER=1`). Explicit values for either variable are preserved. For rendering workarounds, see [Troubleshooting → Configure the WebKit renderer](#3-configure-the-webkit-renderer).
-- If Talk2Me fails to start reliably on Linux, see [Troubleshooting → Linux Startup Crashes or Instability](#linux-startup-crashes-or-instability).
+- The recording overlay is disabled by default on Linux (`Overlay Position: None`) because certain compositors treat it as the active window. When the overlay is visible it can steal focus, which prevents Marshmemos from pasting back into the application that triggered transcription. If you enable the overlay anyway, be aware that clipboard-based pasting might fail or end up in the wrong window.
+- Marshmemos picks the WebKit renderer on Linux from the linked WebKitGTK version: 2.54 and newer keep the compositor on shared memory (`WEBKIT_DMABUF_RENDERER_FORCE_SHM=1`), older releases disable DMA-BUF rendering (`WEBKIT_DISABLE_DMABUF_RENDERER=1`). Explicit values for either variable are preserved. For rendering workarounds, see [Troubleshooting → Configure the WebKit renderer](#3-configure-the-webkit-renderer).
+- If Marshmemos fails to start reliably on Linux, see [Troubleshooting → Linux Startup Crashes or Instability](#linux-startup-crashes-or-instability).
 - **Global keyboard shortcuts (Wayland):** On Wayland, system-level shortcuts must be configured through your desktop environment or window manager. Use the [CLI flags](#cli-parameters) as the command for your custom shortcut.
 
   **GNOME:**
   1. Open **Settings > Keyboard > Keyboard Shortcuts > Custom Shortcuts**
   2. Click the **+** button to add a new shortcut
-  3. Set the **Name** to `Toggle Talk2Me Transcription`
-  4. Set the **Command** to `talk2me --toggle-transcription`
+  3. Set the **Name** to `Toggle Marshmemos Transcription`
+  4. Set the **Command** to `marshmemos --toggle-transcription`
   5. Click **Set Shortcut** and press your desired key combination (e.g., `Super+O`)
 
   **KDE Plasma:**
   1. Open **System Settings > Shortcuts > Custom Shortcuts**
   2. Click **Edit > New > Global Shortcut > Command/URL**
-  3. Name it `Toggle Talk2Me Transcription`
+  3. Name it `Toggle Marshmemos Transcription`
   4. In the **Trigger** tab, set your desired key combination
-  5. In the **Action** tab, set the command to `talk2me --toggle-transcription`
+  5. In the **Action** tab, set the command to `marshmemos --toggle-transcription`
 
   **Sway / i3:**
 
   Add to your config file (`~/.config/sway/config` or `~/.config/i3/config`):
 
   ```ini
-  bindsym $mod+o exec talk2me --toggle-transcription
+  bindsym $mod+o exec marshmemos --toggle-transcription
   ```
 
   **Hyprland:**
@@ -224,26 +224,26 @@ Without these tools, Talk2Me falls back to enigo which may have limited compatib
   Add to your config file (`~/.config/hypr/hyprland.conf`):
 
   ```ini
-  bind = $mainMod, O, exec, talk2me --toggle-transcription
+  bind = $mainMod, O, exec, marshmemos --toggle-transcription
   ```
 
-- You can also trigger Talk2Me externally via Unix signals or the CLI flags, which lets Wayland window managers or other hotkey daemons keep ownership of keybindings:
+- You can also trigger Marshmemos externally via Unix signals or the CLI flags, which lets Wayland window managers or other hotkey daemons keep ownership of keybindings:
 
-  | Action                                    | Trigger                                                      |
-  | ----------------------------------------- | ------------------------------------------------------------ |
-  | Toggle transcription                      | `pkill -USR2 -n talk2me` or `talk2me --toggle-transcription` |
-  | Toggle transcription with post-processing | `talk2me --toggle-post-process`                              |
+  | Action                                    | Trigger                                                            |
+  | ----------------------------------------- | ------------------------------------------------------------------ |
+  | Toggle transcription                      | `pkill -USR2 -n marshmemos` or `marshmemos --toggle-transcription` |
+  | Toggle transcription with post-processing | `marshmemos --toggle-post-process`                                 |
 
   Example Sway config:
 
   ```ini
-  bindsym $mod+o exec pkill -USR2 -n talk2me
-  bindsym $mod+p exec talk2me --toggle-post-process
+  bindsym $mod+o exec pkill -USR2 -n marshmemos
+  bindsym $mod+p exec marshmemos --toggle-post-process
   ```
 
   `pkill` here simply delivers the signal—it does not terminate the process.
 
-  > **Behavior change:** older releases also accepted `SIGUSR1` for toggling transcription with post-processing. WebKitGTK — the webview engine embedded in Talk2Me on Linux — uses SIGUSR1 internally to coordinate JavaScript garbage collection, so listening for it caused phantom recordings and interrupted dictations every few minutes ([#1660](https://github.com/cjpais/Handy/issues/1660)). Talk2Me no longer listens for SIGUSR1 on Linux; the post-processing toggle is still available via `talk2me --toggle-post-process`. **Remove any `pkill -USR1` bindings**: the signal is now delivered straight to WebKit's internal handler and can crash the app.
+  > **Behavior change:** older releases also accepted `SIGUSR1` for toggling transcription with post-processing. WebKitGTK — the webview engine embedded in Marshmemos on Linux — uses SIGUSR1 internally to coordinate JavaScript garbage collection, so listening for it caused phantom recordings and interrupted dictations every few minutes ([#1660](https://github.com/cjpais/Handy/issues/1660)). Marshmemos no longer listens for SIGUSR1 on Linux; the post-processing toggle is still available via `marshmemos --toggle-post-process`. **Remove any `pkill -USR1` bindings**: the signal is now delivered straight to WebKit's internal handler and can crash the app.
 
 **Overlay & Pasting Issues (Linux):**
 
@@ -256,21 +256,21 @@ Without these tools, Talk2Me falls back to enigo which may have limited compatib
 
 ### Previous Clipboard Content Is Pasted Instead of the Transcription
 
-If the transcription is correct in **History** but Talk2Me inserts text you copied earlier, see [issue #502](https://github.com/cjpais/Handy/issues/502). With the standard clipboard paste method, Talk2Me restores your previous clipboard after a fixed delay. Under load, the receiving application may read the clipboard only after that restoration.
+If the transcription is correct in **History** but Marshmemos inserts text you copied earlier, see [issue #502](https://github.com/cjpais/Handy/issues/502). With the standard clipboard paste method, Marshmemos restores your previous clipboard after a fixed delay. Under load, the receiving application may read the clipboard only after that restoration.
 
-1. Open Talk2Me's settings window and press `Cmd+Shift+D` (macOS) or `Ctrl+Shift+D` (Windows/Linux) to reveal **Debug**.
+1. Open Marshmemos' settings window and press `Cmd+Shift+D` (macOS) or `Ctrl+Shift+D` (Windows/Linux) to reveal **Debug**.
 2. On **macOS and Windows**, try **Reliable Paste (Beta)** in Debug with a clipboard paste method selected. It uses clipboard read notifications to delay restoration instead of relying on the standard fixed delay. Test it in the application where the problem occurs; it is still experimental.
 3. If Reliable Paste is disabled or unavailable, increase **Paste Delay (After)** in Debug and test again. This controls the wait before restoring your previous clipboard. **Paste Delay (Before)** controls the wait before sending the paste keystroke and addresses a different part of the operation. These delay settings apply to the standard paste path, not Reliable Paste.
 
-If the problem persists, add your Talk2Me version, operating system, receiving application, paste method, Reliable Paste setting, and before/after delays to the existing issue. Redact private dictated text before sharing logs.
+If the problem persists, add your Marshmemos version, operating system, receiving application, paste method, Reliable Paste setting, and before/after delays to the existing issue. Redact private dictated text before sharing logs.
 
 ### Manual Model Installation (For Proxy Users or Network Restrictions)
 
-If you're behind a proxy, firewall, or in a restricted network environment where Talk2Me cannot download models automatically, you can manually download and install them. The URLs are publicly accessible from any browser.
+If you're behind a proxy, firewall, or in a restricted network environment where Marshmemos cannot download models automatically, you can manually download and install them. The URLs are publicly accessible from any browser.
 
 #### Step 1: Find Your App Data Directory
 
-1. Open Talk2Me settings
+1. Open Marshmemos settings
 2. Navigate to the **About** section
 3. Copy the "App Data Directory" path shown there, or use the shortcuts:
    - **macOS**: `Cmd+Shift+D` to open debug menu
@@ -278,9 +278,9 @@ If you're behind a proxy, firewall, or in a restricted network environment where
 
 The typical paths are:
 
-- **macOS**: `~/Library/Application Support/com.talk2me.desktop/`
-- **Windows**: `C:\Users\{username}\AppData\Roaming\com.talk2me.desktop\`
-- **Linux**: `~/.config/com.talk2me.desktop/`
+- **macOS**: `~/Library/Application Support/com.marshmemos.desktop/`
+- **Windows**: `C:\Users\{username}\AppData\Roaming\com.marshmemos.desktop\`
+- **Linux**: `~/.config/com.marshmemos.desktop/`
 
 #### Step 2: Create Models Directory
 
@@ -288,10 +288,10 @@ Inside your app data directory, create a `models` folder if it doesn't already e
 
 ```bash
 # macOS/Linux
-mkdir -p ~/Library/Application\ Support/com.talk2me.desktop/models
+mkdir -p ~/Library/Application\ Support/com.marshmemos.desktop/models
 
 # Windows (PowerShell)
-New-Item -ItemType Directory -Force -Path "$env:APPDATA\com.talk2me.desktop\models"
+New-Item -ItemType Directory -Force -Path "$env:APPDATA\com.marshmemos.desktop\models"
 ```
 
 #### Step 3: Download Model Files
@@ -325,29 +325,29 @@ Simply place the `.bin` file directly into the `models` directory:
 
 **For GGUF Models (.gguf files):**
 
-Place the `.gguf` file directly into the `models` directory, exactly like the Whisper `.bin` files above. Talk2Me also picks up models already present in the shared Hugging Face cache (`~/.cache/huggingface/hub`), so a copy downloaded by another tool works without being moved.
+Place the `.gguf` file directly into the `models` directory, exactly like the Whisper `.bin` files above. Marshmemos also picks up models already present in the shared Hugging Face cache (`~/.cache/huggingface/hub`), so a copy downloaded by another tool works without being moved.
 
 **Important Notes:**
 
 - Do not rename the `.bin` or `.gguf` files—use the exact filenames from the download URLs
-- After placing the files, restart Talk2Me to detect the new models
+- After placing the files, restart Marshmemos to detect the new models
 
 #### Step 5: Verify Installation
 
-1. Restart Talk2Me
+1. Restart Marshmemos
 2. Open Settings → Models
 3. Your manually installed models should now appear as "Downloaded"
 4. Select the model you want to use and test transcription
 
 ### Custom Whisper Models
 
-Talk2Me can auto-discover custom Whisper GGML models placed in the `models` directory. This is useful for users who want to use fine-tuned or community models not included in the default model list.
+Marshmemos can auto-discover custom Whisper GGML models placed in the `models` directory. This is useful for users who want to use fine-tuned or community models not included in the default model list.
 
 **How to use:**
 
 1. Obtain a Whisper model in GGML `.bin` format (e.g., from [Hugging Face](https://huggingface.co/models?search=whisper%20ggml))
 2. Place the `.bin` file in your `models` directory (see paths above)
-3. Restart Talk2Me to discover the new model
+3. Restart Marshmemos to discover the new model
 4. The model will appear in the "Custom Models" section of the Models settings page
 
 **Important:**
@@ -358,11 +358,11 @@ Talk2Me can auto-discover custom Whisper GGML models placed in the `models` dire
 
 ### Linux Startup Crashes or Instability
 
-If Talk2Me fails to start reliably on Linux — for example, it crashes shortly after launch, never shows its window, or reports a Wayland protocol error — try the steps below in order.
+If Marshmemos fails to start reliably on Linux — for example, it crashes shortly after launch, never shows its window, or reports a Wayland protocol error — try the steps below in order.
 
 **1. Install (or reinstall) `gtk-layer-shell`**
 
-Talk2Me uses `gtk-layer-shell` for its recording overlay and links against it at runtime. A missing or broken installation is the most common cause of startup failures and can manifest as a crash or a hang well before any window is shown. Make sure the runtime package is installed for your distro:
+Marshmemos uses `gtk-layer-shell` for its recording overlay and links against it at runtime. A missing or broken installation is the most common cause of startup failures and can manifest as a crash or a hang well before any window is shown. Make sure the runtime package is installed for your distro:
 
 | Distro        | Package to install    | Example command                        |
 | ------------- | --------------------- | -------------------------------------- |
@@ -377,12 +377,12 @@ If it is already installed and you still see startup problems, try reinstalling 
 If installing the library does not help, you can skip `gtk-layer-shell` initialization entirely as a workaround. On some compositors (notably KDE Plasma under Wayland) it has been reported to interact poorly with the recording overlay. With this variable set, the overlay falls back to a regular always-on-top window:
 
 ```bash
-HANDY_NO_GTK_LAYER_SHELL=1 talk2me
+HANDY_NO_GTK_LAYER_SHELL=1 marshmemos
 ```
 
 **3. Configure the WebKit renderer (`WEBKIT_DISABLE_DMABUF_RENDERER` / `WEBKIT_DMABUF_RENDERER_FORCE_SHM`)**
 
-Talk2Me picks the renderer at startup from the WebKitGTK build it links, because the DMA-BUF renderer crashes on some GPU/driver combinations but the non-composited fallback loses pixels on the 2.54 series:
+Marshmemos picks the renderer at startup from the WebKitGTK build it links, because the DMA-BUF renderer crashes on some GPU/driver combinations but the non-composited fallback loses pixels on the 2.54 series:
 
 - **WebKitGTK 2.54 and newer:** the compositor stays enabled and is forced onto shared memory with `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1`. 2.54 composites only the damaged region of every frame, so the previous workaround (`WEBKIT_DISABLE_DMABUF_RENDERER=1`) left transparent windows — such as the recording overlay — showing only their animated parts ([#2166](https://github.com/cjpais/Handy/issues/2166)).
 - **Older releases:** DMA-BUF rendering is disabled with `WEBKIT_DISABLE_DMABUF_RENDERER=1`, which can cause blank windows but matches the previous behavior.
@@ -391,42 +391,42 @@ Explicit environment-variable values are preserved, including in the Nix package
 
 ```bash
 # Force the legacy non-composited renderer (2.54: partial frames may reappear)
-WEBKIT_DISABLE_DMABUF_RENDERER=1 talk2me
+WEBKIT_DISABLE_DMABUF_RENDERER=1 marshmemos
 
 # Keep the compositor on shared memory (the 2.54 default below)
-WEBKIT_DMABUF_RENDERER_FORCE_SHM=1 talk2me
+WEBKIT_DMABUF_RENDERER_FORCE_SHM=1 marshmemos
 
 # Let WebKit use DMA-BUF when supported (may reintroduce the GPU/driver crashes)
-WEBKIT_DISABLE_DMABUF_RENDERER=0 talk2me
+WEBKIT_DISABLE_DMABUF_RENDERER=0 marshmemos
 ```
 
-Fully quit Talk2Me, including its tray instance, before testing a value. Running a second instance with `--toggle-transcription` does not change the running process's environment.
+Fully quit Marshmemos, including its tray instance, before testing a value. Running a second instance with `--toggle-transcription` does not change the running process's environment.
 
 **Making a workaround permanent**
 
-Set the variable in the environment of the launcher that actually starts Talk2Me. Shell profile exports may not apply to desktop-menu or autostart launches. If you launch Talk2Me from a `.desktop` file, you can prefix the `Exec=` line, e.g.:
+Set the variable in the environment of the launcher that actually starts Marshmemos. Shell profile exports may not apply to desktop-menu or autostart launches. If you launch Marshmemos from a `.desktop` file, you can prefix the `Exec=` line, e.g.:
 
 ```ini
-Exec=env HANDY_NO_GTK_LAYER_SHELL=1 talk2me
+Exec=env HANDY_NO_GTK_LAYER_SHELL=1 marshmemos
 ```
 
-Talk2Me's built-in autostart rewrites its generated desktop entry, so editing that entry is not a durable workaround. For autostart, use an appropriate session/service environment, or disable Talk2Me's built-in autostart and manage your own startup entry with the required variable.
+Marshmemos' built-in autostart rewrites its generated desktop entry, so editing that entry is not a durable workaround. For autostart, use an appropriate session/service environment, or disable Marshmemos' built-in autostart and manage your own startup entry with the required variable.
 
 If a workaround helps you, please [open an issue](https://github.com/cjpais/Handy/issues) describing your distro, desktop environment, and session type — that information helps us narrow down the underlying bug.
 
 ### Empty recording overlay on Hyprland / Omarchy
 
-If the recording overlay is empty or bordered, fully quit Talk2Me and launch a
+If the recording overlay is empty or bordered, fully quit Marshmemos and launch a
 [native installation](BUILD.md#linux-install-from-source) with Wayland enabled:
 
 ```bash
 env -u HANDY_NO_GTK_LAYER_SHELL GDK_BACKEND=wayland handy
 ```
 
-If this works, apply `GDK_BACKEND=wayland` only to Talk2Me's launcher.
+If this works, apply `GDK_BACKEND=wayland` only to Marshmemos' launcher.
 
 The AppImage forces `GDK_BACKEND=x11` in its launch script, after your environment, so
-`GDK_BACKEND=wayland ./Handy.AppImage` has no effect. Use `HANDY_GDK_BACKEND` instead; Talk2Me copies it
+`GDK_BACKEND=wayland ./Handy.AppImage` has no effect. Use `HANDY_GDK_BACKEND` instead; Marshmemos copies it
 into `GDK_BACKEND` before GTK starts:
 
 ```bash
@@ -444,13 +444,13 @@ to the tray and relaunching ([#1729](https://github.com/cjpais/Handy/issues/1729
 
 ### Vulkan Overlays and Capture Tools on Windows (`HANDY_KEEP_VULKAN_IMPLICIT_LAYERS`)
 
-On Windows, Talk2Me asks the Vulkan loader to skip implicit layers to avoid crashes caused by overlay and capture hooks ([#2049](https://github.com/cjpais/Handy/issues/2049)). GPU acceleration remains enabled; this does not change system-wide settings.
+On Windows, Marshmemos asks the Vulkan loader to skip implicit layers to avoid crashes caused by overlay and capture hooks ([#2049](https://github.com/cjpais/Handy/issues/2049)). GPU acceleration remains enabled; this does not change system-wide settings.
 
-To opt out for GPU selection or debugging tools, fully quit Talk2Me (including the tray icon), then run both commands in the same PowerShell window:
+To opt out for GPU selection or debugging tools, fully quit Marshmemos (including the tray icon), then run both commands in the same PowerShell window:
 
 ```powershell
 $env:HANDY_KEEP_VULKAN_IMPLICIT_LAYERS = "1"
-& "$env:ProgramFiles\Talk2Me\talk2me.exe"
+& "$env:ProgramFiles\Marshmemos\marshmemos.exe"
 ```
 
-Adjust the executable path if needed. This override only applies to apps launched from that PowerShell session, not the Start menu. Talk2Me also preserves any existing `VK_LOADER_LAYERS_DISABLE` value.
+Adjust the executable path if needed. This override only applies to apps launched from that PowerShell session, not the Start menu. Marshmemos also preserves any existing `VK_LOADER_LAYERS_DISABLE` value.

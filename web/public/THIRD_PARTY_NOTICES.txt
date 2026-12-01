@@ -1,4 +1,4 @@
-Talk2Me Web includes the following third-party software.
+Marshmemos Web includes the following third-party software.
 
 ------------------------------------------------------------------------------
 
