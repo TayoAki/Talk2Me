@@ -497,23 +497,61 @@ mod tests {
     }
 
     /// Plays `path` through the default output with the OS's own player.
-    fn play(path: &Path) -> std::process::ExitStatus {
+    #[cfg(not(target_os = "windows"))]
+    fn play(path: &Path) {
         #[cfg(target_os = "macos")]
         let status = std::process::Command::new("afplay").arg(path).status();
-        #[cfg(target_os = "windows")]
-        let status = std::process::Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                &format!(
-                    "(New-Object Media.SoundPlayer '{}').PlaySync()",
-                    path.display()
-                ),
-            ])
-            .status();
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        #[cfg(not(target_os = "macos"))]
         let status = std::process::Command::new("paplay").arg(path).status();
-        status.expect("couldn't run the audio player")
+        let status = status.expect("couldn't run the audio player");
+        assert!(status.success(), "the player failed: {status}");
+    }
+
+    /// Plays a 2 s tone on the default output from this process: a player
+    /// started from a CI service may not reach the audio engine.
+    #[cfg(target_os = "windows")]
+    fn play(_path: &Path) {
+        let device = cpal::default_host()
+            .default_output_device()
+            .expect("an output device");
+        let config = device.default_output_config().expect("an output config");
+        eprintln!("playing on \"{}\" ({config:?})", device_name(&device));
+        let rate = config.sample_rate() as f32;
+        let channels = config.channels() as usize;
+        let mut n = 0u64;
+        let mut next = move || {
+            n += 1;
+            0.3 * (n as f32 * 440.0 * std::f32::consts::TAU / rate).sin()
+        };
+        let stream = match config.sample_format() {
+            cpal::SampleFormat::F32 => device.build_output_stream::<f32, _, _>(
+                config.config(),
+                move |data: &mut [f32], _| {
+                    for frame in data.chunks_mut(channels) {
+                        let v = next();
+                        frame.fill(v);
+                    }
+                },
+                |e| eprintln!("playback error: {e}"),
+                None,
+            ),
+            cpal::SampleFormat::I16 => device.build_output_stream::<i16, _, _>(
+                config.config(),
+                move |data: &mut [i16], _| {
+                    for frame in data.chunks_mut(channels) {
+                        let v = (next() * i16::MAX as f32) as i16;
+                        frame.fill(v);
+                    }
+                },
+                |e| eprintln!("playback error: {e}"),
+                None,
+            ),
+            other => panic!("unsupported output format {other:?}"),
+        }
+        .expect("an output stream");
+        stream.play().expect("playback to start");
+        thread::sleep(Duration::from_secs(2));
+        drop(stream);
     }
 
     fn list_devices() {
@@ -548,12 +586,20 @@ mod tests {
         eprintln!("warnings: {warnings:?}");
         assert!(warnings.system.is_none(), "{warnings:?}");
         thread::sleep(Duration::from_millis(500));
-        let played = play(&tone_path);
-        assert!(played.success(), "the player failed: {played}");
+        play(&tone_path);
         thread::sleep(Duration::from_millis(500));
         let levels = capture.levels();
         eprintln!("levels while recording: {levels:?}");
         let tracks = capture.finish().unwrap();
+        for track in &tracks {
+            let samples = read_wav(&track.path);
+            let loud = samples.iter().filter(|s| s.abs() > 0.05).count();
+            eprintln!(
+                "{:?} track: {} samples, {loud} loud",
+                track.speaker,
+                samples.len()
+            );
+        }
         let others = tracks
             .iter()
             .find(|t| t.speaker == Speaker::Others)

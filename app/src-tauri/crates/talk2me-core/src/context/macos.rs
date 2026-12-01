@@ -73,13 +73,12 @@ fn focused_window_title(pid: i32) -> Option<String> {
         let title = copy_attribute(window as AXUIElementRef, "AXTitle");
         CFRelease(window);
         let title = title?;
-        let text = if CFGetTypeID(title) == CFStringGetTypeID() {
+        if CFGetTypeID(title) == CFStringGetTypeID() {
             // Wrap under the create rule: the CFString releases the copy.
             Some(CFString::wrap_under_create_rule(title as CFStringRef).to_string())
         } else {
             CFRelease(title);
             None
-        };
-        text
+        }
     }
 }

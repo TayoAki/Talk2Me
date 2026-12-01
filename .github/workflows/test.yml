@@ -67,10 +67,10 @@ jobs:
           key: talk2me-core
 
       - name: Clippy
-        run: cargo clippy -p talk2me-core --all-targets -- -D warnings
+        run: cargo clippy -p talk2me-core -p talk2me-capture --all-targets -- -D warnings
 
-      - name: Check for Windows (x86_64-pc-windows-msvc)
-        run: cargo check -p talk2me-core --all-targets --target x86_64-pc-windows-msvc
+      - name: Clippy for Windows (x86_64-pc-windows-msvc)
+        run: cargo clippy -p talk2me-core -p talk2me-capture --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
-      - name: Check for macOS (aarch64-apple-darwin)
-        run: cargo check -p talk2me-core --all-targets --target aarch64-apple-darwin
+      - name: Clippy for macOS (aarch64-apple-darwin)
+        run: cargo clippy -p talk2me-core -p talk2me-capture --all-targets --target aarch64-apple-darwin -- -D warnings
