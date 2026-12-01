@@ -162,10 +162,12 @@ export const Recorder: React.FC<RecorderProps> = ({
           </span>
         </div>
         <div className="space-y-2">
-          <Meter
-            label={t("settings.notes.recorder.you")}
-            level={recording.mic_level}
-          />
+          {recording.mic_level !== null && (
+            <Meter
+              label={t("settings.notes.recorder.you")}
+              level={recording.mic_level}
+            />
+          )}
           {recording.system_level !== null && (
             <Meter
               label={t("settings.notes.recorder.others")}
@@ -173,6 +175,13 @@ export const Recorder: React.FC<RecorderProps> = ({
             />
           )}
         </div>
+        {recording.mic_warning && (
+          <Alert variant="warning">
+            {t("settings.notes.recorder.micWarning", {
+              reason: recording.mic_warning,
+            })}
+          </Alert>
+        )}
         {recording.system_warning && (
           <Alert variant="warning">
             {t("settings.notes.recorder.systemWarning", {

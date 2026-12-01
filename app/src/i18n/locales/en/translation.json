@@ -1157,6 +1157,7 @@
         "others": "Others",
         "stop": "Stop and Write Notes",
         "discard": "Discard",
+        "micWarning": "Your microphone isn't being recorded, only the computer's sound: {{reason}}. Check your microphone's privacy settings.",
         "systemWarning": "Only your microphone is being recorded: {{reason}}",
         "deviceFailed": "An audio device stopped delivering sound. Check your microphone and speakers.",
         "startFailed": "Couldn't start recording: {{error}}",

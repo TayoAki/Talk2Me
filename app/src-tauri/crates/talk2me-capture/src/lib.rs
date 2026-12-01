@@ -39,7 +39,8 @@ pub struct TrackFile {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CaptureLevels {
     pub elapsed_ms: u64,
-    pub mic: f32,
+    /// `None` when the microphone isn't being captured.
+    pub mic: Option<f32>,
     /// `None` when the computer's audio isn't being captured.
     pub system: Option<f32>,
     /// A source stopped delivering audio (a device was unplugged).
@@ -62,40 +63,62 @@ pub struct Capture {
     tracks: Vec<Track>,
 }
 
-/// Why the computer's audio couldn't be captured, when it couldn't. The
-/// microphone still records.
-pub type SystemAudioWarning = Option<String>;
+/// A source that couldn't be opened, and why. The other one still records.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CaptureWarnings {
+    /// For example "Access is denied" when the OS's privacy settings block
+    /// the microphone.
+    pub microphone: Option<String>,
+    pub system: Option<String>,
+}
 
 impl Capture {
     /// Starts recording into `dir`: `me.wav` from the microphone, and
     /// `others.wav` from the computer's audio when `with_system` is set.
+    /// A meeting keeps recording whichever source opens (a microphone blocked
+    /// by privacy settings shouldn't lose the call); it fails only when
+    /// nothing can be recorded.
     pub fn start(
         dir: &Path,
         with_system: bool,
         microphone: Option<&str>,
-    ) -> Result<(Self, SystemAudioWarning)> {
+    ) -> Result<(Self, CaptureWarnings)> {
         std::fs::create_dir_all(dir)?;
+        let mut tracks = Vec::new();
+        let mut warnings = CaptureWarnings::default();
         let mic_name = microphone_owned(microphone);
-        let mic = open_track(Speaker::Me, dir.join("me.wav"), move || {
+        match open_track(Speaker::Me, dir.join("me.wav"), move || {
             microphone_device(mic_name)
-        })?;
-        let mut tracks = vec![mic];
-        let mut warning = None;
+        }) {
+            Ok(track) => tracks.push(track),
+            Err(e) if with_system => {
+                warn!("Recording without the microphone: {e}");
+                warnings.microphone = Some(e.to_string());
+            }
+            Err(e) => return Err(e),
+        }
         if with_system {
             match open_track(Speaker::Others, dir.join("others.wav"), system_device) {
                 Ok(track) => tracks.push(track),
                 Err(e) => {
                     warn!("Recording without the computer's audio: {e}");
-                    warning = Some(e.to_string());
+                    warnings.system = Some(e.to_string());
                 }
             }
+        }
+        if tracks.is_empty() {
+            return Err(anyhow!(
+                "neither the microphone ({}) nor the computer's audio ({}) could be recorded",
+                warnings.microphone.as_deref().unwrap_or("unknown error"),
+                warnings.system.as_deref().unwrap_or("unknown error"),
+            ));
         }
         Ok((
             Self {
                 started: Instant::now(),
                 tracks,
             },
-            warning,
+            warnings,
         ))
     }
 
@@ -108,7 +131,7 @@ impl Capture {
         };
         CaptureLevels {
             elapsed_ms: self.started.elapsed().as_millis() as u64,
-            mic: level_of(Speaker::Me).unwrap_or(0.0),
+            mic: level_of(Speaker::Me),
             system: level_of(Speaker::Others),
             failed: self.tracks.iter().any(|t| t.failed.load(Ordering::Relaxed)),
         }
@@ -521,8 +544,9 @@ mod tests {
         let tone_path = dir.join("tone.wav");
         write_tone(&tone_path);
 
-        let (capture, warning) = Capture::start(&dir, true, None).unwrap();
-        assert!(warning.is_none(), "{warning:?}");
+        let (capture, warnings) = Capture::start(&dir, true, None).unwrap();
+        eprintln!("warnings: {warnings:?}");
+        assert!(warnings.system.is_none(), "{warnings:?}");
         thread::sleep(Duration::from_millis(500));
         let played = play(&tone_path);
         assert!(played.success(), "the player failed: {played}");

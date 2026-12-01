@@ -45,7 +45,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y pulseaudio pulseaudio-utils
+          sudo apt-get install -y pulseaudio pulseaudio-utils libasound2-dev pkg-config
           pulseaudio -D --exit-idle-time=-1
           sleep 2
           pactl load-module module-null-sink sink_name=speakers
@@ -71,6 +71,20 @@ jobs:
       - name: Virtual sound card (Windows)
         if: runner.os == 'Windows'
         uses: LABSN/sound-ci-helpers@v1
+
+      # The CI machine denies desktop apps the microphone ("Access is denied").
+      # Most PCs allow it; Talk2Me records the computer's audio either way and
+      # says when the microphone is blocked.
+      - name: Allow desktop apps to use the microphone (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($root in 'HKCU:', 'HKLM:') {
+            $base = "$root\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
+            New-Item -Path "$base\NonPackaged" -Force | Out-Null
+            Set-ItemProperty -Path $base -Name Value -Value Allow
+            Set-ItemProperty -Path "$base\NonPackaged" -Name Value -Value Allow
+          }
 
       - name: Unit tests
         run: cargo test -p talk2me-capture

@@ -1826,7 +1826,11 @@ export type NoteQuery = { search: string | null; tag: string | null; kind: NoteK
 /**
  * Live state of the recording, for the recorder screen and the tray.
  */
-export type NoteRecordingState = { note_id: number; kind: NoteKind; elapsed_ms: number; mic_level: number; 
+export type NoteRecordingState = { note_id: number; kind: NoteKind; elapsed_ms: number; 
+/**
+ * `None` when the microphone isn't being recorded.
+ */
+mic_level: number | null; 
 /**
  * `None` when the computer's audio isn't being recorded.
  */
@@ -1835,6 +1839,10 @@ system_level: number | null;
  * A device stopped delivering audio.
  */
 failed: boolean; 
+/**
+ * Why the microphone isn't being recorded (privacy settings, no device).
+ */
+mic_warning: string | null; 
 /**
  * Why the computer's audio isn't being recorded, if it was asked for.
  */

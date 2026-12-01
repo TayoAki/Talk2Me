@@ -26,7 +26,7 @@ use tauri_specta::Event;
 
 use crate::audio_toolkit::{decode_audio_file, read_wav_samples, save_wav_file};
 use crate::managers::transcription::{ChunkControl, Transcription, TranscriptionManager};
-use crate::meeting_capture::Capture;
+use crate::meeting_capture::{Capture, CaptureWarnings};
 use crate::notes_store::{Note, NoteQuery, NoteStatus, NotesStore};
 use crate::settings::get_settings;
 
@@ -46,11 +46,14 @@ pub struct NoteRecordingState {
     pub note_id: i64,
     pub kind: NoteKind,
     pub elapsed_ms: u64,
-    pub mic_level: f32,
+    /// `None` when the microphone isn't being recorded.
+    pub mic_level: Option<f32>,
     /// `None` when the computer's audio isn't being recorded.
     pub system_level: Option<f32>,
     /// A device stopped delivering audio.
     pub failed: bool,
+    /// Why the microphone isn't being recorded (privacy settings, no device).
+    pub mic_warning: Option<String>,
     /// Why the computer's audio isn't being recorded, if it was asked for.
     pub system_warning: Option<String>,
 }
@@ -83,7 +86,7 @@ struct Recording {
     note_id: i64,
     kind: NoteKind,
     capture: Capture,
-    system_warning: Option<String>,
+    warnings: CaptureWarnings,
 }
 
 #[derive(Default)]
@@ -210,7 +213,7 @@ impl NotesManager {
         };
         let (note, dir) = self.store.create(kind, template, NoteStatus::Recording)?;
         let with_system = kind == NoteKind::Meeting && settings.meeting_system_audio;
-        let (capture, system_warning) =
+        let (capture, warnings) =
             match Capture::start(&dir, with_system, settings.selected_microphone.as_deref()) {
                 Ok(started) => started,
                 Err(e) => {
@@ -223,18 +226,19 @@ impl NotesManager {
             note_id: note.id,
             kind,
             elapsed_ms: 0,
-            mic_level: 0.0,
+            mic_level: warnings.microphone.is_none().then_some(0.0),
             system_level: with_system
                 .then_some(0.0)
-                .filter(|_| system_warning.is_none()),
+                .filter(|_| warnings.system.is_none()),
             failed: false,
-            system_warning: system_warning.clone(),
+            mic_warning: warnings.microphone.clone(),
+            system_warning: warnings.system.clone(),
         };
         *recording = Some(Recording {
             note_id: note.id,
             kind,
             capture,
-            system_warning,
+            warnings,
         });
         drop(recording);
         let _ = NotesChanged::Saved { note }.emit(&self.app);
@@ -268,7 +272,8 @@ impl NotesManager {
             mic_level: levels.mic,
             system_level: levels.system,
             failed: levels.failed,
-            system_warning: r.system_warning.clone(),
+            mic_warning: r.warnings.microphone.clone(),
+            system_warning: r.warnings.system.clone(),
         })
     }
 
