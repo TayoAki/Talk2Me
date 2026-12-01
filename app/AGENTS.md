@@ -294,7 +294,7 @@ Access debug features: `Cmd+Shift+D` (macOS) or `Ctrl+Shift+D` (Windows/Linux)
 
 ## Platform Notes
 
-- **macOS**: Metal acceleration, accessibility permissions required for keyboard shortcuts
+- **macOS**: Metal acceleration, accessibility permissions required for keyboard shortcuts. Meeting notes record the computer's sound through a Core Audio process tap (macOS 14.6+, "System Audio Recording" permission, `NSAudioCaptureUsageDescription` in `Info.plist`); test by hand with [docs/testing-meeting-notes.md](docs/testing-meeting-notes.md)
 - **Windows**: Vulkan acceleration, code signing. Implicit Vulkan layers (overlays, capture hooks) are disabled for the Talk2Me process via `VK_LOADER_LAYERS_DISABLE=~implicit~` set in `main.rs`; opt out with `HANDY_KEEP_VULKAN_IMPLICIT_LAYERS=1` or by setting `VK_LOADER_LAYERS_DISABLE` yourself
 - **Linux**: Vulkan, limited Wayland support, overlay uses GTK layer shell (disable with `HANDY_NO_GTK_LAYER_SHELL=1`)
 - `HANDY_*` environment variables keep their upstream names (for example `HANDY_DISABLE_UPDATER=1` force-disables the self-updater).

@@ -48,6 +48,11 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
       app detection with **Settings → Styles → Test app detection**; Local AI
       download, first use and the 10-minute idle unload; trial, activation with a
       real key, and removal.
+- [ ] Meeting notes on a real Mac (macOS 14.6 or later, including the System Audio
+      Recording prompt) and a Windows PC: follow
+      [`app/docs/testing-meeting-notes.md`](../app/docs/testing-meeting-notes.md).
+      Linux capture is tested automatically; Mac and Windows capture compile in CI
+      but need audio hardware to test.
 - [ ] Re-run the cleanup eval with both Local AI models on an Apple-silicon Mac and
       check latency (`app/AGENTS.md`); expected well under a second warm with Metal.
 - [ ] Write a privacy policy (what leaves the device: nothing by default; with a
@@ -65,3 +70,9 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
 - Local AI runs on the CPU on Intel Macs and on Windows/Linux without a Vulkan build;
   short dictations take a few seconds there. Apple silicon uses Metal.
 - Offline license keys can't be revoked until the next update.
+- Meeting notes tell "You" from "Others" only: everyone on the call is "Others".
+  The computer's sound can't be recorded on macOS older than 14.6 (the microphone
+  still is). Meeting notes need the Polished Local AI model (or a cloud model) to
+  be reliable.
+- No phone, web or watch app: notes reach other devices through the sync folder
+  (iCloud Drive, Dropbox, Google Drive, OneDrive).
