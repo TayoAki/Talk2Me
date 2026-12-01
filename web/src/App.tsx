@@ -67,9 +67,9 @@ function Waveform({ label, levels, paused }: { label: string; levels: number[]; 
 }
 
 /**
- * Starting a recording. While a note is open it stays out of the way
- * (`collapsed`), but stays mounted, so a recording under way keeps going and
- * keeps its card.
+ * Starting a recording. While a note or Settings is open it stays out of the
+ * way (`collapsed`), but stays mounted, so a recording under way keeps going
+ * and keeps its card.
  */
 function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collapsed: boolean }) {
   const [recording, setRecording] = useState<Recording | null>(null);
@@ -496,60 +496,80 @@ function Settings({ onClose }: { onClose: () => void }) {
       />
     </label>
   );
+  const save = () => {
+    saveLlm(s);
+    saveLanguage(language);
+    onClose();
+  };
+  const group = "space-y-4 rounded-xl border border-line p-4";
+  const heading = "ps-1 text-sm font-semibold";
+  const about = "ps-1 text-xs text-ink-3";
   return (
-    <section className="space-y-4 rounded-xl border border-line p-4">
-      <h2 className="font-semibold">Settings</h2>
-      <p className="text-sm text-ink-3">
-        Speech is transcribed on this device. To have notes written, add an OpenAI-compatible AI
-        endpoint: OpenAI, OpenRouter, Groq, or your own Ollama or llama.cpp server. Only the
-        transcript's text is sent, and only there. Your key stays in this browser.
-      </p>
-      <label className="block space-y-1 text-sm">
-        <span>Spoken language</span>
-        <select
-          className="w-full rounded-md border border-line-strong bg-transparent px-3 py-2"
-          value={language}
-          onChange={(e) => setLanguage(e.target.value)}
-        >
-          <option value={AUTO}>Detect it from each recording</option>
-          {languages.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {field("baseUrl", "Endpoint", "https://api.openai.com/v1")}
-      {field("model", "Model", "gpt-4o-mini")}
-      {field("apiKey", "API key (if the endpoint needs one)", "sk-…", "password")}
-      <div className="flex gap-2">
-        <button
-          className={primary}
-          onClick={() => {
-            saveLlm(s);
-            saveLanguage(language);
-            onClose();
-          }}
-        >
-          Save
-        </button>
-        <button className={secondary} onClick={onClose}>
+    <section className="space-y-6" aria-label="Settings">
+      <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <button className={`${secondary} justify-self-start`} onClick={onClose}>
           Cancel
         </button>
+        <h2 className="font-semibold">Settings</h2>
+        <button className={`${primary} justify-self-end`} onClick={save}>
+          Save
+        </button>
+      </header>
+
+      <div className="space-y-2">
+        <h3 className={heading}>Speech</h3>
+        <p className={about}>Speech is transcribed on this device.</p>
+        <div className={group}>
+          <label className="block space-y-1 text-sm">
+            <span>Spoken language</span>
+            <select
+              className="w-full rounded-md border border-line-strong bg-transparent px-3 py-2"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+            >
+              <option value={AUTO}>Detect it from each recording</option>
+              {languages.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <OfflineModel />
+        </div>
       </div>
-      <OfflineModel />
-      <p className="text-xs text-ink-3">
-        Notes stay in this browser. Use Share or Download to save one as Markdown: saved into the
-        folder the Marshmemos desktop app syncs, it becomes a note in the desktop app too.
-      </p>
-      <a
-        className="block text-xs text-ink-3 underline"
-        href={`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.txt`}
-        target="_blank"
-        rel="noreferrer"
-      >
-        Third-party notices
-      </a>
+
+      <div className="space-y-2">
+        <h3 className={heading}>Writing notes</h3>
+        <p className={about}>
+          To have notes written, add an OpenAI-compatible AI endpoint: OpenAI, OpenRouter, Groq, or
+          your own Ollama or llama.cpp server. Only the transcript's text is sent, and only there.
+          Your key stays in this browser.
+        </p>
+        <div className={group}>
+          {field("baseUrl", "Endpoint", "https://api.openai.com/v1")}
+          {field("model", "Model", "gpt-4o-mini")}
+          {field("apiKey", "API key (if the endpoint needs one)", "sk-…", "password")}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className={heading}>Your notes</h3>
+        <div className={group}>
+          <p className="text-sm text-ink-2">
+            Notes stay in this browser. Use Share or Download to save one as Markdown: saved into
+            the folder the Marshmemos desktop app syncs, it becomes a note in the desktop app too.
+          </p>
+          <a
+            className="block text-xs text-ink-3 underline"
+            href={`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.txt`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Third-party notices
+          </a>
+        </div>
+      </div>
     </section>
   );
 }
@@ -566,26 +586,23 @@ export default function App() {
 
   return (
     <main className="safe-page mx-auto max-w-2xl space-y-6">
-      {!open && (
+      {!open && !settings && (
         <header className="flex items-center justify-between">
           <h1 className="bg-gradient-to-r from-logo-primary to-brand-violet bg-clip-text text-2xl font-bold text-transparent">
             Marshmemos
           </h1>
-          <button
-            className={secondary}
-            onClick={() => setSettings((v) => !v)}
-            aria-label="Settings"
-          >
+          <button className={secondary} onClick={() => setSettings(true)} aria-label="Settings">
             <SettingsIcon size={14} /> Settings
           </button>
         </header>
       )}
+      {/* Settings is a screen of its own; the recorder card stays only while recording. */}
       {settings && !open && <Settings onClose={() => setSettings(false)} />}
-      <Recorder onOpen={onOpen} collapsed={open !== null} />
+      <Recorder onOpen={onOpen} collapsed={open !== null || settings} />
       {open ? (
         <NoteView note={open} onBack={() => setOpenId(null)} />
       ) : (
-        <NoteList notes={notes} onOpen={onOpen} />
+        !settings && <NoteList notes={notes} onOpen={onOpen} />
       )}
     </main>
   );

@@ -200,6 +200,20 @@ const germanTranscript = await page
   .then(() => page.locator("[data-transcript]").innerText());
 console.log(`German memo (heard ${heard.join(", ")}): ${germanTranscript.slice(0, 160)}`);
 
+// Settings opens on its own, without the recorder and list, and saves from its top bar.
+await page.getByRole("button", { name: /All notes/ }).click();
+await page.getByRole("button", { name: "Settings" }).click();
+const settingsAlone =
+  (await page.getByLabel("Spoken language").isVisible()) &&
+  (await page.getByPlaceholder("Search notes").count()) === 0;
+await page.getByLabel("Spoken language").selectOption("de");
+await page.getByRole("button", { name: "Save" }).click();
+await page.getByRole("button", { name: "Settings" }).click();
+const savedLanguage = await page.getByLabel("Spoken language").inputValue();
+await page.getByLabel("Spoken language").selectOption("auto");
+await page.getByRole("button", { name: "Save" }).click();
+const backHome = await page.getByPlaceholder("Search notes").isVisible();
+
 // The installed app's "Voice note" shortcut (manifest.webmanifest) opens it recording.
 await page.goto(`${base}/?models=/models/&start=voice`);
 const fromShortcut = await page
@@ -234,6 +248,10 @@ await report(browser, [
   [
     `a German memo is transcribed in German, unasked (heard ${heard.join(", ") || "nothing"})`,
     heard.includes("de") && /dienstag|dachdecker|wohnung/i.test(germanTranscript),
+  ],
+  [
+    "Settings opens on its own and saves from its top bar",
+    settingsAlone && savedLanguage === "de" && backHome,
   ],
   [
     "the Voice note shortcut opens the app recording, once",
