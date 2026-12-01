@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSettings } from "@/hooks/useSettings";
 import { Alert } from "../../ui/Alert";
@@ -18,6 +19,8 @@ export const NotesSettings: React.FC = () => {
     kind: null,
   });
   const [openId, setOpenId] = useState<number | null>(null);
+  // The webhook, sync folder and rewrite setup, shown in place of the list.
+  const [setup, setSetup] = useState(false);
   const { notes, tags, loaded, progress } = useNotes(filter);
   const { recording, setRecording } = useNoteRecording();
   const { getSetting } = useSettings();
@@ -42,6 +45,7 @@ export const NotesSettings: React.FC = () => {
         onRecordingChange={setRecording}
         onOpenNote={(id) => {
           setFilter({ search: "", tag: null, kind: null });
+          setSetup(false);
           setOpenId(id);
         }}
       />
@@ -53,6 +57,18 @@ export const NotesSettings: React.FC = () => {
           stage={progress[open.id]}
           onBack={() => setOpenId(null)}
         />
+      ) : setup ? (
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setSetup(false)}
+            className="flex items-center gap-1.5 text-sm text-ink-3 hover:text-text cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            {t("settings.notes.detail.back")}
+          </button>
+          <NotesOptions />
+        </div>
       ) : (
         <NoteList
           notes={notes.filter((n) => n.id !== recording?.note_id)}
@@ -62,10 +78,9 @@ export const NotesSettings: React.FC = () => {
           filter={filter}
           onFilterChange={setFilter}
           onOpen={setOpenId}
+          onOpenSettings={() => setSetup(true)}
         />
       )}
-
-      {!open && <NotesOptions />}
     </div>
   );
 };

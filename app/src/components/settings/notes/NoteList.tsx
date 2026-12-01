@@ -1,8 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Mic, Search, Users, X } from "lucide-react";
+import { Mic, Search, Settings2, Users, X } from "lucide-react";
 import type { Note, NoteKind, NoteStage } from "@/bindings";
-import { formatDateTime } from "@/utils/dateFormat";
 import { Input } from "../../ui/Input";
 import { Spinner } from "../../ui/Spinner";
 import type { NotesFilter } from "./useNotes";
@@ -35,20 +34,71 @@ export const useStatusText = () => {
   };
 };
 
-/** The first line of the written notes (or what was said), for the list. */
+/**
+ * The first line of what the notes say (or of what was said), for the list.
+ * Headings are skipped: "Decisions" says less than the first decision.
+ */
 const preview = (note: Note) => {
   const source = note.body.trim() || note.transcript.trim();
   const line = source
     .split("\n")
+    .filter((l) => !/^\s*#/.test(l))
     .map((l) =>
       l
-        .replace(/^#+\s*/, "")
-        .replace(/^[-*]\s*(\[[ xX]\]\s*)?/, "")
+        .replace(/^\s*([-*]|\d+\.)\s*(\[[ xX]\]\s*)?/, "")
         .replace(/^\[[\d:]+\]\s*(You|Others):\s*/, "")
+        .replace(/\*\*/g, "")
         .trim(),
     )
-    .find((l) => l.length > 0 && !/^(summary|notes)$/i.test(l));
+    .find((l) => l.length > 0);
   return line ?? "";
+};
+
+const DAY = 86_400_000;
+const startOfToday = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+};
+
+/** Notes, newest first, under the heading of when they were made. */
+const useDayGroups = () => {
+  const { t, i18n } = useTranslation();
+  return (notes: Note[]) => {
+    const today = startOfToday();
+    const heading = (ms: number) => {
+      if (ms >= today) return t("settings.notes.list.today");
+      if (ms >= today - DAY) return t("settings.notes.list.yesterday");
+      if (ms >= today - 7 * DAY) return t("settings.notes.list.previous7");
+      if (ms >= today - 30 * DAY) return t("settings.notes.list.previous30");
+      return new Intl.DateTimeFormat(i18n.language, {
+        month: "long",
+        year: "numeric",
+      }).format(ms);
+    };
+    const groups: [string, Note[]][] = [];
+    for (const note of notes) {
+      const group = heading(note.created_at);
+      const last = groups[groups.length - 1];
+      if (last?.[0] === group) last[1].push(note);
+      else groups.push([group, [note]]);
+    }
+    return groups;
+  };
+};
+
+/** When a note was made, as much as its heading leaves out: the time, the weekday or the date. */
+const useWhen = () => {
+  const { i18n } = useTranslation();
+  return (ms: number) => {
+    const today = startOfToday();
+    const options: Intl.DateTimeFormatOptions =
+      ms >= today - DAY
+        ? { timeStyle: "short" }
+        : ms >= today - 7 * DAY
+          ? { weekday: "long" }
+          : { month: "short", day: "numeric" };
+    return new Intl.DateTimeFormat(i18n.language, options).format(ms);
+  };
 };
 
 const KindIcon: React.FC<{ kind: NoteKind }> = ({ kind }) =>
@@ -66,6 +116,8 @@ interface NoteListProps {
   filter: NotesFilter;
   onFilterChange: (filter: NotesFilter) => void;
   onOpen: (id: number) => void;
+  /** Opens the webhook, sync folder and rewrite setup in place of the list. */
+  onOpenSettings: () => void;
 }
 
 export const NoteList: React.FC<NoteListProps> = ({
@@ -76,9 +128,12 @@ export const NoteList: React.FC<NoteListProps> = ({
   filter,
   onFilterChange,
   onOpen,
+  onOpenSettings,
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const statusText = useStatusText();
+  const groupByDay = useDayGroups();
+  const when = useWhen();
   const filtering = !!(filter.search.trim() || filter.tag || filter.kind);
   const kinds: { kind: NoteKind | null; label: string }[] = [
     { kind: null, label: t("settings.notes.list.all") },
@@ -117,6 +172,14 @@ export const NoteList: React.FC<NoteListProps> = ({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="flex items-center gap-1.5 rounded-md border border-line-strong px-2.5 py-1.5 text-xs text-ink-3 hover:text-text cursor-pointer"
+        >
+          <Settings2 className="w-3.5 h-3.5" />
+          {t("settings.notes.options.title")}
+        </button>
       </div>
 
       {tags.length > 0 && (
@@ -162,65 +225,65 @@ export const NoteList: React.FC<NoteListProps> = ({
         </p>
       )}
 
-      {notes.length > 0 && (
-        <ul className="divide-y divide-line rounded-lg border border-line">
-          {notes.map((note) => {
-            const status = statusText(note, progress[note.id]);
-            const minutes = Math.max(1, Math.ceil(note.duration_ms / 60000));
-            return (
-              <li key={note.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpen(note.id)}
-                  className="w-full text-start px-3 py-2.5 hover:bg-wash cursor-pointer"
-                >
-                  <div className="flex items-center gap-2">
-                    <KindIcon kind={note.kind} />
-                    <span className="text-sm font-medium text-text truncate flex-1">
-                      {note.title || t("settings.notes.list.untitled")}
-                    </span>
-                    <span className="text-xs text-ink-3 shrink-0">
-                      {formatDateTime(
-                        String(Math.floor(note.created_at / 1000)),
-                        i18n.language,
+      {groupByDay(notes).map(([group, items]) => (
+        <section key={group} className="space-y-1.5">
+          <h3 className="ps-1 text-xs font-medium text-ink-3">{group}</h3>
+          <ul className="divide-y divide-line rounded-lg border border-line">
+            {items.map((note) => {
+              const status = statusText(note, progress[note.id]);
+              const minutes = Math.max(1, Math.ceil(note.duration_ms / 60000));
+              return (
+                <li key={note.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(note.id)}
+                    className="w-full text-start px-3 py-2.5 hover:bg-wash cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <KindIcon kind={note.kind} />
+                      <span className="text-sm font-medium text-text truncate flex-1">
+                        {note.title || t("settings.notes.list.untitled")}
+                      </span>
+                      <span className="text-xs text-ink-3 shrink-0">
+                        {when(note.created_at)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-1 ps-5">
+                      {status ? (
+                        <span
+                          className={`text-xs flex items-center gap-1.5 ${
+                            note.status === "failed"
+                              ? "text-red-500"
+                              : "text-ink-3"
+                          }`}
+                        >
+                          {note.status === "processing" && (
+                            <Spinner className="w-3 h-3" />
+                          )}
+                          {status}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-ink-3 truncate flex-1">
+                          {preview(note)}
+                        </span>
                       )}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 mt-1 ps-5">
-                    {status ? (
-                      <span
-                        className={`text-xs flex items-center gap-1.5 ${
-                          note.status === "failed"
-                            ? "text-red-500"
-                            : "text-ink-3"
-                        }`}
-                      >
-                        {note.status === "processing" && (
-                          <Spinner className="w-3 h-3" />
-                        )}
-                        {status}
+                      <span className="text-xs text-ink-3 shrink-0 ms-auto">
+                        {t("settings.notes.list.minutes", { count: minutes })}
                       </span>
-                    ) : (
-                      <span className="text-xs text-ink-3 truncate flex-1">
-                        {preview(note)}
-                      </span>
-                    )}
-                    <span className="text-xs text-ink-3 shrink-0 ms-auto">
-                      {t("settings.notes.list.minutes", { count: minutes })}
-                    </span>
-                    {note.tags.slice(0, 3).map((tag) => (
-                      <span
-                        key={tag}
-                        className="text-[11px] text-ink-3 shrink-0"
-                      >{`#${tag}`}</span>
-                    ))}
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                      {note.tags.slice(0, 3).map((tag) => (
+                        <span
+                          key={tag}
+                          className="text-[11px] text-ink-3 shrink-0"
+                        >{`#${tag}`}</span>
+                      ))}
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 };

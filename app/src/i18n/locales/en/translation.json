@@ -1174,7 +1174,11 @@
         "noMatches": "No notes match.",
         "untitled": "Untitled note",
         "minutes": "{{count}} min",
-        "clearTag": "Show all tags"
+        "clearTag": "Show all tags",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "previous7": "Previous 7 Days",
+        "previous30": "Previous 30 Days"
       },
       "status": {
         "recording": "Recording…",
