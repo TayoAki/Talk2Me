@@ -22,6 +22,8 @@ export default defineConfig({
     proxy: testLlm,
   },
   preview: { port: 5174, proxy: testLlm },
+  // The app, and the Android voice keyboard's page (keyboard.html).
+  build: { rollupOptions: { input: { main: "index.html", keyboard: "keyboard.html" } } },
   optimizeDeps: { exclude: ["@huggingface/transformers"] },
   worker: { format: "es" },
 });

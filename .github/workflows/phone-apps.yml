@@ -5,7 +5,8 @@ name: "Phone apps"
 # spoken memo is transcribed on the phone, and iOS in the simulator,
 # where the app must start and load its notes logic and the Apple Watch app,
 # paired with it, records a voice note and sends it to the iPhone. On both,
-# the app icon's "Voice note" shortcut must open the app recording. Debug builds, unsigned:
+# the app icon's "Voice note" shortcut must open the app recording, and on
+# Android the voice keyboard must type a spoken memo into a text field. Debug builds, unsigned:
 # store builds need the signing keys, which never live in this repository.
 
 on:

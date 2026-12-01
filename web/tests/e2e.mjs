@@ -214,6 +214,30 @@ await page.getByLabel("Spoken language").selectOption("auto");
 await page.getByRole("button", { name: "Save" }).click();
 const backHome = await page.getByPlaceholder("Search notes").isVisible();
 
+// The Android voice keyboard's page: what's said is typed through the keyboard.
+const keyboardPage = await page.context().newPage();
+await keyboardPage.addInitScript(() => {
+  window.typed = [];
+  window.MarshmemosKeyboard = {
+    commit: (text) => window.typed.push(text),
+    deleteBack() {},
+    nextKeyboard() {},
+    openApp() {},
+  };
+});
+await keyboardPage.goto(`${base}/keyboard.html?models=/models/`);
+await keyboardPage.getByText("Tap to talk").waitFor();
+// Handed over as a blob: the app's service worker answers this origin's
+// requests, so a test route wouldn't see them.
+await keyboardPage.evaluate(async (wav) => {
+  const bytes = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0));
+  await window.dictateUrl(URL.createObjectURL(new Blob([bytes], { type: "audio/wav" })));
+}, readFileSync(speech).toString("base64"));
+const keyboardTyped = (await keyboardPage.evaluate(() => window.typed)).join(" ");
+await keyboardPage.screenshot({ path: `${shots}/web-keyboard.png` });
+await keyboardPage.close();
+console.log(`keyboard typed: ${keyboardTyped}`);
+
 // The installed app's "Voice note" shortcut (manifest.webmanifest) opens it recording.
 await page.goto(`${base}/?models=/models/&start=voice`);
 const fromShortcut = await page
@@ -249,6 +273,7 @@ await report(browser, [
     `a German memo is transcribed in German, unasked (heard ${heard.join(", ") || "nothing"})`,
     heard.includes("de") && /dienstag|dachdecker|wohnung/i.test(germanTranscript),
   ],
+  ["the voice keyboard types what's said", /roof/i.test(keyboardTyped)],
   [
     "Settings opens on its own and saves from its top bar",
     settingsAlone && savedLanguage === "de" && backHome,

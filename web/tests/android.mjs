@@ -1,6 +1,7 @@
 // The Android app end to end in an emulator: it launches, its notes logic
-// loads, the phone's microphone opens and records, and a spoken memo, added
-// with "Import a recording", is transcribed on the phone. (CI's emulator can't
+// loads, the phone's microphone opens and records, a spoken memo, added with
+// "Import a recording", is transcribed on the phone, the icon's Voice note
+// shortcut starts a recording, and the voice keyboard types a spoken memo. (CI's emulator can't
 // reach the machine's sound system, so its microphone hears silence; the memo
 // goes in as a file instead.)
 //   node tests/android.mjs memo.wav [screenshot-dir]
@@ -145,6 +146,38 @@ const fromShortcut = await page
 await device.screenshot({ path: `${shots}/android-shortcut.png` });
 if (fromShortcut) await page.getByRole("button", { name: /Discard/ }).click();
 
+// The voice keyboard: chosen as the keyboard, it types what's said into the
+// field in use. (The emulator's microphone hears silence, so the test hands
+// it the spoken memo as a recording; it's transcribed and typed the same way.)
+const keyboard = `${app}/.DictationKeyboard`;
+const offered = (await device.shell("ime list -a -s")).toString().includes(keyboard);
+await device.shell(`ime enable ${keyboard}`);
+await device.shell(`ime set ${keyboard}`);
+await device.push(readFileSync(memo), "/data/local/tmp/keyboard-test.wav");
+await device.shell("chmod 644 /data/local/tmp/keyboard-test.wav");
+await device.shell(`run-as ${app} mkdir -p /data/data/${app}/files`);
+await device.shell(
+  `run-as ${app} cp /data/local/tmp/keyboard-test.wav /data/data/${app}/files/keyboard-test.wav`,
+);
+if (page.isClosed()) page = await open();
+const allNotes = page.getByRole("button", { name: /All notes/ });
+if (await allNotes.isVisible().catch(() => false)) await allNotes.click();
+const search = page.getByPlaceholder("Search notes");
+await search.click();
+for (let i = 0; i < 20; i++) {
+  if (/mInputShown=true/.test((await device.shell("dumpsys input_method")).toString())) break;
+  await page.waitForTimeout(1000);
+}
+await page.waitForTimeout(3000);
+await device.shell(`am broadcast -p ${app} -a ${app}.KEYBOARD_TEST`);
+let keyboardTyped = "";
+for (let i = 0; i < 120 && !/roof/i.test(keyboardTyped); i++) {
+  await page.waitForTimeout(2000);
+  keyboardTyped = await search.inputValue().catch(() => "");
+}
+console.log(`keyboard typed: ${keyboardTyped}`);
+await device.screenshot({ path: `${shots}/android-keyboard.png` });
+
 const checks = [
   ["the app starts", true],
   ["its notes logic and store loaded", /notes logic ok/.test(ready)],
@@ -153,6 +186,8 @@ const checks = [
   ["the phone transcribed the memo itself", /roof/i.test(transcript)],
   ["the app icon offers a Voice note shortcut", listed],
   ["the Voice note shortcut starts a recording", fromShortcut],
+  ["the voice keyboard is offered as a keyboard", offered],
+  ["the voice keyboard types a spoken memo into the field in use", /roof/i.test(keyboardTyped)],
 ];
 if (reopened)
   console.log(`note: the app was reopened ${reopened} time(s) before the memo was transcribed`);
