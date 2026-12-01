@@ -112,3 +112,66 @@ jobs:
 
       - name: Record the computer's audio while a tone plays
         run: cargo test -p talk2me-capture -- --ignored --nocapture
+
+  # A one-click check for real computers: download the artifact, run it, and it
+  # prints PASS or FAIL. Unsigned: on Windows choose More info > Run anyway; on
+  # macOS right-click > Open.
+  check-tool:
+    name: Build capture-check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: app/src-tauri
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./app/src-tauri -> target"
+          key: capture-check
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cargo build --release -p talk2me-capture --example capture_check
+          mkdir -p ../../dist
+          cp target/release/examples/capture_check.exe ../../dist/talk2me-capture-check.exe
+
+      - name: Build a universal binary (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cargo build --release -p talk2me-capture --example capture_check --target aarch64-apple-darwin
+          cargo build --release -p talk2me-capture --example capture_check --target x86_64-apple-darwin
+          mkdir -p ../../dist
+          lipo -create -output ../../dist/talk2me-capture-check \
+            target/aarch64-apple-darwin/release/examples/capture_check \
+            target/x86_64-apple-darwin/release/examples/capture_check
+          file ../../dist/talk2me-capture-check
+
+      - name: Virtual speakers (macOS, BlackHole)
+        if: runner.os == 'macOS'
+        run: |
+          brew install --cask blackhole-2ch
+          brew install switchaudio-osx
+          sudo killall coreaudiod || true
+          sleep 5
+          SwitchAudioSource -t output -s "BlackHole 2ch"
+
+      - name: Run it on the macOS runner
+        if: runner.os == 'macOS'
+        run: ../../dist/talk2me-capture-check --no-wait
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: talk2me-capture-check-${{ runner.os }}
+          path: dist/
+          retention-days: 30

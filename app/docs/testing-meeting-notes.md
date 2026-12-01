@@ -17,6 +17,19 @@ and records it through each OS's real capture path:
 So check by hand on each release: Windows loopback on a real PC, and the
 macOS permission prompt, which CI machines don't show.
 
+## 1-minute check, without installing Talk2Me
+
+Download `talk2me-capture-check` for your system from the latest "Meeting
+capture" run's artifacts on GitHub (Actions → Meeting capture → the run →
+Artifacts), unzip it and run it. It plays a 2-second beep and prints PASS if
+Talk2Me can record your computer's sound.
+
+- **Windows:** double-click `talk2me-capture-check.exe`. It isn't signed, so
+  choose **More info → Run anyway**.
+- **macOS:** in Terminal, `chmod +x talk2me-capture-check` and run
+  `./talk2me-capture-check`, or right-click → **Open**. The first run asks
+  for System Audio Recording permission.
+
 ## 5-minute check
 
 1. Install the build and finish onboarding with a speech model downloaded.
