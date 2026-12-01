@@ -116,12 +116,43 @@ final class WatchRecorder: NSObject, ObservableObject {
         self.startedAt = nil
         isRecording = false
         let durationMs = Int(Date().timeIntervalSince(startedAt) * 1000)
-        WCSession.default.transferFile(recorder.url, metadata: [
+        let details: [String: Any] = [
             "created_at": Int(startedAt.timeIntervalSince1970 * 1000),
             "duration_ms": durationMs,
-        ])
+        ]
         status = "Sending to your iPhone…"
         print("Talk2Me watch: sending \(durationMs) ms to the iPhone")
+        send(recorder.url, details)
+    }
+
+    /// With the iPhone app open, a short recording goes straight to it as a
+    /// message; otherwise, or if that fails, it's queued as a file transfer,
+    /// which arrives whenever the phone is next in reach.
+    private func send(_ url: URL, _ details: [String: Any]) {
+        let session = WCSession.default
+        let queue = {
+            session.transferFile(url, metadata: details)
+        }
+        guard session.activationState == .activated, session.isReachable,
+              let audio = try? Data(contentsOf: url), audio.count < 60_000
+        else {
+            queue()
+            return
+        }
+        var message = details
+        message["audio"] = audio
+        session.sendMessage(
+            message,
+            replyHandler: { _ in
+                print("Talk2Me watch: on your iPhone")
+                try? FileManager.default.removeItem(at: url)
+                Task { @MainActor in self.status = "On your iPhone." }
+            },
+            errorHandler: { error in
+                print("Talk2Me watch: queuing it instead (\(error.localizedDescription))")
+                queue()
+            }
+        )
     }
 }
 

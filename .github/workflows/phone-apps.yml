@@ -125,10 +125,10 @@ jobs:
           pactl load-module module-null-sink sink_name=micsink
           pactl load-module module-remap-source source_name=mic master=micsink.monitor
           pactl set-default-source mic
-          # Tell the emulator where the sound server is; it doesn't find it alone.
-          server=$(pactl info | sed -n 's/^Server String: //p')
-          echo "Sound server: $server"
-          echo "PULSE_SERVER=unix:$server" >> "$GITHUB_ENV"
+          # The emulator's own sound library can't log in to PulseAudio with
+          # today's cookie, so give it a socket that needs no login.
+          pactl load-module module-native-protocol-unix auth-anonymous=1 socket=/tmp/pulse-emulator.socket
+          echo "PULSE_SERVER=unix:/tmp/pulse-emulator.socket" >> "$GITHUB_ENV"
           echo "QEMU_AUDIO_DRV=pa" >> "$GITHUB_ENV"
 
       - name: Enable KVM
@@ -249,16 +249,31 @@ jobs:
           xcrun simctl launch --console-pty "$watch" com.talk2me.notes.watchkitapp -talk2me-selftest > "$watch_console" 2>&1 &
           for i in $(seq 60); do grep -q "sending\|couldn't record" "$watch_console" && break; sleep 2; done
           xcrun simctl io "$watch" screenshot "$shots/watch.png"
-          for i in $(seq 60); do grep -q "voice notes from the watch" "$console" && break; sleep 2; done
+          for i in $(seq 60); do grep -qE "voice notes? from the watch" "$console" && break; sleep 2; done
           xcrun simctl io "$phone" screenshot "$shots/ios-after-watch.png"
           echo "--- watch ---"; grep -a "Talk2Me" "$watch_console" || tail -40 "$watch_console"
           echo "--- iPhone ---"; grep -a "Talk2Me" "$console"
           grep -aq "Talk2Me watch: sending" "$watch_console"
-          if grep -aq "voice notes from the watch" "$console"; then
+          if grep -aqE "voice notes? from the watch" "$console"; then
             echo "The iPhone app made a note of the watch's recording."
           else
             echo "::warning::The watch recorded and sent its note, but the simulated iPhone didn't receive it in time."
           fi
+
+          # The iPhone side on its own, as if a recording had arrived while the
+          # app was closed: it becomes a voice note when the app opens.
+          inbox="$(xcrun simctl get_app_container "$phone" com.talk2me.notes data)/Library/Application Support/WatchInbox"
+          mkdir -p "$inbox"
+          say -o "$RUNNER_TEMP/memo.aiff" "Note to self. Call the roofing company on Tuesday."
+          afconvert -f m4af -d aac "$RUNNER_TEMP/memo.aiff" "$inbox/$(( $(date +%s) * 1000 ))-4000.m4a"
+          xcrun simctl terminate "$phone" com.talk2me.notes || true
+          reopened="$shots/ios-console-reopened.txt"
+          xcrun simctl launch --console-pty "$phone" com.talk2me.notes > "$reopened" 2>&1 &
+          for i in $(seq 60); do grep -qE "voice notes? from the watch" "$reopened" && break; sleep 2; done
+          sleep 3
+          xcrun simctl io "$phone" screenshot "$shots/ios-watch-note.png"
+          echo "--- iPhone, reopened ---"; grep -a "Talk2Me" "$reopened"
+          grep -aqE "[0-9]+ voice notes? from the watch" "$reopened"
 
       - name: Keep the screenshots
         if: always()

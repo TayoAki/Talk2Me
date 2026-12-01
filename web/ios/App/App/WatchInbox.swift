@@ -19,20 +19,43 @@ final class WatchInbox: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
+    /// A recording queued as a file transfer (the phone was out of reach or the app closed).
     func session(_ session: WCSession, didReceive file: WCSessionFile) {
-        // The system deletes the file when this returns, so move it now. The
-        // name carries when it was recorded and how long it is.
-        let created = (file.metadata?["created_at"] as? Int) ?? Int(Date().timeIntervalSince1970 * 1000)
-        let duration = (file.metadata?["duration_ms"] as? Int) ?? 0
+        // The system deletes the file when this returns, so move it now.
+        keep(file.metadata ?? [:]) { try FileManager.default.moveItem(at: file.fileURL, to: $0) }
+    }
+
+    /// A short recording sent straight to the open app.
+    func session(
+        _ session: WCSession,
+        didReceiveMessage message: [String: Any],
+        replyHandler: @escaping ([String: Any]) -> Void
+    ) {
+        guard let audio = message["audio"] as? Data else {
+            replyHandler(["kept": false])
+            return
+        }
+        let kept = keep(message) { try audio.write(to: $0) }
+        replyHandler(["kept": kept])
+    }
+
+    /// Saves a recording into the inbox, named for when it was recorded and
+    /// how long it is, and tells the web code.
+    @discardableResult
+    private func keep(_ details: [String: Any], _ save: (URL) throws -> Void) -> Bool {
+        let created = (details["created_at"] as? Int) ?? Int(Date().timeIntervalSince1970 * 1000)
+        let duration = (details["duration_ms"] as? Int) ?? 0
         do {
             try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
             let target = Self.folder.appendingPathComponent("\(created)-\(duration).m4a")
             try? FileManager.default.removeItem(at: target)
-            try FileManager.default.moveItem(at: file.fileURL, to: target)
+            try save(target)
             print("Talk2Me: a recording arrived from the watch")
             NotificationCenter.default.post(name: Self.arrived, object: nil)
+            return true
         } catch {
             print("Talk2Me: couldn't keep a recording from the watch: \(error)")
+            return false
         }
     }
 

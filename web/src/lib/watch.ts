@@ -39,7 +39,8 @@ export const takeWatchRecordings = () =>
         await WatchInbox.remove({ name: recording.name });
       }
       if (recordings.length > 0) {
-        console.info(`Talk2Me: ${recordings.length} voice notes from the watch`);
+        const notes = recordings.length === 1 ? "voice note" : "voice notes";
+        console.info(`Talk2Me: ${recordings.length} ${notes} from the watch`);
       }
       return recordings.length;
     } finally {
