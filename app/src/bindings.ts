@@ -1244,9 +1244,9 @@ async deleteNote(id: number) : Promise<Result<null, string>> {
 /**
  * Writes the note up again; `retranscribe` also transcribes the audio again.
  */
-async retryNote(id: number, retranscribe: boolean) : Promise<Result<null, string>> {
+async retryNote(id: number, retranscribe: boolean, template: NoteTemplate | null) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("retry_note", { id, retranscribe }) };
+    return { status: "ok", data: await TAURI_INVOKE("retry_note", { id, retranscribe, template }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1349,6 +1349,17 @@ async setNotesSyncFolder(folder: string) : Promise<Result<number, string>> {
 async syncNotesNow() : Promise<Result<number, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("sync_notes_now") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * How new meetings are written up: notes, or board minutes.
+ */
+async changeMeetingTemplateSetting(template: NoteTemplate) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_template_setting", { template }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1544,6 +1555,10 @@ notes_webhook_auto?: boolean;
  * The user's own rewrites for notes.
  */
 note_styles?: NoteStyle[]; 
+/**
+ * How meeting recordings are written up: notes, or board minutes.
+ */
+meeting_template?: NoteTemplate; 
 /**
  * A folder (often in iCloud Drive, Dropbox, Google Drive or OneDrive)
  * that every note is saved to as Markdown. Empty means off.
@@ -1764,6 +1779,10 @@ sha256: string | null } } |
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_15"
 export type Note = { id: number; kind: NoteKind; 
 /**
+ * How the note is written up: notes, or board minutes.
+ */
+template: NoteTemplate; 
+/**
  * Milliseconds since the Unix epoch.
  */
 created_at: number; duration_ms: number; title: string; 
@@ -1833,6 +1852,20 @@ export type NoteStatus = "recording" |
  * A rewrite the user saved for notes, such as "Make it sound like me".
  */
 export type NoteStyle = { id: string; name: string; instruction: string }
+/**
+ * What kind of write-up a note gets.
+ */
+export type NoteTemplate = 
+/**
+ * Summary, key points, decisions, action items.
+ */
+"standard" | 
+/**
+ * Formal minutes for a board (HOA, condo, nonprofit): attendance,
+ * motions with mover, seconder, vote and result, as Robert's Rules
+ * expects.
+ */
+"board_minutes"
 /**
  * A note was added, changed or deleted.
  */

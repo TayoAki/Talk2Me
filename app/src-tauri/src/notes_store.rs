@@ -10,10 +10,11 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::{Path, PathBuf};
 use talk2me_core::mcp::{NoteFilter, NoteSource};
-use talk2me_core::notes::{NoteExport, NoteKind, Speaker};
+use talk2me_core::notes::{NoteExport, NoteKind, NoteTemplate, Speaker};
 
-static MIGRATIONS: &[M] = &[M::up(
-    "CREATE TABLE IF NOT EXISTS notes (
+static MIGRATIONS: &[M] = &[
+    M::up(
+        "CREATE TABLE IF NOT EXISTS notes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         kind TEXT NOT NULL,
         created_at INTEGER NOT NULL,
@@ -28,10 +29,12 @@ static MIGRATIONS: &[M] = &[M::up(
         folder TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS notes_created ON notes (created_at DESC);",
-)];
+    ),
+    M::up("ALTER TABLE notes ADD COLUMN template TEXT NOT NULL DEFAULT 'standard';"),
+];
 
-const COLUMNS: &str =
-    "id, kind, created_at, duration_ms, title, body, transcript, tags, status, error, warnings, folder";
+const COLUMNS: &str = "id, kind, created_at, duration_ms, title, body, transcript, tags, status, \
+     error, warnings, folder, template";
 
 /// Where a note is in its life.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -91,6 +94,8 @@ pub struct NoteAudio {
 pub struct Note {
     pub id: i64,
     pub kind: NoteKind,
+    /// How the note is written up: notes, or board minutes.
+    pub template: NoteTemplate,
     /// Milliseconds since the Unix epoch.
     pub created_at: i64,
     pub duration_ms: i64,
@@ -204,6 +209,7 @@ impl NotesStore {
         Ok(Note {
             id: row.get(0)?,
             kind: parse_kind(&row.get::<_, String>(1)?),
+            template: NoteTemplate::parse(&row.get::<_, String>(12)?),
             created_at: row.get(2)?,
             duration_ms: row.get(3)?,
             title: row.get(4)?,
@@ -218,15 +224,27 @@ impl NotesStore {
     }
 
     /// A new, empty note and its folder.
-    pub fn create(&self, kind: NoteKind, status: NoteStatus) -> Result<(Note, PathBuf)> {
+    pub fn create(
+        &self,
+        kind: NoteKind,
+        template: NoteTemplate,
+        status: NoteStatus,
+    ) -> Result<(Note, PathBuf)> {
         let now = chrono::Utc::now().timestamp_millis();
         let folder = format!("{}-{}", now, kind_str(kind));
         let dir = self.folder(&folder);
         std::fs::create_dir_all(&dir)?;
         let conn = self.conn()?;
         conn.execute(
-            "INSERT INTO notes (kind, created_at, status, folder) VALUES (?1, ?2, ?3, ?4)",
-            params![kind_str(kind), now, status.as_str(), folder],
+            "INSERT INTO notes (kind, created_at, status, folder, template) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                kind_str(kind),
+                now,
+                status.as_str(),
+                folder,
+                template.as_str()
+            ],
         )?;
         let id = conn.last_insert_rowid();
         let note = self.get(id)?.ok_or_else(|| anyhow!("note {id} vanished"))?;
@@ -314,6 +332,14 @@ impl NotesStore {
         self.conn()?.execute(
             "UPDATE notes SET status = ?2, error = ?3 WHERE id = ?1",
             params![id, status.as_str(), error],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_template(&self, id: i64, template: NoteTemplate) -> Result<()> {
+        self.conn()?.execute(
+            "UPDATE notes SET template = ?2 WHERE id = ?1",
+            params![id, template.as_str()],
         )?;
         Ok(())
     }
@@ -469,7 +495,11 @@ mod tests {
     fn creates_searches_updates_and_deletes() {
         let (store, dir) = temp_store();
         let (meeting, folder) = store
-            .create(NoteKind::Meeting, NoteStatus::Recording)
+            .create(
+                NoteKind::Meeting,
+                NoteTemplate::Standard,
+                NoteStatus::Recording,
+            )
             .unwrap();
         assert!(folder.is_dir());
         assert_eq!(meeting.status, NoteStatus::Recording);
@@ -494,7 +524,9 @@ mod tests {
                 &["#Finance".into(), "finance".into(), "Q4 plans".into()],
             )
             .unwrap();
-        let (_voice, _) = store.create(NoteKind::Voice, NoteStatus::Ready).unwrap();
+        let (_voice, _) = store
+            .create(NoteKind::Voice, NoteTemplate::Standard, NoteStatus::Ready)
+            .unwrap();
 
         let found = store
             .list(&NoteQuery {
@@ -550,13 +582,21 @@ mod tests {
     fn finds_interrupted_notes() {
         let (store, dir) = temp_store();
         let (a, _) = store
-            .create(NoteKind::Meeting, NoteStatus::Recording)
+            .create(
+                NoteKind::Meeting,
+                NoteTemplate::Standard,
+                NoteStatus::Recording,
+            )
             .unwrap();
-        let (b, _) = store.create(NoteKind::Voice, NoteStatus::Ready).unwrap();
+        let (b, _) = store
+            .create(NoteKind::Voice, NoteTemplate::Standard, NoteStatus::Ready)
+            .unwrap();
         store
             .set_status(b.id, NoteStatus::Processing, None)
             .unwrap();
-        let (_c, _) = store.create(NoteKind::Voice, NoteStatus::Ready).unwrap();
+        let (_c, _) = store
+            .create(NoteKind::Voice, NoteTemplate::Standard, NoteStatus::Ready)
+            .unwrap();
         assert_eq!(store.interrupted().unwrap(), vec![a.id, b.id]);
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -622,6 +622,9 @@ pub struct AppSettings {
     /// The user's own rewrites for notes.
     #[serde(default)]
     pub note_styles: Vec<NoteStyle>,
+    /// How meeting recordings are written up: notes, or board minutes.
+    #[serde(default)]
+    pub meeting_template: talk2me_core::notes::NoteTemplate,
     /// A folder (often in iCloud Drive, Dropbox, Google Drive or OneDrive)
     /// that every note is saved to as Markdown. Empty means off.
     #[serde(default)]
@@ -1191,6 +1194,7 @@ pub fn get_default_settings() -> AppSettings {
         notes_webhook_auto: false,
         note_styles: Vec::new(),
         notes_sync_folder: String::new(),
+        meeting_template: Default::default(),
     }
 }
 

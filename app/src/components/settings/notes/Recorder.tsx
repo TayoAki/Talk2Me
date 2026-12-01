@@ -2,7 +2,13 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FileUp, Mic, Square, Users, X } from "lucide-react";
-import { commands, type NoteKind, type NoteRecordingState } from "@/bindings";
+import {
+  commands,
+  type NoteKind,
+  type NoteRecordingState,
+  type NoteTemplate,
+} from "@/bindings";
+import { useSettings } from "@/hooks/useSettings";
 import { notify } from "@/stores/noticeStore";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
@@ -63,6 +69,15 @@ export const Recorder: React.FC<RecorderProps> = ({
 }) => {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
+  const { getSetting, updateSetting } = useSettings();
+  const template: NoteTemplate = getSetting("meeting_template") ?? "standard";
+  const templates: { value: NoteTemplate; label: string }[] = [
+    { value: "standard", label: t("settings.notes.recorder.templateStandard") },
+    {
+      value: "board_minutes",
+      label: t("settings.notes.recorder.templateMinutes"),
+    },
+  ];
 
   const start = async (kind: NoteKind) => {
     setBusy(true);
@@ -205,6 +220,32 @@ export const Recorder: React.FC<RecorderProps> = ({
           onClick={() => start("meeting")}
           disabled={busy}
         />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-ink-3">
+          {t("settings.notes.recorder.writeAs")}
+        </span>
+        <div className="flex rounded-md border border-line-strong overflow-hidden">
+          {templates.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => updateSetting("meeting_template", value)}
+              title={
+                value === "board_minutes"
+                  ? t("settings.notes.recorder.templateMinutesHint")
+                  : undefined
+              }
+              className={`px-2.5 py-1 text-xs cursor-pointer ${
+                template === value
+                  ? "bg-logo-primary/15 text-text font-medium"
+                  : "text-ink-3 hover:text-text"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-ink-3">

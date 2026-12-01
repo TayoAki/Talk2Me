@@ -11,6 +11,7 @@ import type {
   VadBackend,
   LanguageDetectionMode,
   CategoryStyle,
+  NoteTemplate,
   Result,
 } from "@/bindings";
 import { commands } from "@/bindings";
@@ -239,6 +240,8 @@ const settingUpdaters: {
   meeting_system_audio: (value) =>
     orThrow(commands.changeMeetingSystemAudioSetting(value as boolean)),
   note_styles: (value) => orThrow(commands.setNoteStyles(value ?? [])),
+  meeting_template: (value) =>
+    orThrow(commands.changeMeetingTemplateSetting(value as NoteTemplate)),
 };
 
 export const useSettingsStore = create<SettingsStore>()(

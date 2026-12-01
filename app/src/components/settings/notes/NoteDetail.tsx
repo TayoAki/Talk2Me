@@ -18,6 +18,7 @@ import {
   type Note,
   type NoteAudio,
   type NoteStage,
+  type NoteTemplate,
   type RewritePreset,
 } from "@/bindings";
 import { notify } from "@/stores/noticeStore";
@@ -143,8 +144,11 @@ export const NoteDetail: React.FC<NoteDetailProps> = ({
     });
   };
 
-  const retry = async (retranscribe: boolean) => {
-    const result = await commands.retryNote(note.id, retranscribe);
+  const retry = async (
+    retranscribe: boolean,
+    template: NoteTemplate | null = null,
+  ) => {
+    const result = await commands.retryNote(note.id, retranscribe, template);
     if (result.status === "error") {
       notify({
         title: t("settings.notes.detail.retryFailed", { error: result.error }),
@@ -284,6 +288,9 @@ export const NoteDetail: React.FC<NoteDetailProps> = ({
       {note.status === "ready" && note.error && (
         <Alert variant="warning">{note.error}</Alert>
       )}
+      {note.template === "board_minutes" && note.body.trim() && (
+        <Alert variant="info">{t("settings.notes.detail.draftMinutes")}</Alert>
+      )}
       {note.unverified_numbers.length > 0 && (
         <Alert variant="warning">
           {t("settings.notes.detail.unverified", {
@@ -388,6 +395,25 @@ export const NoteDetail: React.FC<NoteDetailProps> = ({
             >
               {t("settings.notes.detail.transcribeAgain")}
             </Button>
+            {note.kind === "meeting" && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  retry(
+                    false,
+                    note.template === "board_minutes"
+                      ? "standard"
+                      : "board_minutes",
+                  )
+                }
+                disabled={busy || !note.transcript.trim()}
+              >
+                {note.template === "board_minutes"
+                  ? t("settings.notes.detail.asNotes")
+                  : t("settings.notes.detail.asMinutes")}
+              </Button>
+            )}
             <Button size="sm" variant="danger-ghost" onClick={remove}>
               <span className="flex items-center gap-1.5">
                 <Trash2 className="w-3.5 h-3.5" />

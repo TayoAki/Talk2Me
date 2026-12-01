@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::PathBuf;
 use std::sync::Arc;
-use talk2me_core::notes::{NoteKind, RewritePreset};
+use talk2me_core::notes::{NoteKind, NoteTemplate, RewritePreset};
 use tauri::{AppHandle, State};
 
 /// Most saved rewrites kept.
@@ -81,8 +81,28 @@ pub fn delete_note(notes: Notes, id: i64) -> Result<(), String> {
 /// Writes the note up again; `retranscribe` also transcribes the audio again.
 #[tauri::command]
 #[specta::specta]
-pub fn retry_note(notes: Notes, id: i64, retranscribe: bool) -> Result<(), String> {
-    notes.retry(id, retranscribe).map_err(|e| e.to_string())
+pub fn retry_note(
+    notes: Notes,
+    id: i64,
+    retranscribe: bool,
+    template: Option<NoteTemplate>,
+) -> Result<(), String> {
+    notes
+        .retry(id, retranscribe, template)
+        .map_err(|e| e.to_string())
+}
+
+/// How new meetings are written up: notes, or board minutes.
+#[tauri::command]
+#[specta::specta]
+pub fn change_meeting_template_setting(
+    app: AppHandle,
+    template: NoteTemplate,
+) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.meeting_template = template;
+    write_settings(&app, settings);
+    Ok(())
 }
 
 /// Rewrites the note with a preset or the user's own instruction and returns
@@ -174,6 +194,7 @@ pub async fn test_notes_webhook(app: AppHandle) -> Result<(), String> {
     let sample = Note {
         id: 0,
         kind: NoteKind::Voice,
+        template: NoteTemplate::Standard,
         created_at: chrono::Utc::now().timestamp_millis(),
         duration_ms: 5_000,
         title: "Talk2Me test note".into(),

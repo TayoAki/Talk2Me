@@ -19,7 +19,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
 use std::time::Duration;
 use talk2me_core::notes::{
-    self, NoteKind, RewritePreset, Segment, SpanOptions, Speaker, SAMPLE_RATE,
+    self, NoteKind, NoteTemplate, RewritePreset, Segment, SpanOptions, Speaker, SAMPLE_RATE,
 };
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
@@ -204,7 +204,11 @@ impl NotesManager {
             return Err(anyhow!("a recording is already running"));
         }
         let settings = get_settings(&self.app);
-        let (note, dir) = self.store.create(kind, NoteStatus::Recording)?;
+        let template = match kind {
+            NoteKind::Meeting => settings.meeting_template,
+            NoteKind::Voice => NoteTemplate::Standard,
+        };
+        let (note, dir) = self.store.create(kind, template, NoteStatus::Recording)?;
         let with_system = kind == NoteKind::Meeting && settings.meeting_system_audio;
         let (capture, system_warning) =
             match Capture::start(&dir, with_system, settings.selected_microphone.as_deref()) {
@@ -331,12 +335,16 @@ impl NotesManager {
     /// Turns an audio or video file into a note. A meeting recording is
     /// labelled "Others" throughout (the file can't tell speakers apart).
     pub fn import_file(&self, path: &Path, kind: NoteKind) -> Result<Note> {
+        let template = match kind {
+            NoteKind::Meeting => get_settings(&self.app).meeting_template,
+            NoteKind::Voice => NoteTemplate::Standard,
+        };
         let samples = catch_unwind(AssertUnwindSafe(|| decode_audio_file(path)))
             .unwrap_or_else(|_| Err(anyhow!("the file couldn't be read")))?;
         if samples.is_empty() {
             return Err(anyhow!("the file has no audio"));
         }
-        let (note, dir) = self.store.create(kind, NoteStatus::Processing)?;
+        let (note, dir) = self.store.create(kind, template, NoteStatus::Processing)?;
         let file = match kind {
             NoteKind::Meeting => "others.wav",
             NoteKind::Voice => "me.wav",
@@ -373,12 +381,15 @@ impl NotesManager {
 
     /// Writes the note up again (after an error, or after AI was turned on),
     /// transcribing the audio again first when `retranscribe` is set.
-    pub fn retry(&self, id: i64, retranscribe: bool) -> Result<()> {
+    pub fn retry(&self, id: i64, retranscribe: bool, template: Option<NoteTemplate>) -> Result<()> {
         if lock(&self.recording)
             .as_ref()
             .is_some_and(|r| r.note_id == id)
         {
             return Err(anyhow!("the note is still recording"));
+        }
+        if let Some(template) = template {
+            self.store.set_template(id, template)?;
         }
         if retranscribe {
             self.store.set_transcript(id, "")?;
@@ -456,10 +467,15 @@ impl NotesManager {
         let ai_ready = crate::smart::ai_configured(&settings);
         let pro = crate::licensing::pro_available(&self.app);
         let (title, body, unverified, ai_error) = if ai_ready && pro {
-            match self.write_up(id, note.kind, &transcript) {
+            match self.write_up(id, note.kind, note.template, &transcript) {
                 Ok(written) => {
-                    let unverified = notes::unsupported_numbers(&written.body, &transcript);
-                    (written.title, written.body, unverified, None)
+                    let (body, unverified) = notes::finalize_note(
+                        note.template,
+                        &written.title,
+                        &written.body,
+                        &transcript,
+                    );
+                    (written.title, body, unverified, None)
                 }
                 Err(e) => {
                     warn!("Couldn't write up note {id}: {e}");
@@ -576,6 +592,7 @@ impl NotesManager {
         &self,
         id: i64,
         kind: NoteKind,
+        template: NoteTemplate,
         transcript: &str,
     ) -> Result<notes::StructuredNote, String> {
         let settings = get_settings(&self.app);
@@ -590,7 +607,7 @@ impl NotesManager {
                     parts: total_steps as u32,
                 },
             );
-            let prompt = notes::note_prompt(kind, part, Some((i, parts.len())));
+            let prompt = notes::note_prompt(kind, template, part, Some((i, parts.len())));
             let reply = tauri::async_runtime::block_on(crate::smart::complete_with_timeout(
                 &settings,
                 &prompt,
@@ -622,7 +639,7 @@ impl NotesManager {
                     written.extend(group);
                     continue;
                 }
-                let prompt = notes::combine_prompt(kind, &group);
+                let prompt = notes::combine_prompt(kind, template, &group);
                 written.push(tauri::async_runtime::block_on(
                     crate::smart::complete_with_timeout(&settings, &prompt, WRITE_TIMEOUT),
                 )?);
@@ -847,6 +864,7 @@ mod tests {
         let mut note = Note {
             id: 7,
             kind: NoteKind::Meeting,
+            template: NoteTemplate::Standard,
             created_at: 1_796_083_199_000,
             duration_ms: 60_000,
             title: "First title".into(),

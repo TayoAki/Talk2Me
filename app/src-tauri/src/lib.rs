@@ -927,6 +927,7 @@ pub fn run(cli_args: CliArgs) {
             commands::notes::get_mcp_setup,
             commands::notes::set_notes_sync_folder,
             commands::notes::sync_notes_now,
+            commands::notes::change_meeting_template_setting,
         ])
         .events(collect_events![
             managers::history::HistoryUpdatePayload,

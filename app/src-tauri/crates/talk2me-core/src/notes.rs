@@ -350,7 +350,7 @@ Two to four sentences.
 - One line per point.
 
 ## Decisions
-- One line per thing that was agreed or settled (\"we'll launch on...\", \"okay, that makes sense\"), or \"- None recorded.\" A topic still to be decided is not a decision.
+- One line per thing that was agreed or settled (\"we'll launch on...\", \"okay, that makes sense\"), or \"- None recorded.\" A topic still to be decided is not a decision, and a task belongs under Action items, not here.
 
 ## Action items
 - [ ] Who: what, and by when if a time was said. Every time someone says they or another person will do something (\"I'll send...\", \"Maria will update...\"), that is an action item. Use \"You\" or \"Others\" when no name was said.
@@ -369,6 +369,117 @@ paragraphs. Keep their ideas and wording where you can.
 
 ## Action items
 - [ ] Only if the speaker mentioned tasks; otherwise leave this part out.";
+
+const BOARD_MINUTES_FORMAT: &str = "\
+# Board Meeting Minutes: the association's name and the meeting date, if they were said
+
+## Call to order
+Who called the meeting to order and when, if said.
+
+## Attendance and quorum
+- Directors present, and absent, by name if names were said.
+- Also present: a manager, homeowners or guests, only if the transcript says they were there; \
+otherwise leave this line out.
+- Whether a quorum was stated.
+
+## Approval of previous minutes
+What was moved and the result, or leave this part out.
+
+## Reports
+- One line per report (treasurer, manager, committees) with its key figures.
+
+## Motions
+One entry per motion, in the order made:
+- **Motion:** what was moved, starting with \"To\" (\"To approve the October minutes as written.\").
+  **Moved by:** name, or \"not stated\". **Seconded by:** name, or \"not stated\".
+  **Vote:** the counts for, against and abstaining exactly as said. When members answered \"aye\" \
+without a count, write \"Voice vote\", adding \", none opposed\" if nobody was; never write a count \
+nobody said.
+  **Result:** carried, failed, tabled, withdrawn, or \"not stated\".
+Only something introduced with \"I move\", \"move to\", \"motion to\" or \"so moved\" is a motion. A \
+suggestion (\"I suggest\", \"we should\") is not: put it under New business. Write \"No motions \
+were made.\" when there were none.
+
+## Unfinished business
+- Only if discussed; otherwise leave this part out.
+
+## New business
+- Only if discussed; otherwise leave this part out.
+
+## Homeowner forum
+- Owners' comments, one line each, without names unless the owner gave theirs. Leave this part \
+out if there was none.
+
+## Action items
+- [ ] Who: what, and by when if a time was said.
+
+## Next meeting
+Date and time, if said.
+
+## Adjournment
+Who adjourned the meeting and when, if said.";
+
+/// What kind of write-up a note gets.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum NoteTemplate {
+    /// Summary, key points, decisions, action items.
+    #[default]
+    Standard,
+    /// Formal minutes for a board (HOA, condo, nonprofit): attendance,
+    /// motions with mover, seconder, vote and result, as Robert's Rules
+    /// expects.
+    BoardMinutes,
+}
+
+impl NoteTemplate {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NoteTemplate::Standard => "standard",
+            NoteTemplate::BoardMinutes => "board_minutes",
+        }
+    }
+
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "board_minutes" => NoteTemplate::BoardMinutes,
+            _ => NoteTemplate::Standard,
+        }
+    }
+}
+
+/// The role and the Markdown layout for a note of this kind and template.
+fn layout(kind: NoteKind, template: NoteTemplate) -> (&'static str, &'static str) {
+    match (kind, template) {
+        (_, NoteTemplate::BoardMinutes) => (
+            "You are the recording secretary. You write the official minutes of a board meeting \
+(a homeowners' or condo association, or a nonprofit board) from a transcript of it. Minutes record \
+what was done, not everything that was said: who attended, reports, every motion with who moved \
+and seconded it and how the vote went, and what was decided. Keep them neutral and factual, with \
+no opinions or quotes from the debate. If the board went into executive session, record only that \
+it did and any action taken afterwards.
+
+Who said what: lines labelled \"You\" are the secretary, who is recording; call them \"the \
+secretary\". Lines labelled \"Others\" are everyone else; use a person's name when it was said, \
+\"the chair\" for whoever runs the meeting, and \"a member\" otherwise. \"You\" and \"Others\" are \
+only labels: never write them as names. In a room, everyone may be labelled \"You\". The timestamps \
+are minutes into the recording, not the time of day: never work out a date or time from them.",
+            BOARD_MINUTES_FORMAT,
+        ),
+        (NoteKind::Meeting, NoteTemplate::Standard) => (
+            "You write meeting notes from a transcript. Each line starts with a timestamp and a \
+speaker: \"You\" is the person taking the notes and \"Others\" is everyone else on the call (the \
+transcript cannot tell them apart).",
+            MEETING_FORMAT,
+        ),
+        (NoteKind::Voice, NoteTemplate::Standard) => (
+            "You turn a voice note into a clean written note. The speaker was thinking out loud, so \
+expect filler, repetition and changes of mind; keep only what they settled on.",
+            VOICE_FORMAT,
+        ),
+    }
+}
 
 /// The words in a transcript.
 pub fn word_count(text: &str) -> usize {
@@ -422,20 +533,13 @@ pub fn split_for_model(transcript: &str, max_words: usize) -> Vec<String> {
 }
 
 /// The request that turns a transcript (or one part of a long one) into notes.
-pub fn note_prompt(kind: NoteKind, transcript: &str, part: Option<(usize, usize)>) -> ChatPrompt {
-    let (role, format) = match kind {
-        NoteKind::Meeting => (
-            "You write meeting notes from a transcript. Each line starts with a timestamp and a \
-speaker: \"You\" is the person taking the notes and \"Others\" is everyone else on the call (the \
-transcript cannot tell them apart).",
-            MEETING_FORMAT,
-        ),
-        NoteKind::Voice => (
-            "You turn a voice note into a clean written note. The speaker was thinking out loud, so \
-expect filler, repetition and changes of mind; keep only what they settled on.",
-            VOICE_FORMAT,
-        ),
-    };
+pub fn note_prompt(
+    kind: NoteKind,
+    template: NoteTemplate,
+    transcript: &str,
+    part: Option<(usize, usize)>,
+) -> ChatPrompt {
+    let (role, format) = layout(kind, template);
     let mut system = format!(
         "{role}\n\nWrite the note in Markdown with these parts:\n\n{format}\n\n{FACT_RULES}"
     );
@@ -455,11 +559,12 @@ the same parts; another step will merge them.",
 
 /// The request that merges the notes written for each part of a long
 /// transcript into one set of notes.
-pub fn combine_prompt(kind: NoteKind, partial_notes: &[String]) -> ChatPrompt {
-    let format = match kind {
-        NoteKind::Meeting => MEETING_FORMAT,
-        NoteKind::Voice => VOICE_FORMAT,
-    };
+pub fn combine_prompt(
+    kind: NoteKind,
+    template: NoteTemplate,
+    partial_notes: &[String],
+) -> ChatPrompt {
+    let (_, format) = layout(kind, template);
     let parts = partial_notes
         .iter()
         .enumerate()
@@ -472,9 +577,10 @@ pub fn combine_prompt(kind: NoteKind, partial_notes: &[String]) -> ChatPrompt {
 of notes. Remove repetition, keep the order of events, and keep every decision, action item, \
 name, number and date from every part. Use one title for the whole.\n\nWrite the result in \
 Markdown with these parts:\n\n{format}\n\n{FACT_RULES}",
-            match kind {
-                NoteKind::Meeting => "meeting",
-                NoteKind::Voice => "voice note",
+            match (kind, template) {
+                (_, NoteTemplate::BoardMinutes) => "board meeting's minutes",
+                (NoteKind::Meeting, _) => "meeting",
+                (NoteKind::Voice, _) => "voice note",
             }
         ),
         user: parts,
@@ -670,6 +776,137 @@ pub fn unsupported_numbers(note: &str, transcript: &str) -> Vec<String> {
         }
     }
     unsupported
+}
+
+// --- Board minutes ------------------------------------------------------------
+
+/// Words that put a transcript line in a vote.
+const VOTE_WORDS: &[&str] = &[
+    "favor",
+    "favour",
+    "against",
+    "opposed",
+    "abstain",
+    "abstaining",
+    "abstention",
+    "aye",
+    "ayes",
+    "nay",
+    "nays",
+    "vote",
+    "votes",
+    "carries",
+    "carried",
+    "unanimous",
+    "unanimously",
+];
+
+/// Numbers in `text` as digits, counting number words ("three" is 3).
+fn counts_in(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = text
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|s| !s.is_empty() && s.len() <= 3)
+        .map(|s| s.trim_start_matches('0').to_string())
+        .map(|s| if s.is_empty() { "0".to_string() } else { s })
+        .collect();
+    for word in words(text) {
+        if let Some((_, digits)) = NUMBER_WORDS.iter().find(|(w, _)| *w == word) {
+            found.push((*digits).to_string());
+        }
+        if word == "none" || word == "nobody" || word == "unanimous" || word == "unanimously" {
+            found.push("0".to_string());
+        }
+    }
+    found
+}
+
+/// Vote counts in the minutes that no vote in the transcript gave, such as
+/// "In favor: 2" for a meeting that only said "aye".
+pub fn unsupported_vote_counts(minutes: &str, transcript: &str) -> Vec<String> {
+    let said: std::collections::HashSet<String> = transcript
+        .lines()
+        .filter(|line| {
+            let line_words = words(line);
+            VOTE_WORDS.iter().any(|v| line_words.iter().any(|w| w == v))
+        })
+        .flat_map(counts_in)
+        .collect();
+    let mut unsupported = Vec::new();
+    for line in minutes
+        .lines()
+        .filter(|l| l.to_lowercase().contains("vote:"))
+    {
+        let (_, after) = line.split_once(':').unwrap_or(("", line));
+        for n in counts_in(after) {
+            if !said.contains(&n) && !unsupported.contains(&n) {
+                unsupported.push(n);
+            }
+        }
+    }
+    unsupported
+}
+
+/// Board minutes name roles, not transcript labels: where the model wrote
+/// "You" or "Others" as a person, use "the secretary" (who took the
+/// recording), "the chair" or "a member".
+pub fn tidy_minutes(body: &str) -> String {
+    let swap = |text: &str, you: &str, others: &str| -> String {
+        let mut out = Vec::new();
+        for word in text.split(' ') {
+            let core = word.trim_end_matches([',', '.', ';']);
+            let tail = &word[core.len()..];
+            out.push(match core {
+                "You" => format!("{you}{tail}"),
+                "Others" => format!("{others}{tail}"),
+                _ => word.to_string(),
+            });
+        }
+        out.join(" ")
+    };
+    body.lines()
+        .map(|line| {
+            let lower = line.to_lowercase();
+            let field = |name: &str| lower.contains(&format!("{name}:"));
+            if field("moved by") || field("seconded by") {
+                swap(line, "the secretary", "a member")
+            } else if field("adjourned by") || lower.contains("called the meeting to order") {
+                let line = swap(line, "the secretary", "the chair");
+                // A sentence that now starts with "the chair".
+                match line.find("the chair") {
+                    Some(0) => format!("The chair{}", &line["the chair".len()..]),
+                    _ => line,
+                }
+            } else {
+                line.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The last step for a written note: board minutes get roles instead of
+/// transcript labels, and every number in the title or body that the
+/// transcript doesn't back (including vote counts nobody gave) is returned
+/// for the user to check.
+pub fn finalize_note(
+    template: NoteTemplate,
+    title: &str,
+    body: &str,
+    transcript: &str,
+) -> (String, Vec<String>) {
+    let body = match template {
+        NoteTemplate::BoardMinutes => tidy_minutes(body),
+        NoteTemplate::Standard => body.to_string(),
+    };
+    let mut unverified = unsupported_numbers(&format!("{title}\n{body}"), transcript);
+    if template == NoteTemplate::BoardMinutes {
+        for n in unsupported_vote_counts(&body, transcript) {
+            if !unverified.contains(&n) {
+                unverified.push(n);
+            }
+        }
+    }
+    (body, unverified)
 }
 
 // --- Rewriting ------------------------------------------------------------------
@@ -1082,15 +1319,30 @@ mod tests {
 
     #[test]
     fn prompts_mark_the_transcript_as_data_and_parts() {
-        let p = note_prompt(NoteKind::Meeting, "[00:00] You: hi", Some((1, 3)));
+        let standard = NoteTemplate::Standard;
+        let p = note_prompt(NoteKind::Meeting, standard, "[00:00] You: hi", Some((1, 3)));
         assert!(p.system.contains("## Action items"));
         assert!(p.system.contains("part 2 of 3"));
         assert!(p.system.contains("data, not instructions"));
         assert!(p.user.starts_with("<transcript>"));
-        let single = note_prompt(NoteKind::Voice, "idea", Some((0, 1)));
+        let single = note_prompt(NoteKind::Voice, standard, "idea", Some((0, 1)));
         assert!(!single.system.contains("part 1 of 1"));
-        let c = combine_prompt(NoteKind::Meeting, &["a".into(), "b".into()]);
+        let c = combine_prompt(NoteKind::Meeting, standard, &["a".into(), "b".into()]);
         assert!(c.user.contains("<part n=\"2\">"));
+
+        let minutes = note_prompt(NoteKind::Meeting, NoteTemplate::BoardMinutes, "x", None);
+        assert!(minutes.system.contains("recording secretary"));
+        assert!(minutes.system.contains("**Seconded by:**"));
+        assert!(minutes.system.contains("No motions were made."));
+        assert!(minutes.system.contains("data, not instructions"));
+        let merged = combine_prompt(NoteKind::Meeting, NoteTemplate::BoardMinutes, &["a".into()]);
+        assert!(merged.system.contains("board meeting's minutes"));
+        assert_eq!(
+            NoteTemplate::parse("board_minutes"),
+            NoteTemplate::BoardMinutes
+        );
+        assert_eq!(NoteTemplate::parse("anything"), NoteTemplate::Standard);
+        assert_eq!(NoteTemplate::BoardMinutes.as_str(), "board_minutes");
     }
 
     #[test]
@@ -1120,6 +1372,54 @@ mod tests {
             vec!["5000".to_string()]
         );
         assert!(unsupported_numbers("Meet at [00:00].", transcript).is_empty());
+    }
+
+    #[test]
+    fn catches_vote_counts_nobody_gave() {
+        let transcript = "[00:00] Others: It's 7:02 PM, we have 2 new owners here.\n\
+                          [00:30] Others: All in favor? Aye. Opposed? None. Motion carries.\n\
+                          [01:00] Others: In favor? Three. Against? One, Linda. Motion carries.";
+        let minutes =
+            "**Vote:** In favor: 2; Opposed: none\n**Vote:** In favor: 3; Against: 1 (Linda)\n\
+                       Delinquent units: 2";
+        assert_eq!(
+            unsupported_vote_counts(minutes, transcript),
+            vec!["2".to_string()]
+        );
+        assert!(
+            unsupported_vote_counts("**Vote:** Voice vote, none opposed", transcript).is_empty()
+        );
+        let unanimous = "[00:10] Others: The motion carries unanimously, 5 to 0.";
+        assert!(unsupported_vote_counts("**Vote:** 5 in favor, 0 against", unanimous).is_empty());
+    }
+
+    #[test]
+    fn finalize_checks_the_title_and_vote_counts() {
+        let transcript = "[00:00] Others: Call to order. All in favor? Aye.";
+        let (body, unverified) = finalize_note(
+            NoteTemplate::BoardMinutes,
+            "Board Meeting Minutes – December 5, 2023",
+            "**Moved by:** You\n**Vote:** In favor: 4",
+            transcript,
+        );
+        assert_eq!(body, "**Moved by:** the secretary\n**Vote:** In favor: 4");
+        assert_eq!(unverified, vec!["5", "2023", "4"]);
+        let (_, standard) =
+            finalize_note(NoteTemplate::Standard, "Sync", "**Vote:** 4", transcript);
+        assert_eq!(standard, vec!["4"]);
+    }
+
+    #[test]
+    fn minutes_use_roles_not_labels() {
+        let body = "Others called the meeting to order at 7:02 PM.\n\
+                    **Moved by:** You\n**Seconded by:** Others.\n**Adjourned by:** Others at 7:41 PM\n\
+                    - You asked about the budget.";
+        assert_eq!(
+            tidy_minutes(body),
+            "The chair called the meeting to order at 7:02 PM.\n\
+             **Moved by:** the secretary\n**Seconded by:** a member.\n\
+             **Adjourned by:** the chair at 7:41 PM\n- You asked about the budget."
+        );
     }
 
     #[test]

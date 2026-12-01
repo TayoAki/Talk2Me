@@ -36,7 +36,8 @@ they lack:
 - **Voice notes and meeting notes without a bot**: records your microphone and your
   computer's sound (macOS 14.6+, Windows, Linux with PulseAudio or PipeWire), labels
   "You" and "Others", and writes a summary, decisions, action items and open
-  questions, offline. Numbers in the notes that weren't said are flagged. Notes can be
+  questions, or formal board minutes for HOA, condo and nonprofit boards
+  (attendance, quorum, motions with mover, seconder and vote), offline. Numbers in the notes that weren't said are flagged. Notes can be
   searched, tagged, rewritten (follow-up email, shorter, your own styles), sent to a
   webhook (Zapier, Make, n8n), saved as Markdown to a folder (iCloud Drive, Dropbox,
   Google Drive or OneDrive, to read them on a phone or the web, or an Obsidian vault)
