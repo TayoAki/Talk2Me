@@ -58,8 +58,23 @@ export const core = async () => {
     syncedMarkdown: (note: ExportNote) => wasm.syncedMarkdown(JSON.stringify(note)),
     syncFileName: (note: ExportNote) => wasm.syncFileName(JSON.stringify(note)),
     normalizeTag: (tag: string) => wasm.normalizeTag(tag),
+    /** A note file from the sync folder, written by either app; null if it isn't one. */
+    readNoteFile: (text: string): NoteFile | null => JSON.parse(wasm.readNoteFile(text)),
   };
 };
+
+export interface NoteFile {
+  /** Set when the desktop app wrote it: the note's id there. */
+  desktop_id: number | null;
+  web_id: number | null;
+  kind: NoteKind;
+  created_at: number;
+  duration_secs: number;
+  title: string;
+  tags: string[];
+  body: string;
+  transcript: string;
+}
 
 export interface ExportNote {
   id: number;
@@ -70,4 +85,6 @@ export interface ExportNote {
   tags: string[];
   notes: string;
   transcript: string;
+  /** For a note from the desktop app, so it's saved back as that note. */
+  desktop_id?: number;
 }

@@ -20,6 +20,8 @@ export interface Note {
   unverified_numbers: string[];
   /** Which audio tracks are kept: "me" and/or "others". */
   audio: ("me" | "others")[];
+  /** Set for a note that is also in the desktop app: its id there. */
+  desktop_id?: number;
 }
 
 const DB = "talk2me-web";

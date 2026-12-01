@@ -215,12 +215,18 @@ struct NoteIn {
     notes: String,
     #[serde(default)]
     transcript: String,
+    /// Set for a note that came from the desktop app: its id there.
+    #[serde(default)]
+    desktop_id: Option<i64>,
 }
 
-fn export(json: &str) -> Result<NoteExport, JsError> {
-    let n: NoteIn = serde_json::from_str(json)?;
-    Ok(NoteExport {
-        id: n.id,
+fn note_in(json: &str) -> Result<NoteIn, JsError> {
+    Ok(serde_json::from_str(json)?)
+}
+
+fn export_of(n: NoteIn) -> NoteExport {
+    NoteExport {
+        id: n.desktop_id.unwrap_or(n.id),
         kind: kind(&n.kind),
         title: n.title,
         created_at: n.created_at,
@@ -228,31 +234,80 @@ fn export(json: &str) -> Result<NoteExport, JsError> {
         tags: n.tags,
         notes: n.notes,
         transcript: n.transcript,
+    }
+}
+
+/// The note as Markdown with front matter, in the desktop app's sync format.
+/// A note made in the browser is marked `talk2me_web_id`, since web notes have
+/// their own numbering, and the desktop app takes it in as a new note. A note
+/// that came from the desktop app keeps its `talk2me_id`, so saving it back
+/// into the folder is an edit to that note.
+#[wasm_bindgen(js_name = syncedMarkdown)]
+pub fn synced_markdown(note_json: &str) -> Result<String, JsError> {
+    let note = note_in(note_json)?;
+    let from_desktop = note.desktop_id.is_some();
+    let markdown = notes::to_synced_markdown(&export_of(note));
+    Ok(if from_desktop {
+        markdown
+    } else {
+        markdown.replacen("\ntalk2me_id: ", "\ntalk2me_web_id: ", 1)
     })
 }
 
-/// The note as Markdown with front matter, like the desktop app's sync files
-/// but marked `talk2me_web_id`: web notes have their own numbering, so the
-/// desktop app must never read one as an edit to its own note.
-#[wasm_bindgen(js_name = syncedMarkdown)]
-pub fn synced_markdown(note_json: &str) -> Result<String, JsError> {
-    Ok(notes::to_synced_markdown(&export(note_json)?).replacen(
-        "\ntalk2me_id: ",
-        "\ntalk2me_web_id: ",
-        1,
-    ))
-}
-
-/// The file's name, such as "2026-12-01 Weekly sync (w12).md".
+/// The file's name: "2026-12-01 Weekly sync (w12).md" for a web note, the
+/// desktop app's own name for one of its notes, so saving replaces that file.
 #[wasm_bindgen(js_name = syncFileName)]
 pub fn sync_file_name(note_json: &str) -> Result<String, JsError> {
-    let note = export(note_json)?;
+    let note = note_in(note_json)?;
+    let from_desktop = note.desktop_id.is_some();
+    let note = export_of(note);
     let name = notes::sync_file_name(&note);
-    Ok(name.replacen(
-        &format!(" ({}).md", note.id),
-        &format!(" (w{}).md", note.id),
-        1,
-    ))
+    Ok(if from_desktop {
+        name
+    } else {
+        name.replacen(
+            &format!(" ({}).md", note.id),
+            &format!(" (w{}).md", note.id),
+            1,
+        )
+    })
+}
+
+#[derive(Serialize)]
+struct NoteFileOut {
+    desktop_id: Option<i64>,
+    web_id: Option<i64>,
+    kind: &'static str,
+    created_at: i64,
+    duration_secs: u64,
+    title: String,
+    tags: Vec<String>,
+    body: String,
+    transcript: String,
+}
+
+/// Reads a note file from the sync folder, written by either app, as JSON;
+/// "null" for any other file.
+#[wasm_bindgen(js_name = readNoteFile)]
+pub fn read_note_file(text: &str) -> String {
+    let file = notes::read_note_file(text).filter(|f| f.id.is_some() || f.web_id.is_some());
+    let out = file.and_then(|f| {
+        Some(NoteFileOut {
+            desktop_id: f.id,
+            web_id: f.web_id,
+            kind: match f.kind? {
+                NoteKind::Meeting => "meeting",
+                NoteKind::Voice => "voice",
+            },
+            created_at: f.created?,
+            duration_secs: f.duration_minutes.unwrap_or(0) * 60,
+            title: f.title,
+            tags: f.tags,
+            body: f.body,
+            transcript: f.transcript,
+        })
+    });
+    serde_json::to_string(&out).unwrap_or_else(|_| "null".into())
 }
 
 /// Cleans a tag the way the desktop app does, or "" for none.
@@ -348,10 +403,34 @@ mod tests {
                        "duration_secs":30,"tags":["x"],"notes":"Body","transcript":"said"}"#;
         let md = synced_markdown(note).unwrap();
         assert!(md.contains("talk2me_web_id: 7"));
-        // The desktop app ignores web notes' files.
+        // The desktop app takes web notes in as new notes, not as edits.
         assert!(notes::parse_synced_markdown(&md).is_none());
+        assert!(notes::parse_web_markdown(&md).is_some());
         assert_eq!(sync_file_name(note).unwrap(), "2026-11-30 Idea (w7).md");
         assert!(!notes::is_sync_file_of(&sync_file_name(note).unwrap(), 7));
         assert_eq!(normalize_tag("#Board Meetings"), "board-meetings");
+
+        // Read back, the file says which app it's from.
+        let read: serde_json::Value = serde_json::from_str(&read_note_file(&md)).unwrap();
+        assert_eq!(read["web_id"], 7);
+        assert_eq!(read["desktop_id"], serde_json::Value::Null);
+        assert_eq!(read["kind"], "voice");
+        assert_eq!(read["created_at"], 1_796_083_199_000i64);
+        assert_eq!(read["body"], "Body");
+        assert_eq!(read["transcript"], "said");
+        assert_eq!(read_note_file("# Not a note"), "null");
+
+        // A desktop note opened in the browser is saved back as the desktop's
+        // own file, so the desktop app reads it as an edit to note 12.
+        let desktop = r###"{"id":3,"desktop_id":12,"kind":"meeting","title":"Board","created_at":1796083199000,
+                          "duration_secs":600,"notes":"## Motions\n- Approved","transcript":"[00:00] You: approved"}"###;
+        let md = synced_markdown(desktop).unwrap();
+        let edit = notes::parse_synced_markdown(&md).unwrap();
+        assert_eq!((edit.id, edit.title.as_str()), (12, "Board"));
+        assert_eq!(edit.body, "## Motions\n- Approved");
+        assert_eq!(sync_file_name(desktop).unwrap(), "2026-11-30 Board (12).md");
+        let read: serde_json::Value = serde_json::from_str(&read_note_file(&md)).unwrap();
+        assert_eq!(read["desktop_id"], 12);
+        assert_eq!(read["transcript"], "[00:00] You: approved");
     }
 }

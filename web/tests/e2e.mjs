@@ -30,7 +30,79 @@ const file = await download(page);
 writeFileSync(`${shots}/${file.name}`, file.markdown);
 console.log(`--- exported ${file.name} ---\n${file.markdown.slice(0, 220)}`);
 
+// The desktop app's side of the synced folder: this note after the desktop
+// took it in (its own id, and a title edited there), and a note that only
+// the desktop app has. A stand-in folder picker hands them to the page.
+const desktopFiles = [
+  {
+    name: file.name.replace(/\(w\d+\)\.md$/, "(42).md"),
+    text: file.markdown
+      .replace(/talk2me_web_id: \d+/, "talk2me_id: 42")
+      .replace(/^# .*$/m, "# Roof leak (edited on the desktop)"),
+  },
+  {
+    name: "2026-11-30 Board meeting (7).md",
+    text: [
+      "---",
+      'title: "Board meeting"',
+      "created: 2026-11-30T18:00:00Z",
+      "kind: meeting",
+      "duration_minutes: 45",
+      'tags: ["board"]',
+      "talk2me_id: 7",
+      "---",
+      "",
+      "# Board meeting",
+      "",
+      "_2026-11-30T18:00:00Z · Meeting · 45 min_",
+      "",
+      "## Summary",
+      "The board approved the pool budget.",
+      "",
+      "## Transcript",
+      "",
+      "[00:00] Others: All in favour of the pool budget? Approved.",
+    ].join("\n"),
+  },
+  { name: "Shopping list.md", text: "eggs, milk" },
+];
+await page.evaluate((files) => {
+  window.showDirectoryPicker = async () => ({
+    async *values() {
+      for (const f of files) {
+        yield { kind: "file", name: f.name, getFile: async () => new File([f.text], f.name) };
+      }
+      yield { kind: "directory", name: "Inbox" };
+    },
+  });
+}, desktopFiles);
+await page.getByRole("button", { name: /All notes/ }).click();
+await page.getByRole("button", { name: /Open notes from the desktop app/ }).click();
+const opened = await page.getByRole("status").innerText();
+const listed = await page.locator("main").innerText();
+await page.screenshot({ path: `${shots}/web-desktop-notes.png`, fullPage: true });
+await page.getByRole("button", { name: /Open notes from the desktop app/ }).click();
+await page.getByText(/No new notes/).waitFor();
+// Phones pick files instead of a folder: the same files change nothing now.
+await page.getByLabel("Note files").setInputFiles(
+  desktopFiles.map((f) => ({
+    name: f.name,
+    mimeType: "text/markdown",
+    buffer: Buffer.from(f.text),
+  })),
+);
+const again = await page.getByRole("status").innerText();
+await page.getByText("Roof leak (edited on the desktop)").click();
+const back = await download(page);
+console.log(`opened: ${opened} | again: ${again}\n--- saved back as ${back.name} ---`);
+
 await report(browser, [
+  ["desktop notes: one added, one linked", opened === "1 note added, 1 updated."],
+  ["the desktop's title edit arrived", listed.includes("Roof leak (edited on the desktop)")],
+  ["the desktop-only note is listed", listed.includes("Board meeting")],
+  ["opening the files again changes nothing", /No new notes/.test(again)],
+  ["saved back as the desktop's note", /talk2me_id: 42/.test(back.markdown)],
+  ["saved back under the desktop's file name", /\(42\)\.md$/.test(back.name)],
   ["transcript mentions the roofing company", /roof/i.test(transcript)],
   ["notes mention Tuesday", /tuesday/i.test(notes)],
   ["checklist items show as boxes", !notes.includes("[ ]")],

@@ -5,6 +5,7 @@ import {
   ClipboardCopy,
   Download,
   FileUp,
+  FolderOpen,
   Mic,
   RefreshCw,
   Settings as SettingsIcon,
@@ -208,6 +209,86 @@ function Recorder({ onOpen }: { onOpen: (id: number) => void }) {
   );
 }
 
+interface FolderEntry {
+  kind: "file" | "directory";
+  name: string;
+}
+interface FileEntry extends FolderEntry {
+  getFile(): Promise<File>;
+}
+type FolderPicker = () => Promise<{ values(): AsyncIterable<FolderEntry> }>;
+
+/**
+ * Opens notes from the folder the desktop app syncs: the whole folder where
+ * the browser allows it (Chrome and Edge on a computer), else picked files,
+ * which on a phone can come from iCloud Drive, Dropbox, Google Drive or OneDrive.
+ */
+function OpenNotes() {
+  const input = useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const take = async (files: File[]) => {
+    try {
+      const { added, updated } = await importNoteFiles(files);
+      setMessage(
+        added + updated === 0
+          ? "No new notes or changes in those files."
+          : `${added} ${added === 1 ? "note" : "notes"} added, ${updated} updated.`,
+      );
+    } catch (e) {
+      setMessage(`Couldn't open them: ${(e as Error).message}`);
+    }
+  };
+  const open = async () => {
+    const browser = window as Window & { showDirectoryPicker?: FolderPicker };
+    if (!browser.showDirectoryPicker) {
+      input.current?.click();
+      return;
+    }
+    try {
+      const folder = await browser.showDirectoryPicker();
+      const files: File[] = [];
+      for await (const entry of folder.values()) {
+        if (entry.kind === "file" && /\.md$/i.test(entry.name)) {
+          files.push(await (entry as FileEntry).getFile());
+        }
+      }
+      await take(files);
+    } catch (e) {
+      if ((e as Error).name !== "AbortError")
+        setMessage(`Couldn't open it: ${(e as Error).message}`);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
+      <button className={`${secondary} text-xs`} onClick={() => void open()}>
+        <FolderOpen size={14} /> Open notes from the desktop app
+      </button>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept=".md,.markdown,text/markdown"
+        hidden
+        aria-label="Note files"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (files.length) void take(files);
+        }}
+      />
+      {message && <span role="status">{message}</span>}
+    </div>
+  );
+}
+
+/** The first line of the note's text, without headings or list markers. */
+const preview = (markdown: string) =>
+  markdown
+    .split("\n")
+    .filter((line) => !/^\s*#/.test(line))
+    .map((line) => line.replace(/^\s*([-*]|\d+\.)\s+(\[[ xX]\]\s+)?/, "").replace(/\*\*/g, ""))
+    .find((line) => line.trim().length > 0) ?? "";
+
 function NoteList({ notes, onOpen }: { notes: Note[]; onOpen: (id: number) => void }) {
   const [search, setSearch] = useState("");
   const shown = useMemo(() => {
@@ -219,6 +300,7 @@ function NoteList({ notes, onOpen }: { notes: Note[]; onOpen: (id: number) => vo
   }, [notes, search]);
   return (
     <section className="space-y-3">
+      <OpenNotes />
       <input
         className="w-full rounded-md border border-line-strong bg-transparent px-3 py-2 text-sm"
         placeholder="Search notes"
@@ -254,10 +336,7 @@ function NoteList({ notes, onOpen }: { notes: Note[]; onOpen: (id: number) => vo
                     ? n.stage
                     : n.status === "failed"
                       ? `Failed: ${n.error}`
-                      : (n.body || n.transcript)
-                          .replace(/^#+\s*/gm, "")
-                          .split("\n")
-                          .find(Boolean)}
+                      : preview(n.body || n.transcript)}
                 </span>
               </button>
             </li>

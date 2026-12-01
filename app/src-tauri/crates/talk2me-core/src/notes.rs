@@ -1124,20 +1124,28 @@ pub struct WebNote {
     pub transcript: String,
 }
 
-/// The parts of a note file written by [`to_synced_markdown`].
-struct NoteFile {
-    id: Option<i64>,
-    web_id: Option<i64>,
-    created: Option<i64>,
-    kind: Option<NoteKind>,
-    duration_minutes: Option<u64>,
-    title: String,
-    tags: Vec<String>,
-    body: String,
-    transcript: String,
+/// The parts of a note file written by [`to_synced_markdown`], by either app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoteFile {
+    /// The desktop app's id (`talk2me_id`).
+    pub id: Option<i64>,
+    /// Talk2Me Web's id (`talk2me_web_id`).
+    pub web_id: Option<i64>,
+    /// Milliseconds since the Unix epoch, to the second.
+    pub created: Option<i64>,
+    pub kind: Option<NoteKind>,
+    pub duration_minutes: Option<u64>,
+    /// The `# ` heading, else the front matter's title.
+    pub title: String,
+    pub tags: Vec<String>,
+    /// The notes, without the title, the date line or the transcript.
+    pub body: String,
+    pub transcript: String,
 }
 
-fn read_note_file(text: &str) -> Option<NoteFile> {
+/// Reads any note file in the sync folder's format. `None` when the text has
+/// no front matter.
+pub fn read_note_file(text: &str) -> Option<NoteFile> {
     let text = text.replace("\r\n", "\n");
     let rest = text.strip_prefix("---\n")?;
     let end = rest.find("\n---")?;

@@ -4,7 +4,7 @@
 import { core, type NoteKind, type NoteTemplate, type SegmentIn } from "./core";
 import { decodeTo16k } from "./audio";
 import { complete, llmReady, loadLlm } from "./llm";
-import { addNote, getAudio, getNote, putAudio, updateNote, type Note } from "./store";
+import { addNote, getAudio, getNote, listNotes, putAudio, updateNote, type Note } from "./store";
 
 const WORDS_PER_PART = 1_400;
 
@@ -139,8 +139,68 @@ export async function noteFile(note: Note): Promise<File> {
     tags: note.tags,
     notes: note.body,
     transcript: note.transcript,
+    desktop_id: note.desktop_id,
   };
   return new File([c.syncedMarkdown(exported)], c.syncFileName(exported), {
     type: "text/markdown",
   });
+}
+
+/**
+ * Takes in note files from the folder the desktop app syncs: desktop notes
+ * become notes here (or update the ones they already became), and a desktop
+ * file of a note made here links the two, so saving it back edits the
+ * desktop's note instead of adding another. Other files are skipped.
+ */
+export async function importNoteFiles(files: File[]): Promise<{ added: number; updated: number }> {
+  const c = await core();
+  const notes = await listNotes();
+  const second = (ms: number) => Math.floor(ms / 1000);
+  let added = 0;
+  let updated = 0;
+  for (const file of files) {
+    if (!/\.(md|markdown)$/i.test(file.name)) continue;
+    const read = c.readNoteFile(await file.text());
+    if (!read) continue;
+    const match =
+      (read.desktop_id !== null && notes.find((n) => n.desktop_id === read.desktop_id)) ||
+      notes.find(
+        (n) =>
+          second(n.created_at) === second(read.created_at) &&
+          n.transcript.trim() === read.transcript.trim(),
+      );
+    if (match) {
+      const patch: Partial<Note> = {};
+      if (read.title && read.title !== match.title) patch.title = read.title;
+      if (read.body !== match.body.trim()) patch.body = read.body;
+      if (read.tags.join() !== match.tags.join()) patch.tags = read.tags;
+      if (read.desktop_id !== null && match.desktop_id !== read.desktop_id) {
+        patch.desktop_id = read.desktop_id;
+      }
+      if (Object.keys(patch).length > 0) {
+        await updateNote(match.id, patch);
+        Object.assign(match, patch);
+        updated++;
+      }
+      continue;
+    }
+    const id = await addNote({
+      kind: read.kind,
+      template: "standard",
+      created_at: read.created_at,
+      duration_ms: read.duration_secs * 1000,
+      title: read.title || c.fallbackTitle(read.transcript),
+      body: read.body,
+      transcript: read.transcript,
+      tags: read.tags,
+      status: "ready",
+      unverified_numbers: [],
+      audio: [],
+      ...(read.desktop_id !== null ? { desktop_id: read.desktop_id } : {}),
+    });
+    const note = await getNote(id);
+    if (note) notes.push(note);
+    added++;
+  }
+  return { added, updated };
 }
