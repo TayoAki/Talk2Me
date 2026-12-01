@@ -1,0 +1,121 @@
+name: "Web app"
+
+# Builds Talk2Me Web and runs it end to end in Chromium: a voice note from a
+# fake microphone, and a meeting where a second tab plays the other people's
+# voices and its audio is shared, as a person would share a Meet or Zoom tab.
+# A stub stands in for the AI endpoint; Whisper runs for real in the browser.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "web/**"
+      - "app/src-tauri/crates/talk2me-core/**"
+      - "app/src-tauri/crates/talk2me-wasm/**"
+      - "app/src/styles/**"
+      - ".github/workflows/web.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "app/src-tauri/crates/talk2me-core/**"
+      - "app/src-tauri/crates/talk2me-wasm/**"
+      - "app/src/styles/**"
+      - ".github/workflows/web.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev pkg-config espeak-ng pulseaudio pulseaudio-utils xvfb
+
+      - name: Install wasm-bindgen
+        run: |
+          # Must match the wasm-bindgen version in talk2me-wasm's Cargo.toml.
+          wasm-bindgen --version 2>/dev/null | grep -q " 0.2.110" ||
+            cargo install wasm-bindgen-cli --version 0.2.110 --locked
+
+      - name: Test the shared notes logic
+        working-directory: app/src-tauri
+        run: cargo test -p talk2me-wasm
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install packages
+        run: bun install --frozen-lockfile
+
+      - name: Check formatting
+        run: bun run format:check
+
+      - name: Build
+        run: bun run build
+
+      - name: Install Chromium
+        run: |
+          npm install -g playwright@1.63.0
+          npx playwright install --with-deps chromium
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+
+      - name: Set up speakers and a microphone
+        run: |
+          pulseaudio -D --exit-idle-time=-1
+          sleep 2
+          pactl load-module module-null-sink sink_name=speakers
+          pactl set-default-sink speakers
+          pactl load-module module-null-sink sink_name=micsink
+          pactl load-module module-remap-source source_name=mic master=micsink.monitor
+          pactl set-default-source mic
+
+      - name: Record the test speech
+        run: |
+          mkdir -p "$RUNNER_TEMP/speech" "$RUNNER_TEMP/shots"
+          cd "$RUNNER_TEMP/speech"
+          espeak-ng -v en-us -s 150 -w memo.wav "Note to self. Call the roofing company on Tuesday about the leak in unit twelve, and ask for a written quote under three thousand dollars."
+          espeak-ng -v en-us -s 150 -w me.wav "Sounds good. I will draft the newsletter and send it to the board on Monday."
+          espeak-ng -v en-gb -s 145 -w others.wav "Thanks for joining, everyone. The budget review is due on Friday. Maria will send the vendor list by Thursday, and we agreed to move the pool repairs to June."
+
+      - name: Serve the app with a stub AI endpoint
+        run: |
+          # Serve Whisper from the app's own origin: the test then checks that
+          # nothing at all goes to another host.
+          bun run test:models
+          cp -r public/models dist/
+          nohup node tests/stub-llm.mjs 8097 > "$RUNNER_TEMP/stub.log" 2>&1 &
+          TALK2ME_TEST_LLM=http://127.0.0.1:8097 nohup bunx vite preview --port 5174 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for i in $(seq 30); do curl -sf http://localhost:5174/test-llm/health && break; sleep 1; done
+
+      - name: Voice note end to end
+        run: node tests/e2e.mjs "$RUNNER_TEMP/speech/memo.wav" "$RUNNER_TEMP/shots"
+
+      - name: Meeting notes end to end (shared tab audio, no bot)
+        run: xvfb-run -a node tests/e2e-meeting.mjs "$RUNNER_TEMP/speech/me.wav" "$RUNNER_TEMP/speech/others.wav" "$RUNNER_TEMP/shots"
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

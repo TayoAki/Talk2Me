@@ -1,0 +1,27 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+
+// Tests point the AI endpoint at a local llama-server through /test-llm.
+const testLlm = process.env.TALK2ME_TEST_LLM
+  ? {
+      "/test-llm": {
+        target: process.env.TALK2ME_TEST_LLM,
+        rewrite: (path: string) => path.replace(/^\/test-llm/, ""),
+      },
+    }
+  : undefined;
+
+// Talk2Me Web: a static site; nothing runs on a server.
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  server: {
+    port: 5174,
+    // The shared theme lives in the desktop app.
+    fs: { allow: [".."] },
+    proxy: testLlm,
+  },
+  preview: { port: 5174, proxy: testLlm },
+  optimizeDeps: { exclude: ["@huggingface/transformers"] },
+  worker: { format: "es" },
+});

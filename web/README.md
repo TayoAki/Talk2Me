@@ -1,0 +1,94 @@
+# Talk2Me Web
+
+Voice notes and meeting notes in a browser, on a phone or a computer, installable
+as an app (a PWA). It is the companion to the desktop app for the places the
+desktop app can't go.
+
+- **Speech is transcribed on the device.** Whisper Base runs in the browser
+  (transformers.js on WebAssembly). The recording never leaves the device.
+- **Notes are written by an AI endpoint you choose**: OpenAI, OpenRouter, Groq,
+  or your own Ollama or llama.cpp server. Only the transcript's text is sent, and
+  only there.
+- **The same rules as the desktop app.** Transcripts, prompts, the board minutes
+  template, the check for numbers nobody said and the Markdown file format all come
+  from `talk2me-core`, compiled to WebAssembly in
+  [`app/src-tauri/crates/talk2me-wasm`](../app/src-tauri/crates/talk2me-wasm).
+- **Meetings without a bot.** In Chrome or Edge on a computer, Meeting notes asks
+  which tab to share. Share the Meet, Zoom or Teams tab with "Share tab audio" on,
+  and the tab's sound is recorded as "Others" and your microphone as "You". On
+  Windows and ChromeOS, sharing the whole screen with its sound also works for
+  meeting apps outside the browser.
+- **To the desktop app.** Share or Download saves a note as Markdown. Saved into
+  the folder the desktop app syncs (Files → iCloud Drive, Dropbox, Google Drive or
+  OneDrive on a phone), it becomes a note in the desktop app, where it can be
+  searched and read by AI assistants over MCP.
+
+| | Voice notes | Meeting notes |
+| --- | --- | --- |
+| Chrome or Edge on a computer | Yes | Yes: share the meeting's tab |
+| Firefox or Safari on a computer | Yes | No: these browsers don't share a tab's sound |
+| iPhone, iPad, Android | Yes | No: record the room as a voice note |
+
+What it doesn't do yet: sync notes back from the desktop app (open the synced
+folder's Markdown files instead), or work as a native app (no lock-screen widget,
+watch app or keyboard).
+
+## Run it
+
+```bash
+bun install
+bun run dev        # http://localhost:5174; builds nothing, so build the WebAssembly first:
+bun run build:wasm # needs Rust, the wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.110
+```
+
+`bun run build` builds the WebAssembly, type-checks and writes a static site to
+`dist/`. Host it anywhere that serves files over HTTPS (browsers only allow the
+microphone on secure pages): Cloudflare Pages, Netlify, GitHub Pages, S3. For a
+subfolder, build with `bunx vite build --base /talk2me/`.
+
+The speech engine (`ort-wasm-simd-threaded.jsep.wasm`, about 21 MB, 5 MB
+compressed) is served by the site itself. The Whisper files (about 80 MB) download
+from huggingface.co on first use, or ahead of time from Settings, and are cached
+for offline use.
+
+AI endpoints must allow requests from a web page (CORS). OpenAI, OpenRouter and
+llama.cpp's server do. For Ollama, start it with `OLLAMA_ORIGINS` set to the
+site's address.
+
+After changing dependencies, regenerate `public/THIRD_PARTY_NOTICES.txt` with
+`bun run notices`.
+
+## Tests
+
+The tests drive the real app in Chromium: they record, transcribe with Whisper,
+write the note and export it. They check what was heard and that no request goes
+to any host but the app's own. CI runs them in the "Web app" workflow
+([`.github/workflows/web.yml`](../.github/workflows/web.yml)).
+
+```bash
+bun run test:models                      # Whisper into public/models (78 MB)
+bun run test:stub-llm &                  # or any OpenAI-compatible server
+TALK2ME_TEST_LLM=http://127.0.0.1:8097 bun run dev &
+espeak-ng -w memo.wav "Note to self. Call the roofing company on Tuesday."
+bun run test:voice memo.wav
+```
+
+- **`test:voice`** plays a WAV file through Chromium's fake microphone. The memo
+  should mention calling the roofing company on Tuesday.
+- **`test:meeting me.wav others.wav`** opens a second tab as the meeting, shares
+  its audio and plays the other people's voices in it. Your side is spoken into a
+  real microphone, because Chromium's fake devices would replace the shared tab's
+  sound. That needs PulseAudio with a sink feeding the default source, and a
+  display, because headless Chromium plays no sound:
+
+```bash
+pactl load-module module-null-sink sink_name=speakers
+pactl set-default-sink speakers
+pactl load-module module-null-sink sink_name=micsink
+pactl load-module module-remap-source source_name=mic master=micsink.monitor
+pactl set-default-source mic
+xvfb-run -a bun run test:meeting me.wav others.wav
+```
+
+The meeting test checks that your words are labelled You and the tab's are
+labelled Others, in the order they were said.

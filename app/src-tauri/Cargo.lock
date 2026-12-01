@@ -6508,6 +6508,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "talk2me-wasm"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "talk2me-core",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "tao"
 version = "0.35.3"
 source = "git+https://github.com/cjpais/tao?rev=c3bee28c1d446d95f08c95c3b6f8d4bde052b876#c3bee28c1d446d95f08c95c3b6f8d4bde052b876"

@@ -9,6 +9,8 @@ on your computer, AI cleanup can too, and it's a one-time $10 purchase.
 | --- | --- |
 | [`app/`](app/) | The desktop app (Tauri 2: Rust + React). Start with [`app/README.md`](app/README.md). |
 | [`app/src-tauri/crates/talk2me-core/`](app/src-tauri/crates/talk2me-core/) | Talk2Me's dictation logic: app detection, styles, prompts, output guards, snippets, license checks. |
+| [`web/`](web/) | Talk2Me Web: voice and meeting notes in a phone or computer browser, installable. Start with [`web/README.md`](web/README.md). |
+| [`app/src-tauri/crates/talk2me-wasm/`](app/src-tauri/crates/talk2me-wasm/) | `talk2me-core`'s notes logic compiled to WebAssembly for Talk2Me Web. |
 | [`app/src-tauri/crates/talk2me-license/`](app/src-tauri/crates/talk2me-license/) | The tool that creates the signing keypair and issues license keys. |
 | [`docs/RELEASING.md`](docs/RELEASING.md) | Signing, license keys, updater keys and cutting a release. |
 
@@ -43,6 +45,9 @@ they lack:
   synced both ways through a folder in iCloud Drive, Dropbox, Google Drive or OneDrive:
   read and edit notes on a phone or the web, and drop a phone's voice memo in the
   folder's Inbox to have it turned into a note.
+- **Talk2Me Web for phones and any browser**: the same voice notes, meeting notes
+  (share the meeting's tab in Chrome or Edge; no bot) and board minutes, with speech
+  transcribed in the browser. Notes saved into the synced folder become desktop notes.
 - **Lifetime license verified offline**: keys are signed with Ed25519 and checked
   in the app, so a license keeps working with no server to run.
 

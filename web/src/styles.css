@@ -1,0 +1,55 @@
+@import "tailwindcss" source(".");
+/* The desktop app's colours, so both look like one product. */
+@import "../../app/src/styles/theme.css";
+
+@theme inline {
+  --color-text: var(--color-text);
+  --color-background: var(--color-background);
+  --color-logo-primary: var(--color-logo-primary);
+  --color-brand-violet: var(--color-brand-violet);
+  --color-warning: var(--color-warning);
+  --color-error: var(--color-error);
+  --color-wash: var(--color-wash);
+  --color-warning-wash: var(--color-warning-wash);
+  --color-error-wash: var(--color-error-wash);
+  --color-ink-2: var(--color-ink-2);
+  --color-ink-3: var(--color-ink-3);
+  --color-line: var(--color-line);
+  --color-line-strong: var(--color-line-strong);
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  margin: 0;
+}
+
+.prose-note h1,
+.prose-note h2 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 1rem 0 0.25rem;
+}
+.prose-note h3 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 0.75rem 0 0.25rem;
+}
+.prose-note p,
+.prose-note li {
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.prose-note ul {
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+}
+.prose-note ol {
+  list-style: decimal;
+  padding-inline-start: 1.25rem;
+}
