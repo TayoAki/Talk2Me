@@ -157,7 +157,7 @@ pub fn parse_quiz(reply: &str, source: &Source) -> Vec<QuizQuestion> {
     let mut quiz = Vec::new();
     let mut current: Option<(String, Vec<String>, Option<usize>, String)> = None;
     let finish = |item: Option<(String, Vec<String>, Option<usize>, String)>,
-                      quiz: &mut Vec<QuizQuestion>| {
+                  quiz: &mut Vec<QuizQuestion>| {
         let Some((question, choices, answer, why)) = item else {
             return;
         };
