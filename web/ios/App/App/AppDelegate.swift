@@ -16,9 +16,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if ProcessInfo.processInfo.arguments.contains("-marshmemos-quick-voice") {
             QuickAction.open("com.marshmemos.notes.voice")
         }
-        // CI: dictation stops itself after a few seconds, as if Done were tapped.
-        if ProcessInfo.processInfo.arguments.contains("-marshmemos-dictation-test") {
+        // CI opens the app as if from the voice keyboard's Talk button (the
+        // simulator's own link opener hangs), and the dictation stops itself
+        // after a few seconds, as if Stop were tapped.
+        if ProcessInfo.processInfo.arguments.contains("-marshmemos-dictation-test"),
+           let talk = URL(string: "marshmemos://dictate") {
             QuickAction.autoStopMs = 4000
+            _ = self.application(application, open: talk, options: [:])
         }
         return true
     }

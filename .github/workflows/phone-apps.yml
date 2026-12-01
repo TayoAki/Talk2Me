@@ -347,15 +347,15 @@ jobs:
           fi
 
           # The voice keyboard: the app carries it, and its Talk button's link
-          # (marshmemos://dictate) opens the app listening. With the test
-          # argument the dictation stops itself, and the text is left for the
-          # keyboard (the simulator's microphone hears silence, so it's empty).
+          # (marshmemos://dictate, which the test argument hands to the app's
+          # link handler) opens the app listening. The dictation then stops
+          # itself and the text is left for the keyboard (the simulator's
+          # microphone hears silence, so it's empty).
           keyboard_kind=$(/usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$app/PlugIns/Keyboard.appex/Info.plist" || true)
           echo "keyboard extension: $keyboard_kind"
           limit 60 xcrun simctl terminate "$phone" com.marshmemos.notes || true
           dictation="$shots/ios-console-dictation.txt"
           start "$phone" com.marshmemos.notes "$dictation" "Marshmemos ready" -marshmemos-dictation-test
-          limit 60 xcrun simctl openurl "$phone" "marshmemos://dictate" || true
           for i in $(seq 60); do grep -qa "handed to the keyboard" "$dictation" && break; sleep 2; done
           kill "$started" 2>/dev/null || true
           mark "the keyboard's dictation is checked"
