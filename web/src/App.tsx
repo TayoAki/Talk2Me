@@ -113,9 +113,16 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
     }
   };
 
-  const dictate = async (autoStopMs?: number) => {
+  // Tests only: a recording to transcribe in place of what the microphone heard.
+  const testAudio = useRef<Blob | null>(null);
+  const dictate = async (autoStopMs?: number, testRecording?: string) => {
     setError(null);
     setDictated(null);
+    testAudio.current = testRecording
+      ? new Blob([Uint8Array.from(atob(testRecording), (c) => c.charCodeAt(0))], {
+          type: "audio/wav",
+        })
+      : null;
     try {
       setKind("dictation");
       setRecording(await Recording.start(false));
@@ -136,10 +143,10 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
   dictateRef.current = dictate;
   useEffect(
     () =>
-      onQuickAction((action, { autoStopMs }) => {
+      onQuickAction((action, { autoStopMs, testAudio: testRecording }) => {
         if (recordingRef.current) return;
         if (action === "dictate") {
-          void dictateRef.current(autoStopMs);
+          void dictateRef.current(autoStopMs, testRecording);
           return;
         }
         void startRef
@@ -161,7 +168,9 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
     if (kind === "dictation") {
       setDictated("writing");
       try {
-        const text = done.me ? await textOf(done.me) : "";
+        const audio = testAudio.current ?? done.me;
+        testAudio.current = null;
+        const text = audio ? await textOf(audio) : "";
         const via = await handToKeyboard(text);
         console.info(`Marshmemos dictation: ${text}${via ? ` (for the keyboard, by ${via})` : ""}`);
         setDictated({ text });

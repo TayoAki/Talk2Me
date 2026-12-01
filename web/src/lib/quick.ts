@@ -8,13 +8,15 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 
 export type QuickAction = "voice" | "dictate";
 
-/** Tests only: a dictation that stops itself after this long. */
+/** Tests only: a dictation that stops itself after this long, and a recording
+ * (base64) to transcribe in place of what the microphone heard. */
 export interface QuickOptions {
   autoStopMs?: number;
+  testAudio?: string;
 }
 
 interface QuickActionsPlugin {
-  take(): Promise<{ action?: string; autoStopMs?: number }>;
+  take(): Promise<{ action?: string; autoStopMs?: number; testAudio?: string }>;
   finishDictation(options: { text: string }): Promise<{ via: string }>;
   addListener(event: "action", listener: () => void): Promise<{ remove(): Promise<void> }>;
 }
@@ -46,10 +48,10 @@ export function onQuickAction(
   }
   const take = () =>
     void QuickActions.take()
-      .then(({ action, autoStopMs }) => {
+      .then(({ action, autoStopMs, testAudio }) => {
         if (known(action)) {
           console.info(`Marshmemos quick action: ${action}`);
-          run(action, { autoStopMs });
+          run(action, { autoStopMs, testAudio });
         }
       })
       .catch(() => {});

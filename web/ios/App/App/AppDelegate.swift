@@ -24,6 +24,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             // -marshmemos-dictation-ms N sets how long it listens.
             let ms = UserDefaults.standard.integer(forKey: "marshmemos-dictation-ms")
             QuickAction.autoStopMs = ms > 0 ? ms : 4000
+            #if DEBUG
+            // The simulator's microphone hears silence, so the test leaves a
+            // spoken memo here to be transcribed in its place.
+            if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+                QuickAction.testAudio = try? Data(contentsOf: support.appendingPathComponent("dictation-test.wav"))
+            }
+            #endif
             _ = self.application(application, open: talk, options: [:])
         }
         return true
@@ -81,8 +88,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 enum QuickAction {
     static let arrived = Notification.Name("MarshmemosQuickAction")
     private(set) static var pending: String?
-    /// Tests only: how soon a dictation stops on its own.
+    /// Tests only: how soon a dictation stops on its own, and a recording
+    /// to transcribe in place of what the microphone heard.
     static var autoStopMs: Int?
+    static var testAudio: Data?
 
     static func open(_ type: String) {
         DispatchQueue.main.async {
@@ -144,6 +153,10 @@ public class QuickActionsPlugin: CAPPlugin, CAPBridgedPlugin {
             if let action = QuickAction.take() {
                 var result: [String: Any] = ["action": action]
                 if let ms = QuickAction.autoStopMs { result["autoStopMs"] = ms }
+                if let audio = QuickAction.testAudio {
+                    result["testAudio"] = audio.base64EncodedString()
+                    QuickAction.testAudio = nil
+                }
                 call.resolve(result)
             } else {
                 call.resolve()
