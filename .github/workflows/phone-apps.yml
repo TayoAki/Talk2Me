@@ -188,10 +188,19 @@ jobs:
         working-directory: web/ios/App
         run: |
           set -o pipefail
-          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/ios-build" \
-            CODE_SIGNING_ALLOWED=NO build | tail -25
+          # A package cache of its own: a stale entry in the machine's shared one
+          # has stopped Swift Package Manager downloading Capacitor ("already
+          # exists in file system"). Cleared and tried again once if it fails.
+          cache="$RUNNER_TEMP/spm-cache"
+          for attempt in 1 2; do
+            xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+              -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath "$RUNNER_TEMP/ios-build" \
+              -packageCachePath "$cache" \
+              CODE_SIGNING_ALLOWED=NO build | tail -25 && exit 0
+            rm -rf "$cache"
+          done
+          exit 1
 
       - name: Give the simulators a microphone
         run: |
