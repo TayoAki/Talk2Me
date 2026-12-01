@@ -210,7 +210,7 @@ jobs:
           # BlackHole is a virtual audio device: the Mac's default input, so
           # the simulated watch has a microphone to record from.
           brew install --cask blackhole-2ch
-          brew install switchaudio-osx
+          brew install switchaudio-osx espeak-ng
           # Core Audio only sees a newly installed device after a restart.
           sudo killall coreaudiod || true
           sleep 5
@@ -348,19 +348,27 @@ jobs:
 
           # The voice keyboard: the app carries it, and its Talk button's link
           # (marshmemos://dictate, which the test argument hands to the app's
-          # link handler) opens the app listening. The dictation then stops
-          # itself and the text is left for the keyboard (the simulator's
-          # microphone hears silence, so it's empty).
+          # link handler) opens the app listening. A spoken memo is played
+          # into the simulator's microphone (BlackHole, with the Mac's output
+          # sent to it), the dictation stops itself, and the transcript is left
+          # on the pasteboard, where the keyboard reads it in a build that
+          # isn't signed for the App Group.
           keyboard_kind=$(/usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$app/PlugIns/Keyboard.appex/Info.plist" || true)
           echo "keyboard extension: $keyboard_kind"
+          espeak-ng -v en-us -s 150 -w "$RUNNER_TEMP/dictation.wav" "Note to self. Call the roofing company on Tuesday about the leak."
+          SwitchAudioSource -t output -s "BlackHole 2ch" || true
           limit 60 xcrun simctl terminate "$phone" com.marshmemos.notes || true
           dictation="$shots/ios-console-dictation.txt"
-          start "$phone" com.marshmemos.notes "$dictation" "Marshmemos ready" -marshmemos-dictation-test
-          for i in $(seq 60); do grep -qa "handed to the keyboard" "$dictation" && break; sleep 2; done
+          start "$phone" com.marshmemos.notes "$dictation" "dictation: listening" -marshmemos-dictation-test -marshmemos-dictation-ms 15000
+          sleep 1
+          limit 30 afplay "$RUNNER_TEMP/dictation.wav" || true
+          for i in $(seq 120); do grep -qa "handed to the keyboard" "$dictation" && break; sleep 2; done
           kill "$started" 2>/dev/null || true
+          pasted=$(limit 30 xcrun simctl pbpaste "$phone" || true)
           mark "the keyboard's dictation is checked"
           limit 60 xcrun simctl io "$phone" screenshot "$shots/ios-dictation.png" || true
           echo "--- iPhone, dictating for the keyboard ---"; grep -a "Marshmemos" "$dictation"
+          echo "left for the keyboard: $pasted"
 
           limit 60 xcrun simctl shutdown "$phone" || true
           kill "$load" 2>/dev/null || true
@@ -370,6 +378,7 @@ jobs:
           [ "$keyboard_kind" = "com.apple.keyboard-service" ]
           grep -aq "Marshmemos dictation: listening" "$dictation"
           grep -aq "Marshmemos dictation handed to the keyboard" "$dictation"
+          echo "$pasted" | grep -qi "roof"
 
       - name: Keep the screenshots
         if: always()

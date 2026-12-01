@@ -21,7 +21,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // after a few seconds, as if Stop were tapped.
         if ProcessInfo.processInfo.arguments.contains("-marshmemos-dictation-test"),
            let talk = URL(string: "marshmemos://dictate") {
-            QuickAction.autoStopMs = 4000
+            // -marshmemos-dictation-ms N sets how long it listens.
+            let ms = UserDefaults.standard.integer(forKey: "marshmemos-dictation-ms")
+            QuickAction.autoStopMs = ms > 0 ? ms : 4000
             _ = self.application(application, open: talk, options: [:])
         }
         return true
