@@ -216,7 +216,7 @@ jobs:
           SwitchAudioSource -c -t input
 
       - name: Run it on a simulated iPhone and Apple Watch
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           shots="$RUNNER_TEMP/shots"
           mkdir -p "$shots"
@@ -229,6 +229,22 @@ jobs:
           load=$!
           # `limit N cmd` gives up on a command after N seconds.
           limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          # `start device app log pattern [args]` opens the app with its console
+          # going to log, and waits until the log matches pattern. A simulator
+          # still settling after boot sometimes ignores a launch, so it tries
+          # three times. The console reader's process is left in $started.
+          start() {
+            local device=$1 bundle=$2 log=$3 pattern=$4
+            shift 4
+            for attempt in 1 2 3; do
+              xcrun simctl launch --console-pty "$device" "$bundle" "$@" >> "$log" 2>&1 &
+              started=$!
+              for i in $(seq 45); do grep -qaE "$pattern" "$log" && return 0; sleep 2; done
+              mark "$bundle didn't answer in 90 s (try $attempt)"
+              kill "$started" 2>/dev/null || true
+              limit 30 xcrun simctl terminate "$device" "$bundle" || true
+            done
+          }
           # The newest runtime of each platform, and a device type that one
           # of its existing simulators already uses (so it's supported).
           pick() { xcrun simctl list -j | python3 -c "
@@ -255,9 +271,8 @@ jobs:
           xcrun simctl install "$phone" "$app"
           xcrun simctl privacy "$phone" grant microphone com.marshmemos.notes
           console="$shots/ios-console.txt"
-          xcrun simctl launch --console-pty "$phone" com.marshmemos.notes > "$console" 2>&1 &
-          phone_log=$!
-          for i in $(seq 90); do grep -q "Marshmemos ready\|Marshmemos failed" "$console" && break; sleep 2; done
+          start "$phone" com.marshmemos.notes "$console" "Marshmemos (ready|failed)"
+          phone_log=$started
           sleep 3
           limit 60 xcrun simctl io "$phone" screenshot "$shots/ios-launch.png" || true
           mark "the iPhone app started"
@@ -268,9 +283,8 @@ jobs:
           xcrun simctl install "$watch" "$app/Watch/Watch.app"
           xcrun simctl privacy "$watch" grant microphone com.marshmemos.notes.watchkitapp
           watch_console="$shots/watch-console.txt"
-          xcrun simctl launch --console-pty "$watch" com.marshmemos.notes.watchkitapp -marshmemos-selftest > "$watch_console" 2>&1 &
-          watch_log=$!
-          for i in $(seq 60); do grep -q "sending\|couldn't record" "$watch_console" && break; sleep 2; done
+          start "$watch" com.marshmemos.notes.watchkitapp "$watch_console" "sending|couldn't record" -marshmemos-selftest
+          watch_log=$started
           limit 60 xcrun simctl io "$watch" screenshot "$shots/watch.png" || true
           mark "the watch recorded"
           for i in $(seq 60); do grep -qE "voice notes? from the watch" "$console" && break; sleep 2; done
@@ -308,9 +322,8 @@ jobs:
           mark "reopening the app"
           limit 60 xcrun simctl terminate "$phone" com.marshmemos.notes || true
           reopened="$shots/ios-console-reopened.txt"
-          xcrun simctl launch --console-pty "$phone" com.marshmemos.notes > "$reopened" 2>&1 &
-          reopened_log=$!
-          for i in $(seq 60); do grep -qE "voice notes? from the watch" "$reopened" && break; sleep 2; done
+          start "$phone" com.marshmemos.notes "$reopened" "voice notes? from the watch"
+          reopened_log=$started
           sleep 3
           kill "$reopened_log" 2>/dev/null || true
           mark "the reopened app is checked"
