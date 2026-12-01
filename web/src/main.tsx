@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { core } from "./lib/core";
+import { resumeUnfinished } from "./lib/pipeline";
 import { listNotes } from "./lib/store";
 import "./styles.css";
 
@@ -11,6 +12,8 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+void resumeUnfinished();
 
 // Works offline once loaded, and installs to a phone's home screen. The phone
 // apps carry their files with them and need no service worker.

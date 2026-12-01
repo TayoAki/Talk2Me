@@ -5,7 +5,7 @@
 // goes in as a file instead.)
 //   node tests/android.mjs memo.wav [screenshot-dir]
 // with the debug APK installed and adb connected to one device.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const { _android } = createRequire(import.meta.url)("playwright");
@@ -16,8 +16,10 @@ const [device] = await _android.devices();
 console.log(`device: ${device.model()} (${device.serial()})`);
 await device.shell(`pm grant ${app} android.permission.RECORD_AUDIO`);
 await device.shell("logcat -c");
-// Opens the app (again, if it closed) and returns its web page.
-const open = async () => {
+// Opens the app (again, if it closed) and returns its web page. `fresh`
+// restarts it, for when its web view died but the app is still running.
+const open = async (fresh = false) => {
+  if (fresh) await device.shell(`am force-stop ${app}`);
   await device.shell(`am start -n ${app}/.MainActivity`);
   const webview = await device.webView({ pkg: app }, { timeout: 120_000 });
   const page = await webview.page();
@@ -72,20 +74,48 @@ await page.locator('input[type="file"][accept^="audio"]').setInputFiles({
   mimeType: "audio/wav",
   buffer: readFileSync(memo),
 });
-const tab = page.getByRole("button", { name: "Transcript", exact: true });
-await tab.waitFor({ timeout: 60_000 });
-await tab.click();
 // No AI endpoint is set, so the note is done once it's transcribed.
-const done = await page
-  .locator("[data-transcript]")
-  .filter({ hasText: /roof/i })
-  .or(page.getByText(/^Failed:/))
-  .first()
-  .waitFor({ timeout: 900_000 })
-  .then(
-    () => true,
-    () => false,
+const transcribed = async () => {
+  const tab = page.getByRole("button", { name: "Transcript", exact: true });
+  await tab.waitFor({ timeout: 60_000 });
+  await tab.click();
+  return page
+    .locator("[data-transcript]")
+    .filter({ hasText: /roof/i })
+    .or(page.getByText(/^Failed:/))
+    .first()
+    .waitFor({ timeout: 900_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+};
+const alive = () => (page.isClosed() ? false : page.evaluate(() => true).catch(() => false));
+let done = await transcribed();
+// The emulated phone sometimes closes the app while the speech model runs.
+// The app picks the note up again when it reopens, as on a real phone.
+let reopened = 0;
+while (!done && !(await alive()) && reopened < 2) {
+  reopened++;
+  const crash = (await device.shell("logcat -d -b crash")).toString();
+  const kills = (await device.shell("logcat -d"))
+    .toString()
+    .split("\n")
+    .filter((l) =>
+      /lowmemorykiller|am_kill|Killing \d+:|chromium.*(crash|fatal)|renderer.*(gone|crash)/i.test(
+        l,
+      ),
+    )
+    .slice(-20)
+    .join("\n");
+  writeFileSync(`${shots}/android-crash-${reopened}.txt`, `${crash}\n--- kills ---\n${kills}\n`);
+  console.log(
+    `the app closed while transcribing (${reopened}); reopening it\n${kills.slice(-1500)}`,
   );
+  page = await open(true);
+  await page.locator("ul li button").first().click();
+  done = await transcribed();
+}
 const transcript = await page
   .locator("[data-transcript]")
   .innerText()
@@ -106,6 +136,8 @@ const checks = [
   ["the microphone opens and records", recorded],
   ["the phone transcribed the memo itself", /roof/i.test(transcript)],
 ];
+if (reopened)
+  console.log(`note: the app was reopened ${reopened} time(s) before the memo was transcribed`);
 let failed = 0;
 for (const [name, ok] of checks) {
   console.log(`${ok ? "PASS" : "FAIL"}: ${name}`);

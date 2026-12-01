@@ -89,6 +89,21 @@ export async function processNote(id: number, retranscribe = false) {
   }
 }
 
+/**
+ * Picks up notes that were still processing when the app last closed. A phone
+ * often closes an app in the background while a long recording transcribes,
+ * and without this the note would say "Transcribing… 40%" for good. A note
+ * that already has its transcript goes straight to being written up. One at
+ * a time, oldest first.
+ */
+export async function resumeUnfinished() {
+  const unfinished = (await listNotes()).filter((n) => n.status === "processing").reverse();
+  for (const note of unfinished) {
+    await updateNote(note.id, { stage: "Picking up where it stopped…" });
+    await processNote(note.id);
+  }
+}
+
 async function transcribeNote(note: Note): Promise<string> {
   const segments: SegmentIn[] = [];
   // The speech engine is large: load it only when there's something to transcribe.

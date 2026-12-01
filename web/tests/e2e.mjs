@@ -129,6 +129,54 @@ await page.getByText("Roof leak (edited on the desktop)").click();
 const back = await download(page);
 console.log(`opened: ${opened} | again: ${again}\n--- saved back as ${back.name} ---`);
 
+// A note left processing when the app closed (as a phone does to an app in
+// the background) is finished when the app opens again.
+const notesDb = () =>
+  new Promise((resolve, reject) => {
+    const r = indexedDB.open("marshmemos-web");
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+const resumedId = await page.evaluate(async (openDb) => {
+  const db = await eval(openDb)();
+  const all = await new Promise((res) => {
+    const r = db.transaction("notes").objectStore("notes").getAll();
+    r.onsuccess = () => res(r.result);
+  });
+  const note = all.find((n) => n.audio.length > 0);
+  await new Promise((res, rej) => {
+    const tx = db.transaction("notes", "readwrite");
+    tx.objectStore("notes").put({
+      ...note,
+      status: "processing",
+      stage: "Transcribing on this device (40%)…",
+      transcript: "",
+      body: "",
+    });
+    tx.oncomplete = res;
+    tx.onerror = () => rej(tx.error);
+  });
+  db.close();
+  return note.id;
+}, notesDb.toString());
+await page.reload();
+const resumed = await page.evaluate(
+  async ([openDb, id]) => {
+    const db = await eval(openDb)();
+    for (let i = 0; i < 150; i++) {
+      const note = await new Promise((res) => {
+        const r = db.transaction("notes").objectStore("notes").get(id);
+        r.onsuccess = () => res(r.result);
+      });
+      if (note.status !== "processing") return note;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    return { status: "still processing" };
+  },
+  [notesDb.toString(), resumedId],
+);
+console.log(`resumed: ${resumed.status} | ${(resumed.transcript ?? "").slice(0, 80)}`);
+
 await report(browser, [
   [
     `pausing holds the timer (${pausedAt}, ${stillAt}, then ${resumedAt})`,
@@ -143,6 +191,10 @@ await report(browser, [
   ["opening the files again changes nothing", /No new notes/.test(again)],
   ["saved back as the desktop's note", /marshmemos_id: 42/.test(back.markdown)],
   ["saved back under the desktop's file name", /\(42\)\.md$/.test(back.name)],
+  [
+    "a note left processing is finished when the app opens again",
+    resumed.status === "ready" && /roof/i.test(resumed.transcript) && resumed.body.length > 0,
+  ],
   ["transcript mentions the roofing company", /roof/i.test(transcript)],
   ["notes mention Tuesday", /tuesday/i.test(notes)],
   ["checklist items show as boxes", !notes.includes("[ ]")],
