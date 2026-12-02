@@ -1288,6 +1288,13 @@
         "fileHere": "File Here",
         "cancel": "Cancel",
         "failed": "Couldn't file it: {{error}}"
+      },
+      "inbox": {
+        "title_one": "{{count}} file to file",
+        "title_other": "{{count}} files to file",
+        "where": "From your notes folder's Inbox",
+        "leave": "Leave in Inbox",
+        "failed": "Couldn't move it: {{error}}"
       }
     }
   },

@@ -1264,6 +1264,41 @@ async suggestNoteFiling(id: number) : Promise<Result<Note, string>> {
 async listFilingFolders() : Promise<string[]> {
     return await TAURI_INVOKE("list_filing_folders");
 },
+/**
+ * Files dropped in the sync folder's inbox, each with a suggestion of where
+ * it goes.
+ */
+async listInboxFiles() : Promise<Result<InboxFile[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_inbox_files") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Moves an inbox file where `filing` says. Returns where it went, from the
+ * top of the sync folder.
+ */
+async fileInboxFile(name: string, filing: Filing) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("file_inbox_file", { name, filing }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Leaves an inbox file where it is.
+ */
+async leaveInboxFile(name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("leave_inbox_file", { name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async updateNote(id: number, title: string, body: string, tags: string[]) : Promise<Result<Note, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_note", { id, title, body, tags }) };
@@ -1411,6 +1446,7 @@ async changeMeetingTemplateSetting(template: NoteTemplate) : Promise<Result<null
 
 export const events = __makeEvents__<{
 historyUpdatePayload: HistoryUpdatePayload,
+inboxChanged: InboxChanged,
 noteProgress: NoteProgress,
 noteRecordingState: NoteRecordingState,
 notesChanged: NotesChanged,
@@ -1422,6 +1458,7 @@ transcriptionCompleteEvent: TranscriptionCompleteEvent,
 transcriptionJob: TranscriptionJob
 }>({
 historyUpdatePayload: "history-update-payload",
+inboxChanged: "inbox-changed",
 noteProgress: "note-progress",
 noteRecordingState: "note-recording-state",
 notesChanged: "notes-changed",
@@ -1677,6 +1714,30 @@ export type ImplementationChangeResult = { success: boolean;
  * List of binding IDs that were reset to defaults due to incompatibility
  */
 reset_bindings: string[] }
+/**
+ * The files waiting in the sync folder's inbox changed.
+ */
+export type InboxChanged = { files: InboxFile[] }
+/**
+ * A file in the sync folder's inbox waiting to be filed.
+ */
+export type InboxFile = { 
+/**
+ * Its name in the inbox, with the extension.
+ */
+name: string; 
+/**
+ * Bytes.
+ */
+size: number; 
+/**
+ * When it last changed, in milliseconds since the Unix epoch.
+ */
+modified_at: number; 
+/**
+ * Where it might go.
+ */
+filing: Filing }
 export type KeyboardDiagnosticReport = { secure_input_enabled: boolean; culprit_pid: number | null; culprit_name: string | null; 
 /**
  * Counts only — key identity is deliberately never captured.

@@ -1,7 +1,7 @@
 //! Commands for voice notes, meeting notes and their settings.
 
 use crate::notes::{send_webhook, NoteRecordingState, NotesManager};
-use crate::notes_store::{Note, NoteQuery};
+use crate::notes_store::{InboxFile, Note, NoteQuery};
 use crate::settings::{get_settings, write_settings, NoteStyle};
 use marshmemos_core::notes::{NoteKind, NoteTemplate, RewritePreset};
 use marshmemos_core::organize::Filing;
@@ -88,6 +88,31 @@ pub async fn suggest_note_filing(notes: Notes<'_>, id: i64) -> Result<Note, Stri
 #[specta::specta]
 pub fn list_filing_folders(notes: Notes) -> Vec<String> {
     notes.filing_folders()
+}
+
+/// Files dropped in the sync folder's inbox, each with a suggestion of where
+/// it goes.
+#[tauri::command]
+#[specta::specta]
+pub fn list_inbox_files(notes: Notes) -> Result<Vec<InboxFile>, String> {
+    notes.inbox_files().map_err(|e| e.to_string())
+}
+
+/// Moves an inbox file where `filing` says. Returns where it went, from the
+/// top of the sync folder.
+#[tauri::command]
+#[specta::specta]
+pub fn file_inbox_file(notes: Notes, name: String, filing: Filing) -> Result<String, String> {
+    notes
+        .file_inbox_file(&name, &filing)
+        .map_err(|e| e.to_string())
+}
+
+/// Leaves an inbox file where it is.
+#[tauri::command]
+#[specta::specta]
+pub fn leave_inbox_file(notes: Notes, name: String) -> Result<(), String> {
+    notes.leave_inbox_file(&name).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

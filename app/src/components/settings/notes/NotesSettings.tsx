@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useSettings } from "@/hooks/useSettings";
 import { Alert } from "../../ui/Alert";
 import { TrialEndedNotice } from "../license/TrialEndedNotice";
+import { InboxFiles } from "./InboxFiles";
 import { NoteDetail } from "./NoteDetail";
 import { NoteList } from "./NoteList";
 import { NotesOptions } from "./NotesOptions";
@@ -70,16 +71,19 @@ export const NotesSettings: React.FC = () => {
           <NotesOptions />
         </div>
       ) : (
-        <NoteList
-          notes={notes.filter((n) => n.id !== recording?.note_id)}
-          tags={tags}
-          loaded={loaded}
-          progress={progress}
-          filter={filter}
-          onFilterChange={setFilter}
-          onOpen={setOpenId}
-          onOpenSettings={() => setSetup(true)}
-        />
+        <>
+          <InboxFiles />
+          <NoteList
+            notes={notes.filter((n) => n.id !== recording?.note_id)}
+            tags={tags}
+            loaded={loaded}
+            progress={progress}
+            filter={filter}
+            onFilterChange={setFilter}
+            onOpen={setOpenId}
+            onOpenSettings={() => setSetup(true)}
+          />
+        </>
       )}
     </div>
   );

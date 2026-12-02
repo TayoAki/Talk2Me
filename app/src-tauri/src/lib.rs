@@ -9,6 +9,7 @@ mod chinese_script;
 pub mod cli;
 mod clipboard;
 mod commands;
+mod documents;
 pub mod engine_supervisor;
 mod helpers;
 mod input;
@@ -918,6 +919,9 @@ pub fn run(cli_args: CliArgs) {
             commands::notes::dismiss_note_filing,
             commands::notes::suggest_note_filing,
             commands::notes::list_filing_folders,
+            commands::notes::list_inbox_files,
+            commands::notes::file_inbox_file,
+            commands::notes::leave_inbox_file,
             commands::notes::update_note,
             commands::notes::delete_note,
             commands::notes::retry_note,
@@ -945,6 +949,7 @@ pub fn run(cli_args: CliArgs) {
             notes::NoteRecordingState,
             notes::NotesChanged,
             notes::NoteProgress,
+            notes::InboxChanged,
         ]);
 
     #[cfg(debug_assertions)] // <- Only export on non-release builds

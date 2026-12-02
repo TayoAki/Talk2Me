@@ -79,6 +79,11 @@ rustfft = "6.4.0"
 strsim = "0.11.0"
 natural = "0.5.0"
 regex = "1"
+# Reads the text of Word, PowerPoint and Excel files dropped in the sync folder's
+# Inbox, so the organizer knows where they go.
+zip = { version = "4.6", default-features = false, features = ["deflate-flate2"] }
+# And the text of PDFs, whose pages are usually compressed this way.
+flate2 = "1"
 # Text-based language ID (filler-word removal fallback); isolang bridges the
 # ISO 639-1 codes in model metadata to whatlang's 639-3 codes.
 whatlang = "0.16"

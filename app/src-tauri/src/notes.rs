@@ -28,7 +28,7 @@ use tauri_specta::Event;
 use crate::audio_toolkit::{decode_audio_file, read_wav_samples, save_wav_file};
 use crate::managers::transcription::{ChunkControl, Transcription, TranscriptionManager};
 use crate::meeting_capture::{Capture, CaptureWarnings};
-use crate::notes_store::{Note, NoteQuery, NoteStatus, NotesStore};
+use crate::notes_store::{InboxFile, Note, NoteQuery, NoteStatus, NotesStore};
 use crate::settings::get_settings;
 
 /// Most words sent to the model at once; Local AI's context holds about
@@ -53,6 +53,19 @@ const INBOX_IMPORTED: &str = "Imported";
 const INBOX_EXTENSIONS: &[&str] = &[
     "m4a", "mp3", "aac", "wav", "flac", "ogg", "oga", "opus", "webm", "mp4", "mov",
 ];
+/// Files a browser, an Office app or a sync client is still writing.
+const UNFINISHED_EXTENSIONS: &[&str] = &[
+    "partial",
+    "crdownload",
+    "part",
+    "download",
+    "tmp",
+    "icloud",
+    "opdownload",
+];
+/// How many inbox files get a suggestion on each pass, so a folder of
+/// hundreds doesn't hold up the rest of the sync.
+const INBOX_FILES_PER_PASS: usize = 10;
 
 /// Live state of the recording, for the recorder screen and the tray.
 #[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
@@ -79,6 +92,12 @@ pub enum NotesChanged {
     // Boxed: a note is much larger than an id. Serialized the same.
     Saved { note: Box<Note> },
     Deleted { id: i64 },
+}
+
+/// The files waiting in the sync folder's inbox changed.
+#[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct InboxChanged {
+    pub files: Vec<InboxFile>,
 }
 
 /// How far processing a note has got.
@@ -229,6 +248,7 @@ impl NotesManager {
                         }
                     }
                 }
+                self.look_at_inbox_files(&inbox, &mut sizes);
             }
             thread::sleep(SYNC_EVERY);
         }
@@ -279,23 +299,29 @@ impl NotesManager {
             tags: &note.tags,
             text,
         };
+        self.suggest(&item, folders, &format!("note {}", note.id))
+    }
+
+    /// Where `item` might go: the model's suggestion when an AI provider is
+    /// set up, else one from its kind and tags.
+    fn suggest(&self, item: &organize::Item, folders: &[String], what: &str) -> Filing {
         let settings = get_settings(&self.app);
         if crate::smart::ai_configured(&settings) && crate::licensing::pro_available(&self.app) {
-            let prompt = organize::filing_prompt(&item, folders);
+            let prompt = organize::filing_prompt(item, folders);
             match tauri::async_runtime::block_on(crate::smart::complete_with_timeout(
                 &settings,
                 &prompt,
                 FILING_TIMEOUT,
             )) {
                 Ok(reply) => {
-                    if let Some(filing) = organize::parse_filing(&reply, &item, folders) {
+                    if let Some(filing) = organize::parse_filing(&reply, item, folders) {
                         return filing;
                     }
                 }
-                Err(e) => warn!("Couldn't ask where note {} goes: {e}", note.id),
+                Err(e) => warn!("Couldn't ask where {what} goes: {e}"),
             }
         }
-        organize::fallback_filing(&item, folders)
+        organize::fallback_filing(item, folders)
     }
 
     /// Suggests where a finished note goes, when there's a sync folder to
@@ -333,21 +359,7 @@ impl NotesManager {
         let folder = self
             .sync_folder()
             .ok_or_else(|| anyhow!("choose a notes folder in Notes Settings first"))?;
-        let filing = Filing {
-            folders: filing
-                .folders
-                .iter()
-                .map(|f| organize::clean(f))
-                .filter(|f| !f.is_empty())
-                .collect(),
-            name: organize::clean(&filing.name),
-        };
-        if filing.folders.is_empty() || filing.name.is_empty() {
-            return Err(anyhow!("choose a folder and a name"));
-        }
-        if filing.folders.len() > 5 {
-            return Err(anyhow!("keep it to five folders deep"));
-        }
+        let filing = checked(filing)?;
         let note = self.store.get(id)?.ok_or_else(|| anyhow!("no such note"))?;
         let place = filing.path("md");
         self.store.set_place(id, Some(&place))?;
@@ -364,6 +376,121 @@ impl NotesManager {
         self.store.set_filing(id, None)?;
         self.saved(id);
         self.store.get(id)?.ok_or_else(|| anyhow!("note vanished"))
+    }
+
+    // --- Inbox files ------------------------------------------------------------
+
+    /// Suggests where each file dropped in the inbox goes, once it has fully
+    /// arrived, and forgets files that have left the inbox.
+    fn look_at_inbox_files(
+        &self,
+        inbox: &Path,
+        sizes: &mut std::collections::HashMap<PathBuf, u64>,
+    ) {
+        let seen = match self.store.inbox_seen() {
+            Ok(seen) => seen,
+            Err(e) => {
+                warn!("Couldn't read the inbox files: {e}");
+                return;
+            }
+        };
+        let present = inbox_documents(inbox);
+        let mut changed = false;
+        for name in seen.keys() {
+            if !present.iter().any(|d| &d.name == name) {
+                if let Err(e) = self.store.forget_inbox_file(name) {
+                    warn!("Couldn't forget {name}: {e}");
+                }
+                changed = true;
+            }
+        }
+        let mut folders = None;
+        let mut looked = 0;
+        for doc in present {
+            if seen.get(&doc.name) == Some(&(doc.size, doc.modified_at)) {
+                continue;
+            }
+            // Like recordings, a file is looked at once its size has settled.
+            let size = doc.size.max(0) as u64;
+            if size == 0 || sizes.get(&doc.path) != Some(&size) {
+                sizes.insert(doc.path, size);
+                continue;
+            }
+            if looked == INBOX_FILES_PER_PASS {
+                break;
+            }
+            looked += 1;
+            sizes.remove(&doc.path);
+            let folders = folders.get_or_insert_with(|| self.filing_folders());
+            let read = crate::documents::read(&doc.path);
+            let item = organize::Item {
+                kind: read.kind,
+                title: &read.title,
+                created_at: doc.modified_at,
+                tags: &[],
+                text: &read.text,
+            };
+            let filing = self.suggest(&item, folders, &doc.name);
+            let file = InboxFile {
+                name: doc.name,
+                size: doc.size,
+                modified_at: doc.modified_at,
+                filing,
+            };
+            match self.store.put_inbox_file(&file) {
+                Ok(()) => {
+                    info!("Suggested {} for {}", file.filing.path("…"), file.name);
+                    changed = true;
+                }
+                Err(e) => warn!("Couldn't keep the suggestion for {}: {e}", file.name),
+            }
+        }
+        if changed {
+            self.inbox_changed();
+        }
+    }
+
+    fn inbox_changed(&self) {
+        match self.store.inbox_files() {
+            Ok(files) => {
+                let _ = InboxChanged { files }.emit(&self.app);
+            }
+            Err(e) => error!("Couldn't read the inbox files: {e}"),
+        }
+    }
+
+    /// Files in the inbox with a suggestion waiting.
+    pub fn inbox_files(&self) -> Result<Vec<InboxFile>> {
+        self.store.inbox_files()
+    }
+
+    /// Moves an inbox file where `filing` says, never over another file.
+    /// Returns where it went, from the top of the sync folder.
+    pub fn file_inbox_file(&self, name: &str, filing: &Filing) -> Result<String> {
+        let folder = self
+            .sync_folder()
+            .ok_or_else(|| anyhow!("choose a notes folder in Notes Settings first"))?;
+        let filing = checked(filing)?;
+        let from = inside(&folder.join(INBOX), name)
+            .filter(|_| Path::new(name).components().count() == 1)
+            .ok_or_else(|| anyhow!("no such file in the inbox"))?;
+        if !from.is_file() {
+            self.store.forget_inbox_file(name)?;
+            self.inbox_changed();
+            return Err(anyhow!("it's no longer in the inbox"));
+        }
+        let place = move_into_place(&folder, &from, &filing)?;
+        self.store.forget_inbox_file(name)?;
+        self.inbox_changed();
+        Ok(place)
+    }
+
+    /// Leaves an inbox file where it is; it isn't suggested again unless it
+    /// changes.
+    pub fn leave_inbox_file(&self, name: &str) -> Result<()> {
+        self.store.leave_inbox_file(name)?;
+        self.inbox_changed();
+        Ok(())
     }
 
     fn progress(&self, note_id: i64, stage: NoteStage) {
@@ -1050,6 +1177,113 @@ fn inbox_ready_files(
     ready
 }
 
+/// A file at the top of the inbox waiting to be filed.
+struct InboxDocument {
+    path: PathBuf,
+    name: String,
+    size: i64,
+    modified_at: i64,
+}
+
+/// Files at the top of the inbox other than recordings: documents, slides,
+/// sheets, PDFs and photos to file. Hidden files, Office's lock files and
+/// downloads still in progress are skipped.
+fn inbox_documents(inbox: &Path) -> Vec<InboxDocument> {
+    let Ok(entries) = std::fs::read_dir(inbox) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let extension = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or_default()
+            .to_lowercase();
+        let skip = name.starts_with('.')
+            || name.starts_with("~$")
+            || name.eq_ignore_ascii_case("desktop.ini")
+            || name.eq_ignore_ascii_case("thumbs.db")
+            || INBOX_EXTENSIONS.contains(&extension.as_str())
+            || UNFINISHED_EXTENSIONS.contains(&extension.as_str());
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if skip || !meta.is_file() {
+            continue;
+        }
+        let modified_at = meta
+            .modified()
+            .ok()
+            .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_millis() as i64);
+        found.push(InboxDocument {
+            path,
+            name,
+            size: meta.len() as i64,
+            modified_at,
+        });
+    }
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    found
+}
+
+/// `filing` held to the folder rules: names safe on every system, at least
+/// one folder, and five at most.
+fn checked(filing: &Filing) -> Result<Filing> {
+    let filing = Filing {
+        folders: filing
+            .folders
+            .iter()
+            .map(|f| organize::clean(f))
+            .filter(|f| !f.is_empty())
+            .collect(),
+        name: organize::clean(&filing.name),
+    };
+    if filing.folders.is_empty() || filing.name.is_empty() {
+        return Err(anyhow!("choose a folder and a name"));
+    }
+    if filing.folders.len() > 5 {
+        return Err(anyhow!("keep it to five folders deep"));
+    }
+    Ok(filing)
+}
+
+/// Moves `from` into `folder` where `filing` says, keeping its extension. A
+/// file already there is never replaced: the new one gets " (2)" and so on.
+/// Returns where it went, from the top of `folder`.
+fn move_into_place(folder: &Path, from: &Path, filing: &Filing) -> Result<String> {
+    let extension = from
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    for copy in 1..100 {
+        let name = if copy == 1 {
+            filing.name.clone()
+        } else {
+            format!("{} ({copy})", filing.name)
+        };
+        let mut parts = filing.folders.clone();
+        parts.push(if extension.is_empty() {
+            name
+        } else {
+            format!("{name}.{extension}")
+        });
+        let place = parts.join("/");
+        let to = inside(folder, &place).ok_or_else(|| anyhow!("that folder isn't allowed"))?;
+        if to.exists() {
+            continue;
+        }
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::rename(from, &to)?;
+        return Ok(place);
+    }
+    Err(anyhow!("there are already 99 files with that name"))
+}
+
 /// Moves an imported recording out of the inbox, never overwriting.
 fn move_to_imported(inbox: &Path, path: &Path) {
     let done = inbox.join(INBOX_IMPORTED);
@@ -1344,6 +1578,69 @@ mod tests {
     }
 
     #[test]
+    fn inbox_files_are_found_and_filed_without_overwriting() {
+        let folder = temp("inbox-files");
+        let inbox = folder.join(INBOX);
+        std::fs::create_dir_all(inbox.join(INBOX_MEETINGS)).unwrap();
+        for name in [
+            "Roof quote.pdf",
+            "voice memo.m4a",
+            ".DS_Store",
+            "~$Budget.docx",
+            "report.pdf.crdownload",
+            "README",
+        ] {
+            std::fs::write(inbox.join(name), b"x").unwrap();
+        }
+        std::fs::write(inbox.join(INBOX_MEETINGS).join("agenda.docx"), b"x").unwrap();
+        let names: Vec<String> = inbox_documents(&inbox)
+            .into_iter()
+            .map(|d| d.name)
+            .collect();
+        assert_eq!(names, ["README", "Roof quote.pdf"]);
+
+        let filing = Filing {
+            folders: vec!["02 Work".into(), "01 Maple Court HOA".into()],
+            name: "2026 Maple Court HOA roof quote doc".into(),
+        };
+        std::fs::create_dir_all(folder.join("02 Work/01 Maple Court HOA")).unwrap();
+        let taken = "02 Work/01 Maple Court HOA/2026 Maple Court HOA roof quote doc.pdf";
+        std::fs::write(folder.join(taken), b"older").unwrap();
+        let place = move_into_place(&folder, &inbox.join("Roof quote.pdf"), &filing).unwrap();
+        assert_eq!(
+            place,
+            "02 Work/01 Maple Court HOA/2026 Maple Court HOA roof quote doc (2).pdf"
+        );
+        assert_eq!(std::fs::read(folder.join(taken)).unwrap(), b"older");
+        assert!(folder.join(&place).is_file());
+        assert!(!inbox.join("Roof quote.pdf").exists());
+
+        // No extension, a new folder, and nothing outside the sync folder.
+        let place = move_into_place(
+            &folder,
+            &inbox.join("README"),
+            &checked(&Filing {
+                folders: vec!["03 Reference".into(), " 01 Manuals ".into()],
+                name: "Dishwasher manual".into(),
+            })
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(place, "03 Reference/01 Manuals/Dishwasher manual");
+        let escape = Filing {
+            folders: vec!["..".into()],
+            name: "x".into(),
+        };
+        assert!(checked(&escape).is_err() || move_into_place(&folder, &inbox, &escape).is_err());
+        assert!(checked(&Filing {
+            folders: vec!["a".into(); 6],
+            name: "x".into()
+        })
+        .is_err());
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
     fn filed_notes_live_in_their_folder_and_stay_where_moved() {
         let data = temp("filing-data");
         let folder = temp("filing-folder");
@@ -1388,7 +1685,7 @@ mod tests {
         store.set_place(note.id, Some(&place)).unwrap();
         write_synced(&folder, &store.get(note.id).unwrap().unwrap()).unwrap();
         let files: Vec<String> = note_files(&folder).into_iter().map(|(_, r)| r).collect();
-        assert_eq!(files, [place.clone()]);
+        assert_eq!(files, std::slice::from_ref(&place));
 
         // Moved by hand into another folder: it's filed there from now on.
         std::fs::create_dir_all(folder.join("99 Archive")).unwrap();

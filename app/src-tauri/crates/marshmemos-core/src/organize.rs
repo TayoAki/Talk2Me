@@ -430,6 +430,8 @@ fn default_keyword(item: &Item) -> &'static str {
         "voice note" => "notes",
         "slides" => "slides",
         "spreadsheet" => "sheet",
+        // A photo or scan keeps its name; none of the keywords fit it.
+        "image" => "",
         _ if title.contains("invoice") => "invoice",
         _ if title.contains("receipt") => "receipt",
         _ if title.contains("form") => "form",
@@ -562,6 +564,8 @@ mod tests {
         let filing = fallback_filing(&item("pdf", "Gym membership card", &[]), &folders());
         assert_eq!(filing.folders, ["03 Reference"]);
         assert_eq!(filing.name, "2026 Gym membership card doc");
+        let filing = fallback_filing(&item("image", "Roof leak photo", &[]), &folders());
+        assert_eq!(filing.name, "2026 Roof leak photo");
     }
 
     #[test]

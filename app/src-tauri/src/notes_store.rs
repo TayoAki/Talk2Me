@@ -38,6 +38,18 @@ static MIGRATIONS: &[M] = &[
         "ALTER TABLE notes ADD COLUMN place TEXT;
          ALTER TABLE notes ADD COLUMN filing TEXT;",
     ),
+    // Files dropped in the sync folder's inbox: the suggestion for each, and
+    // whether the user chose to leave it there. Known by name, size and
+    // change time, so an edited file gets a fresh look.
+    M::up(
+        "CREATE TABLE IF NOT EXISTS inbox_files (
+        name TEXT PRIMARY KEY,
+        size INTEGER NOT NULL,
+        modified_at INTEGER NOT NULL,
+        filing TEXT,
+        left_alone INTEGER NOT NULL DEFAULT 0
+    );",
+    ),
 ];
 
 const COLUMNS: &str = "id, kind, created_at, duration_ms, title, body, transcript, tags, status, \
@@ -87,6 +99,19 @@ fn parse_kind(s: &str) -> NoteKind {
     } else {
         NoteKind::Voice
     }
+}
+
+/// A file in the sync folder's inbox waiting to be filed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct InboxFile {
+    /// Its name in the inbox, with the extension.
+    pub name: String,
+    /// Bytes.
+    pub size: i64,
+    /// When it last changed, in milliseconds since the Unix epoch.
+    pub modified_at: i64,
+    /// Where it might go.
+    pub filing: Filing,
 }
 
 /// One audio track of a note.
@@ -397,6 +422,79 @@ impl NotesStore {
         Ok(())
     }
 
+    /// Inbox files with a suggestion waiting, newest first.
+    pub fn inbox_files(&self) -> Result<Vec<InboxFile>> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT name, size, modified_at, filing FROM inbox_files \
+             WHERE left_alone = 0 AND filing IS NOT NULL ORDER BY modified_at DESC, name",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, String>(3)?,
+            ))
+        })?;
+        let mut files = Vec::new();
+        for row in rows {
+            let (name, size, modified_at, filing) = row?;
+            if let Ok(filing) = serde_json::from_str(&filing) {
+                files.push(InboxFile {
+                    name,
+                    size,
+                    modified_at,
+                    filing,
+                });
+            }
+        }
+        Ok(files)
+    }
+
+    /// Every inbox file looked at so far, suggested or left alone, by name,
+    /// with the size and change time it had then.
+    pub fn inbox_seen(&self) -> Result<std::collections::HashMap<String, (i64, i64)>> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare("SELECT name, size, modified_at FROM inbox_files")?;
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Keeps the suggestion for an inbox file (and looks at it afresh).
+    pub fn put_inbox_file(&self, file: &InboxFile) -> Result<()> {
+        self.conn()?.execute(
+            "INSERT INTO inbox_files (name, size, modified_at, filing, left_alone) \
+             VALUES (?1, ?2, ?3, ?4, 0) \
+             ON CONFLICT(name) DO UPDATE SET size = ?2, modified_at = ?3, filing = ?4, \
+             left_alone = 0",
+            params![
+                file.name,
+                file.size,
+                file.modified_at,
+                serde_json::to_string(&file.filing)?
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// The user wants the file left in the inbox; it isn't suggested again
+    /// unless it changes.
+    pub fn leave_inbox_file(&self, name: &str) -> Result<()> {
+        self.conn()?.execute(
+            "UPDATE inbox_files SET left_alone = 1, filing = NULL WHERE name = ?1",
+            params![name],
+        )?;
+        Ok(())
+    }
+
+    /// Forgets an inbox file, once it's filed or gone.
+    pub fn forget_inbox_file(&self, name: &str) -> Result<()> {
+        self.conn()?
+            .execute("DELETE FROM inbox_files WHERE name = ?1", params![name])?;
+        Ok(())
+    }
+
     /// The filing suggestion waiting for the user, or none.
     pub fn set_filing(&self, id: i64, filing: Option<&Filing>) -> Result<()> {
         let json = filing.map(serde_json::to_string).transpose()?;
@@ -673,6 +771,45 @@ mod tests {
             .create(NoteKind::Voice, NoteTemplate::Standard, NoteStatus::Ready)
             .unwrap();
         assert_eq!(store.interrupted().unwrap(), vec![a.id, b.id]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn keeps_inbox_suggestions_until_filed_or_left() {
+        let (store, dir) = temp_store();
+        let file = |name: &str, modified_at| InboxFile {
+            name: name.to_string(),
+            size: 10,
+            modified_at,
+            filing: Filing {
+                folders: vec!["03 Reference".into()],
+                name: format!("2026 {name}"),
+            },
+        };
+        store.put_inbox_file(&file("old.pdf", 1)).unwrap();
+        store.put_inbox_file(&file("new.docx", 2)).unwrap();
+        let names = |store: &NotesStore| -> Vec<String> {
+            store
+                .inbox_files()
+                .unwrap()
+                .into_iter()
+                .map(|f| f.name)
+                .collect()
+        };
+        assert_eq!(names(&store), ["new.docx", "old.pdf"]);
+
+        store.leave_inbox_file("old.pdf").unwrap();
+        assert_eq!(names(&store), ["new.docx"]);
+        // Left alone, but still known, so it isn't suggested again.
+        assert_eq!(store.inbox_seen().unwrap().get("old.pdf"), Some(&(10, 1)));
+
+        // Changed, it's suggested again.
+        store.put_inbox_file(&file("old.pdf", 3)).unwrap();
+        assert_eq!(names(&store), ["old.pdf", "new.docx"]);
+
+        store.forget_inbox_file("new.docx").unwrap();
+        assert_eq!(names(&store), ["old.pdf"]);
+        assert!(!store.inbox_seen().unwrap().contains_key("new.docx"));
         let _ = std::fs::remove_dir_all(dir);
     }
 }
