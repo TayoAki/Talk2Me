@@ -371,6 +371,24 @@ jobs:
           echo "left for the keyboard: $pasted"
 
           limit 60 xcrun simctl shutdown "$phone" || true
+
+          # The same build on an iPad (it's a universal app): it starts and its
+          # notes logic loads.
+          read ipad_runtime ipad_type < <(pick iOS iPad)
+          mark "iPad: $ipad_type on $ipad_runtime"
+          ipad=$(xcrun simctl create "Marshmemos iPad" "$ipad_type" "$ipad_runtime")
+          xcrun simctl boot "$ipad"
+          xcrun simctl bootstatus "$ipad" -b
+          xcrun simctl install "$ipad" "$app"
+          ipad_console="$shots/ipad-console.txt"
+          start "$ipad" com.marshmemos.notes "$ipad_console" "Marshmemos (ready|failed)"
+          kill "$started" 2>/dev/null || true
+          sleep 3
+          limit 60 xcrun simctl io "$ipad" screenshot "$shots/ipad-launch.png" || true
+          mark "the iPad app started"
+          echo "--- iPad ---"; grep -a "Marshmemos" "$ipad_console" || tail -40 "$ipad_console"
+          limit 60 xcrun simctl shutdown "$ipad" || true
+
           kill "$load" 2>/dev/null || true
           mark "done"
           grep -aqE "[0-9]+ voice notes? from the watch" "$reopened"
@@ -379,6 +397,7 @@ jobs:
           grep -aq "Marshmemos dictation: listening" "$dictation"
           grep -aq "Marshmemos dictation handed to the keyboard" "$dictation"
           echo "$pasted" | grep -qi "roof"
+          grep -aq "Marshmemos ready on ios: notes logic ok" "$ipad_console"
 
       - name: Keep the screenshots
         if: always()
