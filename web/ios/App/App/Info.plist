@@ -24,6 +24,8 @@
 			<string>mic</string>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Practice records short videos of you, so you can see how you speak and carry yourself. They stay on this iPhone.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Marshmemos records your voice notes and meetings. The recording stays on this iPhone.</string>
     <key>CAPACITOR_DEBUG</key>

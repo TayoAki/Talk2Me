@@ -22,6 +22,8 @@ import { handToKeyboard, onQuickAction } from "./lib/quick";
 import { AUTO, LANGUAGES, languageName, loadLanguage, saveLanguage } from "./lib/language";
 import { listNotes, subscribe, type Note } from "./lib/store";
 import { NoteView } from "./note/NoteView";
+import { Practice } from "./practice";
+import { webHost } from "./practice/webHost";
 import { dayGroup, fmt, primary, secondary, whenInGroup } from "./ui";
 
 const useNotes = () => {
@@ -662,10 +664,39 @@ function Settings({ onClose }: { onClose: () => void }) {
   );
 }
 
+type Section = "notes" | "practice";
+
+/** Notes or Practice, as two segments under the app's name. */
+function SectionSwitch({
+  section,
+  onChange,
+}: {
+  section: Section;
+  onChange: (s: Section) => void;
+}) {
+  return (
+    <div className="flex rounded-md border border-line-strong p-0.5 text-sm" role="tablist">
+      {(["notes", "practice"] as const).map((s) => (
+        <button
+          key={s}
+          type="button"
+          role="tab"
+          aria-selected={section === s}
+          onClick={() => onChange(s)}
+          className={`cursor-pointer rounded px-3 py-1 ${section === s ? "bg-logo-primary/15 font-medium text-text" : "text-ink-3 hover:text-text"}`}
+        >
+          {s === "notes" ? "Notes" : "Practice"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function App() {
   const notes = useNotes();
   const [openId, setOpenId] = useState<number | null>(null);
   const [settings, setSettings] = useState(false);
+  const [section, setSection] = useState<Section>("notes");
   const open = openId === null ? null : (notes.find((n) => n.id === openId) ?? null);
   const onOpen = useCallback((id: number) => {
     setSettings(false);
@@ -675,22 +706,28 @@ export default function App() {
   return (
     <main className="safe-page mx-auto max-w-2xl space-y-6">
       {!open && !settings && (
-        <header className="flex items-center justify-between">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="bg-gradient-to-r from-logo-primary to-brand-violet bg-clip-text text-2xl font-bold text-transparent">
             Marshmemos
           </h1>
-          <button className={secondary} onClick={() => setSettings(true)} aria-label="Settings">
-            <SettingsIcon size={14} /> Settings
-          </button>
+          <div className="flex items-center gap-2">
+            <SectionSwitch section={section} onChange={setSection} />
+            <button className={secondary} onClick={() => setSettings(true)} aria-label="Settings">
+              <SettingsIcon size={14} /> Settings
+            </button>
+          </div>
         </header>
       )}
-      {/* Settings is a screen of its own; the recorder card stays only while recording. */}
+      {/* Settings is a screen of its own; the recorder card stays only while
+          recording, in Practice too, so a recording never stops there. */}
       {settings && !open && <Settings onClose={() => setSettings(false)} />}
-      <Recorder onOpen={onOpen} collapsed={open !== null || settings} />
+      <Recorder onOpen={onOpen} collapsed={open !== null || settings || section === "practice"} />
       {open ? (
         <NoteView note={open} onBack={() => setOpenId(null)} />
+      ) : settings ? null : section === "practice" ? (
+        <Practice host={webHost} />
       ) : (
-        !settings && <NoteList notes={notes} onOpen={onOpen} />
+        <NoteList notes={notes} onOpen={onOpen} />
       )}
     </main>
   );

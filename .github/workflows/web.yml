@@ -110,6 +110,9 @@ jobs:
       - name: Voice note end to end
         run: node tests/e2e.mjs "$RUNNER_TEMP/speech/memo.wav" "$RUNNER_TEMP/shots" "$RUNNER_TEMP/speech/memo-de.wav"
 
+      - name: Practice end to end (fake camera)
+        run: node tests/e2e-practice.mjs "$RUNNER_TEMP/shots"
+
       - name: Meeting notes end to end (shared tab audio, no bot)
         run: xvfb-run -a node tests/e2e-meeting.mjs "$RUNNER_TEMP/speech/me.wav" "$RUNNER_TEMP/speech/others.wav" "$RUNNER_TEMP/shots"
 
