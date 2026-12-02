@@ -14,7 +14,11 @@ export default defineConfig(async () => ({
     alias: {
       "@": resolve(__dirname, "./src"),
       "@/bindings": resolve(__dirname, "./src/bindings.ts"),
+      // Practice's screens are shared with the iPhone app (web/src/practice).
+      "@practice": resolve(__dirname, "../web/src/practice"),
     },
+    // The shared screens import these: always this app's copies.
+    dedupe: ["react", "react-dom", "lucide-react"],
   },
 
   // Multiple entry points: the main app and the overlay
@@ -47,5 +51,7 @@ export default defineConfig(async () => ({
       // 3. tell vite to ignore watching `src-tauri`
       ignored: ["**/src-tauri/**"],
     },
+    // The shared Practice screens live beside this app.
+    fs: { allow: [".", "../web/src/practice"] },
   },
 }));

@@ -5,7 +5,8 @@ import { createContext, useContext, type ReactNode } from "react";
 import type { PracticeRules } from "./rules";
 import type { PracticeStore } from "./store";
 
-export type Platform = "mac" | "iphone" | "web";
+/** "desktop" is the desktop app on Windows or Linux. */
+export type Platform = "mac" | "desktop" | "iphone" | "web";
 
 export interface PracticeHost {
   rules: PracticeRules;

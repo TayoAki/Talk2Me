@@ -7,6 +7,7 @@ import {
   Info,
   KeyRound,
   NotebookPen,
+  Video,
   Palette,
   Sparkles,
   TextQuote,
@@ -26,6 +27,7 @@ import {
   SnippetsSettings,
   LicenseSettings,
   NotesSettings,
+  PracticeSettings,
 } from "./settings";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
@@ -57,6 +59,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.notes",
     icon: NotebookPen,
     component: NotesSettings,
+    enabled: () => true,
+  },
+  practice: {
+    labelKey: "sidebar.practice",
+    icon: Video,
+    component: PracticeSettings,
     enabled: () => true,
   },
   styles: {

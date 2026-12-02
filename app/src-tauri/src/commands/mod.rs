@@ -3,6 +3,7 @@ pub mod history;
 pub mod marshmemos;
 pub mod models;
 pub mod notes;
+pub mod practice;
 pub mod transcription;
 
 use crate::settings::{

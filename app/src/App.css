@@ -1,6 +1,8 @@
 /* Scope class detection to src/: scanning the project root walks Rust build
    output and made the first dev CSS compile take ~16s. */
 @import "tailwindcss" source(".");
+/* Practice's screens, shared with the iPhone app. */
+@source "../../web/src/practice";
 @import "./styles/theme.css";
 
 /* Register the shared color tokens (src/styles/theme.css) as Tailwind

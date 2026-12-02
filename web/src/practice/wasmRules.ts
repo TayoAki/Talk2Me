@@ -7,10 +7,10 @@ import type { PracticeRules } from "./rules";
 export const wasmRules = async (): Promise<PracticeRules> => {
   await core();
   return {
-    lessonStates: (count, progress, today) =>
+    lessonStates: async (count, progress, today) =>
       JSON.parse(wasm.practiceLessonStates(count, JSON.stringify(progress), today)),
-    streak: (activeDays, today) =>
+    streak: async (activeDays, today) =>
       JSON.parse(wasm.practiceStreak(JSON.stringify(activeDays), today)),
-    activityDay: (localMs) => wasm.practiceActivityDay(localMs),
+    activityDay: async (localMs) => wasm.practiceActivityDay(localMs),
   };
 };

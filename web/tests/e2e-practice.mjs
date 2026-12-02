@@ -26,8 +26,19 @@ const start = async ({ dayOffset = 0, context: existing } = {}) => {
   return { browser, context, page };
 };
 
-const state = (page, lesson) =>
-  page.locator(`[data-lesson="${lesson}"]`).getAttribute("data-state");
+/** Whether `lesson` shows `expected` on the path, within a few seconds. */
+const shows = (page, lesson, expected) =>
+  page
+    .locator(`[data-lesson="${lesson}"][data-state="${expected}"]`)
+    .waitFor({ timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+const streakIs = (page, n) =>
+  page
+    .locator(`[data-streak="${n}"]`)
+    .waitFor({ timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
 const videos = (page) =>
   page.evaluate(
     () =>
@@ -57,9 +68,9 @@ const videos = (page) =>
 // Day 1: the baseline.
 const first = await start();
 let { page } = first;
-check("lesson 1 opens first", (await state(page, 1)) === "opens_now");
-check("lesson 2 waits for lesson 1", (await state(page, 2)) === "locked");
-check("no streak yet", (await page.locator("[data-streak]").getAttribute("data-streak")) === "0");
+check("lesson 1 opens first", await shows(page, 1, "opens_now"));
+check("lesson 2 waits for lesson 1", await shows(page, 2, "locked"));
+check("no streak yet", await streakIs(page, 0));
 await page.screenshot({ path: `${shots}/practice-path.png` });
 await page.getByRole("button", { name: "Start" }).click();
 await page.locator("video").waitFor();
@@ -88,9 +99,9 @@ check(
     saved[0].bytes > 10_000,
 );
 await page.getByRole("button", { name: "Back to lessons" }).click();
-check("lesson 1 is done", (await state(page, 1)) === "done");
-check("lesson 2 opens tomorrow", (await state(page, 2)) === "opens_tomorrow");
-check("the streak is 1", (await page.locator("[data-streak]").getAttribute("data-streak")) === "1");
+check("lesson 1 is done", await shows(page, 1, "done"));
+check("lesson 2 opens tomorrow", await shows(page, 2, "opens_tomorrow"));
+check("the streak is 1", await streakIs(page, 1));
 check(
   "Today says lesson 2 opens tomorrow",
   (await page.locator("[data-opens-tomorrow]").count()) === 1,
@@ -99,12 +110,9 @@ check(
 // Day 2: lesson 2 is open, and the streak waits for today.
 const second = await start({ dayOffset: 1, context: first });
 page = second.page;
-check("next day, lesson 2 is open", (await state(page, 2)) === "opens_now");
-check("and lesson 3 still waits", (await state(page, 3)) === "locked");
-check(
-  "the streak holds at 1 until today counts",
-  (await page.locator("[data-streak]").getAttribute("data-streak")) === "1",
-);
+check("next day, lesson 2 is open", await shows(page, 2, "opens_now"));
+check("and lesson 3 still waits", await shows(page, 3, "locked"));
+check("the streak holds at 1 until today counts", await streakIs(page, 1));
 await first.browser.close();
 
 // A take cut short (the app goes to the background) gets one retake.

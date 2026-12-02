@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 /// Where the user is with one lesson.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Progress {
     /// The lesson's number in book order, from 1.
     pub lesson: u32,
@@ -19,6 +20,7 @@ pub struct Progress {
 
 /// What a lesson shows on the path.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum LessonState {
     /// Finished; open for re-runs.

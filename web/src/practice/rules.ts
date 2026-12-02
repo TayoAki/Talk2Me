@@ -3,10 +3,10 @@
 import type { Day, LessonState, Progress, Streak } from "./types";
 
 export interface PracticeRules {
-  lessonStates(count: number, progress: Progress[], today: Day): LessonState[];
-  streak(activeDays: Day[], today: Day): Streak;
+  lessonStates(count: number, progress: Progress[], today: Day): Promise<LessonState[]>;
+  streak(activeDays: Day[], today: Day): Promise<Streak>;
   /** The day an action at `localMs` counts for (3 a.m. grace). */
-  activityDay(localMs: number): Day;
+  activityDay(localMs: number): Promise<Day>;
 }
 
 const DAY_MS = 86_400_000;

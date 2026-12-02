@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>NSCameraUsageDescription</key>
+  <string>Practice records short videos of you, so you can see how you speak and carry yourself. They stay on this Mac.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>Marshmemos uses the microphone to turn what you say into text.</string>
   <key>NSAudioCaptureUsageDescription</key>

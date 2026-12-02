@@ -22,6 +22,7 @@ pub fn activity_day(local_ms: i64) -> Day {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Streak {
     /// Days in the current streak (active days; frozen days hold it).
     pub current: u32,

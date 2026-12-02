@@ -24,7 +24,9 @@ const cameraHelp = (platform: string) =>
     ? "Allow the camera and microphone in Settings > Marshmemos, then come back."
     : platform === "mac"
       ? "Allow the camera and microphone in System Settings > Privacy & Security, then come back."
-      : "Allow the camera and microphone for this site, then try again.";
+      : platform === "desktop"
+        ? "Allow the camera and microphone in your system's privacy settings, then come back."
+        : "Allow the camera and microphone for this site, then try again.";
 
 export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => void }) {
   const host = useHost();
@@ -76,7 +78,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
         name: "lesson_done",
         lesson: lesson.number,
         at: host.now(),
-        day: host.rules.activityDay(localMs(host.now())),
+        day: await host.rules.activityDay(localMs(host.now())),
       });
       setPhase({ name: "sealed", partial });
     },
@@ -110,7 +112,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
       name: "clip_recorded",
       lesson: lesson.number,
       at: host.now(),
-      day: host.rules.activityDay(localMs(host.now())),
+      day: await host.rules.activityDay(localMs(host.now())),
     });
     if (finished || retakeUsed) {
       await finish(!finished);
@@ -137,7 +139,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
       name: "lesson_started",
       lesson: lesson.number,
       at: host.now(),
-      day: host.rules.activityDay(localMs(host.now())),
+      day: await host.rules.activityDay(localMs(host.now())),
     });
     take.current = startTake(live, () => void stop());
     setElapsed(0);

@@ -1277,6 +1277,26 @@ async listInboxFiles() : Promise<Result<InboxFile[], string>> {
 }
 },
 /**
+ * Each lesson's state on the path, given the progress so far and today's
+ * local day.
+ */
+async practiceLessonStates(count: number, progress: Progress[], today: number) : Promise<LessonState[]> {
+    return await TAURI_INVOKE("practice_lesson_states", { count, progress, today });
+},
+/**
+ * The streak from the days with qualifying activity.
+ */
+async practiceStreak(activeDays: number[], today: number) : Promise<Streak> {
+    return await TAURI_INVOKE("practice_streak", { activeDays, today });
+},
+/**
+ * The day an action at `local_ms` (local wall-clock milliseconds) counts
+ * for, with the 3 a.m. grace.
+ */
+async practiceActivityDay(localMs: number) : Promise<number> {
+    return await TAURI_INVOKE("practice_activity_day", { localMs });
+},
+/**
  * Moves an inbox file where `filing` says. Returns where it went, from the
  * top of the sync folder.
  */
@@ -1811,6 +1831,31 @@ export type LanguageStatus =
 /**
  * What a license key says.
  */
+/**
+ * What a lesson shows on the path.
+ */
+export type LessonState = 
+/**
+ * Finished; open for re-runs.
+ */
+{ state: "done"; on: number } | 
+/**
+ * Open since that day.
+ */
+{ state: "open"; since: number } | 
+/**
+ * Opens now: the lesson before it is finished and no lesson has opened
+ * today. The app records today as its `opened_on`.
+ */
+{ state: "opens_now" } | 
+/**
+ * The lesson before it is finished, but a lesson already opened today.
+ */
+{ state: "opens_tomorrow" } | 
+/**
+ * Waits for that lesson to be finished.
+ */
+{ state: "locked"; after: number }
 export type LicensePayload = { 
 /**
  * Payload format version.
@@ -2071,6 +2116,22 @@ export type PostProcessApiFormat =
 "anthropic"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; supports_structured_output?: boolean; api_format?: PostProcessApiFormat }
 /**
+ * Where the user is with one lesson.
+ */
+export type Progress = { 
+/**
+ * The lesson's number in book order, from 1.
+ */
+lesson: number; 
+/**
+ * The day it first opened.
+ */
+opened_on: number | null; 
+/**
+ * The day it was finished (its One Thing note saved).
+ */
+done_on: number | null }
+/**
  * Recording phase events for windows that follow along (onboarding's Try it).
  */
 export type RecordingPhase = 
@@ -2180,6 +2241,27 @@ export type Speaker =
 /**
  * Phase of the streaming overlay card, emitted to drive its UI state.
  */
+export type Streak = { 
+/**
+ * Days in the current streak (active days; frozen days hold it).
+ */
+current: number; 
+/**
+ * The longest streak so far.
+ */
+longest: number; 
+/**
+ * Freezes held now.
+ */
+freezes: number; 
+/**
+ * Missed days a freeze covered, in the current streak.
+ */
+frozen_days: number[]; 
+/**
+ * Whether today already counts.
+ */
+today_done: boolean }
 export type StreamPhase = 
 /**
  * Receiving audio / live text (or waiting for the stream to begin). Rust

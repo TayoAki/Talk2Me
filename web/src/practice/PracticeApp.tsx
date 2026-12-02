@@ -66,18 +66,24 @@ function LessonBrief({ lesson, onBack }: { lesson: Lesson; onBack: () => void })
 export function PracticeApp() {
   const host = useHost();
   const [picture, setPicture] = useState<Picture | null>(null);
-  const [openLesson, setOpenLesson] = useState<number | null>(null);
+  const [openLesson, setOpenLessonState] = useState<number | null>(null);
+  // Coming back from a lesson shows the path only once it's read afresh.
+  const setOpenLesson = (n: number | null) => {
+    setPicture(null);
+    setOpenLessonState(n);
+  };
 
   const refresh = useCallback(async () => {
     const today = localDay(host.now());
     const [progress, events] = await Promise.all([host.store.progress(), host.store.events()]);
-    setPicture({
-      states: host.rules.lessonStates(LESSONS.length, progress, today),
-      streak: host.rules.streak(
+    const [states, streak] = await Promise.all([
+      host.rules.lessonStates(LESSONS.length, progress, today),
+      host.rules.streak(
         events.map((e) => e.day),
         today,
       ),
-    });
+    ]);
+    setPicture({ states, streak });
   }, [host]);
 
   useEffect(() => {
