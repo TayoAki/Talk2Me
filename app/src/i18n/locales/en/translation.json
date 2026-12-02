@@ -1272,6 +1272,22 @@
         "mcp": "Connect an AI Assistant",
         "mcpDescription": "Let Claude, ChatGPT, Cursor or any app that supports MCP read your notes. It's read-only and runs on your computer. Add this to the app's MCP settings:",
         "copyConfig": "Copy Config"
+      },
+      "filing": {
+        "fileIn": "File in {{place}}",
+        "asName": "as {{name}}",
+        "fileIt": "File It",
+        "change": "Change",
+        "notNow": "Not Now",
+        "filedIn": "Filed in {{place}}",
+        "filed": "Filed in {{place}}",
+        "move": "Move",
+        "folder": "Folder",
+        "folderHint": "From the top, with / between folders, such as 02 Work/01 Maple Court HOA",
+        "name": "Name",
+        "fileHere": "File Here",
+        "cancel": "Cancel",
+        "failed": "Couldn't file it: {{error}}"
       }
     }
   },

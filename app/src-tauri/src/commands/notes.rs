@@ -4,6 +4,7 @@ use crate::notes::{send_webhook, NoteRecordingState, NotesManager};
 use crate::notes_store::{Note, NoteQuery};
 use crate::settings::{get_settings, write_settings, NoteStyle};
 use marshmemos_core::notes::{NoteKind, NoteTemplate, RewritePreset};
+use marshmemos_core::organize::Filing;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::PathBuf;
@@ -55,6 +56,38 @@ pub fn get_note(notes: Notes, id: i64) -> Result<Option<Note>, String> {
 #[specta::specta]
 pub fn list_note_tags(notes: Notes) -> Result<Vec<String>, String> {
     notes.store().tags().map_err(|e| e.to_string())
+}
+
+/// Files a note where `filing` says, in the sync folder.
+#[tauri::command]
+#[specta::specta]
+pub fn file_note(notes: Notes, id: i64, filing: Filing) -> Result<Note, String> {
+    notes.file_note(id, &filing).map_err(|e| e.to_string())
+}
+
+/// Drops a note's filing suggestion.
+#[tauri::command]
+#[specta::specta]
+pub fn dismiss_note_filing(notes: Notes, id: i64) -> Result<Note, String> {
+    notes.dismiss_filing(id).map_err(|e| e.to_string())
+}
+
+/// Asks again where a note goes.
+#[tauri::command]
+#[specta::specta]
+pub async fn suggest_note_filing(notes: Notes<'_>, id: i64) -> Result<Note, String> {
+    let manager = Arc::clone(&notes);
+    tauri::async_runtime::spawn_blocking(move || manager.suggest_filing(id))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// The folders in the sync folder, for filing somewhere else.
+#[tauri::command]
+#[specta::specta]
+pub fn list_filing_folders(notes: Notes) -> Vec<String> {
+    notes.filing_folders()
 }
 
 #[tauri::command]
@@ -205,6 +238,8 @@ pub async fn test_notes_webhook(app: AppHandle) -> Result<(), String> {
         error: None,
         unverified_numbers: Vec::new(),
         audio: Vec::new(),
+        place: None,
+        filing: None,
     };
     send_webhook(&url, &sample).await
 }

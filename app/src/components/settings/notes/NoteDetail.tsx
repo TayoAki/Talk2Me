@@ -32,6 +32,7 @@ import { Input } from "../../ui/Input";
 import { Spinner } from "../../ui/Spinner";
 import { Textarea } from "../../ui/Textarea";
 import { copyToClipboard } from "../history/clipboard";
+import { FilingBar } from "./FilingBar";
 import { NoteMarkdown } from "./NoteMarkdown";
 import { useStatusText } from "./NoteList";
 
@@ -276,6 +277,8 @@ export const NoteDetail: React.FC<NoteDetailProps> = ({
           className="w-32"
         />
       </div>
+
+      {note.status === "ready" && <FilingBar note={note} />}
 
       {status && (
         <Alert variant={note.status === "failed" ? "error" : "info"}>

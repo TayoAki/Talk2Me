@@ -6,6 +6,7 @@
 use anyhow::{anyhow, Result};
 use marshmemos_core::mcp::{NoteFilter, NoteSource};
 use marshmemos_core::notes::{NoteExport, NoteKind, NoteTemplate, Speaker, WebNote};
+use marshmemos_core::organize::Filing;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use rusqlite_migration::{Migrations, M};
 use serde::{Deserialize, Serialize};
@@ -31,10 +32,16 @@ static MIGRATIONS: &[M] = &[
     CREATE INDEX IF NOT EXISTS notes_created ON notes (created_at DESC);",
     ),
     M::up("ALTER TABLE notes ADD COLUMN template TEXT NOT NULL DEFAULT 'standard';"),
+    // Filing in the sync folder: where the note's file is (once filed) and
+    // the suggestion waiting to be accepted.
+    M::up(
+        "ALTER TABLE notes ADD COLUMN place TEXT;
+         ALTER TABLE notes ADD COLUMN filing TEXT;",
+    ),
 ];
 
 const COLUMNS: &str = "id, kind, created_at, duration_ms, title, body, transcript, tags, status, \
-     error, warnings, folder, template";
+     error, warnings, folder, template, place, filing";
 
 /// Where a note is in its life.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -110,6 +117,11 @@ pub struct Note {
     /// the user can check them.
     pub unverified_numbers: Vec<String>,
     pub audio: Vec<NoteAudio>,
+    /// Where the note's file is in the sync folder once it's been filed, such
+    /// as `02 Work/01 Maple Court HOA/2026-12-01 ... minutes.md`.
+    pub place: Option<String>,
+    /// Where Marshmemos suggests filing it, waiting for the user.
+    pub filing: Option<Filing>,
 }
 
 impl Note {
@@ -232,6 +244,10 @@ impl NotesStore {
             error: row.get(9)?,
             unverified_numbers: json_list(&row.get::<_, String>(10)?),
             audio,
+            place: row.get(13)?,
+            filing: row
+                .get::<_, Option<String>>(14)?
+                .and_then(|f| serde_json::from_str(&f).ok()),
         })
     }
 
@@ -368,6 +384,25 @@ impl NotesStore {
         self.conn()?.execute(
             "UPDATE notes SET transcript = ?2 WHERE id = ?1",
             params![id, transcript],
+        )?;
+        Ok(())
+    }
+
+    /// Where the note's file is in the sync folder, once filed.
+    pub fn set_place(&self, id: i64, place: Option<&str>) -> Result<()> {
+        self.conn()?.execute(
+            "UPDATE notes SET place = ?2 WHERE id = ?1",
+            params![id, place],
+        )?;
+        Ok(())
+    }
+
+    /// The filing suggestion waiting for the user, or none.
+    pub fn set_filing(&self, id: i64, filing: Option<&Filing>) -> Result<()> {
+        let json = filing.map(serde_json::to_string).transpose()?;
+        self.conn()?.execute(
+            "UPDATE notes SET filing = ?2 WHERE id = ?1",
+            params![id, json],
         )?;
         Ok(())
     }

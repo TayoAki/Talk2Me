@@ -11,6 +11,7 @@ use log::{error, info, warn};
 use marshmemos_core::notes::{
     self, NoteKind, NoteTemplate, RewritePreset, Segment, SpanOptions, Speaker, SAMPLE_RATE,
 };
+use marshmemos_core::organize::{self, Filing};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::cell::Cell;
@@ -36,6 +37,7 @@ const WORDS_PER_PART: usize = 1_400;
 /// Deadline for one writing step. A long part on a laptop CPU is slow.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(300);
 const REWRITE_TIMEOUT: Duration = Duration::from_secs(180);
+const FILING_TIMEOUT: Duration = Duration::from_secs(60);
 /// How often the recorder's meters update.
 const LEVELS_EVERY: Duration = Duration::from_millis(250);
 const DICTATION_POLL: Duration = Duration::from_millis(200);
@@ -74,7 +76,8 @@ pub struct NoteRecordingState {
 #[derive(Clone, Debug, Serialize, Deserialize, Type, tauri_specta::Event)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum NotesChanged {
-    Saved { note: Note },
+    // Boxed: a note is much larger than an id. Serialized the same.
+    Saved { note: Box<Note> },
     Deleted { id: i64 },
 }
 
@@ -156,7 +159,10 @@ impl NotesManager {
                 if note.status == NoteStatus::Ready {
                     self.sync_note(&note);
                 }
-                let _ = NotesChanged::Saved { note }.emit(&self.app);
+                let _ = NotesChanged::Saved {
+                    note: Box::new(note),
+                }
+                .emit(&self.app);
             }
             Ok(None) => {}
             Err(e) => error!("Couldn't read note {id}: {e}"),
@@ -245,6 +251,121 @@ impl NotesManager {
         Ok(written)
     }
 
+    // --- Filing -----------------------------------------------------------------
+
+    /// The folders in the sync folder, as paths from the top, for suggestions
+    /// and for choosing another place.
+    pub fn filing_folders(&self) -> Vec<String> {
+        self.sync_folder()
+            .map(|folder| folder_tree(&folder))
+            .unwrap_or_default()
+    }
+
+    /// Where `note` might go: the model's suggestion when an AI provider is
+    /// set up, else one from its kind and tags.
+    fn suggestion(&self, note: &Note, folders: &[String]) -> Filing {
+        let text = if note.body.trim().is_empty() {
+            &note.transcript
+        } else {
+            &note.body
+        };
+        let item = organize::Item {
+            kind: match note.kind {
+                NoteKind::Meeting => "meeting",
+                NoteKind::Voice => "voice note",
+            },
+            title: &note.title,
+            created_at: note.created_at,
+            tags: &note.tags,
+            text,
+        };
+        let settings = get_settings(&self.app);
+        if crate::smart::ai_configured(&settings) && crate::licensing::pro_available(&self.app) {
+            let prompt = organize::filing_prompt(&item, folders);
+            match tauri::async_runtime::block_on(crate::smart::complete_with_timeout(
+                &settings,
+                &prompt,
+                FILING_TIMEOUT,
+            )) {
+                Ok(reply) => {
+                    if let Some(filing) = organize::parse_filing(&reply, &item, folders) {
+                        return filing;
+                    }
+                }
+                Err(e) => warn!("Couldn't ask where note {} goes: {e}", note.id),
+            }
+        }
+        organize::fallback_filing(&item, folders)
+    }
+
+    /// Suggests where a finished note goes, when there's a sync folder to
+    /// file it in and it hasn't been filed yet.
+    fn offer_filing(&self, id: i64) {
+        if self.sync_folder().is_none() {
+            return;
+        }
+        let Ok(Some(note)) = self.store.get(id) else {
+            return;
+        };
+        if note.place.is_some() || note.status != NoteStatus::Ready {
+            return;
+        }
+        let filing = self.suggestion(&note, &self.filing_folders());
+        if let Err(e) = self.store.set_filing(id, Some(&filing)) {
+            warn!("Couldn't keep the filing suggestion for note {id}: {e}");
+        }
+    }
+
+    /// A fresh suggestion for a note, on request.
+    pub fn suggest_filing(&self, id: i64) -> Result<Note> {
+        self.sync_folder()
+            .ok_or_else(|| anyhow!("choose a notes folder in Notes Settings first"))?;
+        let note = self.store.get(id)?.ok_or_else(|| anyhow!("no such note"))?;
+        let filing = self.suggestion(&note, &self.filing_folders());
+        self.store.set_filing(id, Some(&filing))?;
+        self.saved(id);
+        self.store.get(id)?.ok_or_else(|| anyhow!("note vanished"))
+    }
+
+    /// Files a note where `filing` says (the suggestion, or the user's change
+    /// to it): its file moves into that folder under that name.
+    pub fn file_note(&self, id: i64, filing: &Filing) -> Result<Note> {
+        let folder = self
+            .sync_folder()
+            .ok_or_else(|| anyhow!("choose a notes folder in Notes Settings first"))?;
+        let filing = Filing {
+            folders: filing
+                .folders
+                .iter()
+                .map(|f| organize::clean(f))
+                .filter(|f| !f.is_empty())
+                .collect(),
+            name: organize::clean(&filing.name),
+        };
+        if filing.folders.is_empty() || filing.name.is_empty() {
+            return Err(anyhow!("choose a folder and a name"));
+        }
+        if filing.folders.len() > 5 {
+            return Err(anyhow!("keep it to five folders deep"));
+        }
+        let note = self.store.get(id)?.ok_or_else(|| anyhow!("no such note"))?;
+        let place = filing.path("md");
+        self.store.set_place(id, Some(&place))?;
+        self.store.set_filing(id, None)?;
+        if let Some(old) = note.place.filter(|old| *old != place) {
+            remove_placed(&folder, &old);
+        }
+        self.saved(id);
+        self.store.get(id)?.ok_or_else(|| anyhow!("note vanished"))
+    }
+
+    /// Drops the suggestion; the note's file stays where it is.
+    pub fn dismiss_filing(&self, id: i64) -> Result<Note> {
+        self.store.set_filing(id, None)?;
+        self.saved(id);
+        self.store.get(id)?.ok_or_else(|| anyhow!("note vanished"))
+    }
+
     fn progress(&self, note_id: i64, stage: NoteStage) {
         let _ = NoteProgress { note_id, stage }.emit(&self.app);
     }
@@ -291,7 +412,10 @@ impl NotesManager {
             warnings,
         });
         drop(recording);
-        let _ = NotesChanged::Saved { note }.emit(&self.app);
+        let _ = NotesChanged::Saved {
+            note: Box::new(note),
+        }
+        .emit(&self.app);
         crate::tray::update_tray_menu(&self.app);
 
         let ticker = Arc::clone(self);
@@ -575,6 +699,7 @@ impl NotesManager {
                 }
             }
         }
+        self.offer_filing(id);
         Ok(())
     }
 
@@ -767,8 +892,12 @@ impl NotesManager {
             return self.cancel_recording();
         }
         lock(&self.queue).waiting.retain(|&q| q != id);
+        let place = self.store.get(id)?.and_then(|n| n.place);
         self.store.delete(id)?;
         self.unsync_note(id);
+        if let (Some(folder), Some(place)) = (self.sync_folder(), place) {
+            remove_placed(&folder, &place);
+        }
         let _ = NotesChanged::Deleted { id }.emit(&self.app);
         Ok(())
     }
@@ -794,15 +923,8 @@ impl NotesManager {
 /// notes they came from, and returns the ids that changed. Files of deleted
 /// or unfinished notes are left alone.
 fn apply_folder_edits(store: &NotesStore, folder: &Path) -> Vec<i64> {
-    let Ok(entries) = std::fs::read_dir(folder) else {
-        return Vec::new();
-    };
     let mut changed = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("md") {
-            continue;
-        }
+    for (path, relative) in note_files(folder) {
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };
@@ -814,6 +936,14 @@ fn apply_folder_edits(store: &NotesStore, folder: &Path) -> Vec<i64> {
         };
         if note.status != NoteStatus::Ready {
             continue;
+        }
+        // A note file moved into a folder (by the user, in their file
+        // manager) is filed there from now on.
+        if relative.contains('/') && note.place.as_deref() != Some(relative.as_str()) {
+            match store.set_place(edit.id, Some(&relative)) {
+                Ok(()) => changed.push(edit.id),
+                Err(e) => warn!("Couldn't record where {} went: {e}", path.display()),
+            }
         }
         let title = if edit.title.trim().is_empty() {
             note.title.clone()
@@ -945,6 +1075,21 @@ fn move_to_imported(inbox: &Path, path: &Path) {
 /// the same note under another title.
 fn write_synced(folder: &Path, note: &Note) -> Result<()> {
     let export = note.export();
+    if let Some(path) = note.place.as_deref().and_then(|p| inside(folder, p)) {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let partial = path.with_file_name(format!(".{name}.partial"));
+        std::fs::write(&partial, notes::to_synced_markdown(&export))?;
+        std::fs::rename(&partial, &path)?;
+        // Its file from before it was filed, at the top of the folder.
+        remove_synced(folder, note.id, None);
+        return Ok(());
+    }
     let name = notes::sync_file_name(&export);
     let path = folder.join(&name);
     let partial = folder.join(format!(".{name}.partial"));
@@ -967,6 +1112,91 @@ fn remove_synced(folder: &Path, id: i64, keep: Option<&str>) {
             }
         }
     }
+}
+
+/// `relative` inside `folder`, or None if it would lead out of it.
+fn inside(folder: &Path, relative: &str) -> Option<PathBuf> {
+    let path = Path::new(relative);
+    let plain = path
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_)));
+    (plain && !relative.is_empty()).then(|| folder.join(path))
+}
+
+/// Removes a filed note's file at `place`.
+fn remove_placed(folder: &Path, place: &str) {
+    if let Some(path) = inside(folder, place).filter(|p| p.is_file()) {
+        if let Err(e) = std::fs::remove_file(&path) {
+            warn!("Couldn't remove {}: {e}", path.display());
+        }
+    }
+}
+
+/// Folders the walk through the sync folder skips: the inbox, and hidden ones.
+fn skipped(name: &str, at_top: bool) -> bool {
+    name.starts_with('.') || (at_top && name == INBOX)
+}
+
+/// The folders inside `folder`, as paths from it (`02 Work/01 Maple Court
+/// HOA`), three levels deep.
+fn folder_tree(folder: &Path) -> Vec<String> {
+    fn walk(dir: &Path, prefix: &str, depth: usize, out: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        let mut names: Vec<String> = entries
+            .flatten()
+            .filter(|e| e.path().is_dir())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| !skipped(n, prefix.is_empty()))
+            .collect();
+        names.sort();
+        for name in names {
+            let path = if prefix.is_empty() {
+                name.clone()
+            } else {
+                format!("{prefix}/{name}")
+            };
+            out.push(path.clone());
+            if depth > 1 {
+                walk(&dir.join(&name), &path, depth - 1, out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(folder, "", 3, &mut out);
+    out
+}
+
+/// Every Markdown file in `folder` and the folders inside it (six levels at
+/// most), with its path from `folder`.
+fn note_files(folder: &Path) -> Vec<(PathBuf, String)> {
+    fn walk(dir: &Path, prefix: &str, depth: usize, out: &mut Vec<(PathBuf, String)>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = entry.path();
+            let relative = if prefix.is_empty() {
+                name.clone()
+            } else {
+                format!("{prefix}/{name}")
+            };
+            if path.is_dir() {
+                if depth > 1 && !skipped(&name, prefix.is_empty()) {
+                    walk(&path, &relative, depth - 1, out);
+                }
+            } else if path.extension().and_then(|e| e.to_str()) == Some("md")
+                && !name.starts_with('.')
+            {
+                out.push((path, relative));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(folder, "", 7, &mut out);
+    out
 }
 
 /// Packs `parts` into groups of at most `max_words` (a part longer than that
@@ -1081,6 +1311,8 @@ mod tests {
             error: None,
             unverified_numbers: Vec::new(),
             audio: Vec::new(),
+            place: None,
+            filing: None,
         };
         write_synced(&dir, &note).unwrap();
         note.title = "Renamed".into();
@@ -1109,6 +1341,73 @@ mod tests {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn filed_notes_live_in_their_folder_and_stay_where_moved() {
+        let data = temp("filing-data");
+        let folder = temp("filing-folder");
+        std::fs::create_dir_all(folder.join(INBOX).join("Meetings")).unwrap();
+        std::fs::create_dir_all(folder.join("02 Work/01 Maple Court HOA")).unwrap();
+        std::fs::create_dir_all(folder.join(".hidden")).unwrap();
+        let store = NotesStore::open(&data).unwrap();
+        let (note, _) = store
+            .create(
+                NoteKind::Meeting,
+                NoteTemplate::Standard,
+                NoteStatus::Processing,
+            )
+            .unwrap();
+        store
+            .set_transcript(note.id, "[00:00] Others: approved")
+            .unwrap();
+        store
+            .finish(note.id, "Board meeting", "## Decisions\n- Approved", &[])
+            .unwrap();
+        // Before it's filed: one file at the top, as before.
+        write_synced(&folder, &store.get(note.id).unwrap().unwrap()).unwrap();
+        assert_eq!(note_files(&folder).len(), 1);
+
+        // The folders a suggestion can use, without the inbox or hidden ones.
+        assert_eq!(
+            folder_tree(&folder),
+            ["02 Work", "02 Work/01 Maple Court HOA"]
+        );
+
+        // Filed: the file moves into the folder under its new name.
+        let suggestion = organize::Filing {
+            folders: vec!["02 Work".into(), "01 Maple Court HOA".into()],
+            name: "2026-12-01 Maple Court HOA board meeting minutes".into(),
+        };
+        store.set_filing(note.id, Some(&suggestion)).unwrap();
+        assert_eq!(
+            store.get(note.id).unwrap().unwrap().filing,
+            Some(suggestion.clone())
+        );
+        let place = suggestion.path("md");
+        store.set_place(note.id, Some(&place)).unwrap();
+        write_synced(&folder, &store.get(note.id).unwrap().unwrap()).unwrap();
+        let files: Vec<String> = note_files(&folder).into_iter().map(|(_, r)| r).collect();
+        assert_eq!(files, [place.clone()]);
+
+        // Moved by hand into another folder: it's filed there from now on.
+        std::fs::create_dir_all(folder.join("99 Archive")).unwrap();
+        let moved = "99 Archive/2026-12-01 Maple Court HOA board meeting minutes.md";
+        std::fs::rename(folder.join(&place), folder.join(moved)).unwrap();
+        assert_eq!(apply_folder_edits(&store, &folder), [note.id]);
+        assert_eq!(
+            store.get(note.id).unwrap().unwrap().place.as_deref(),
+            Some(moved)
+        );
+        assert!(apply_folder_edits(&store, &folder).is_empty());
+
+        // Nothing leads out of the folder.
+        assert!(inside(&folder, "../elsewhere.md").is_none());
+        assert!(inside(&folder, "/etc/passwd").is_none());
+        remove_placed(&folder, moved);
+        assert!(note_files(&folder).is_empty());
+        let _ = std::fs::remove_dir_all(&data);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]

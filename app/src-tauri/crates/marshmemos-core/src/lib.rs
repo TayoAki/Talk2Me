@@ -13,12 +13,15 @@
 //! - [`mcp`]: the read-only MCP server that lets AI assistants read notes.
 //! - [`study`]: study cards, quizzes and questions about a note, grounded in
 //!   what was said.
+//! - [`organize`]: filing notes and files into numbered folders with dated,
+//!   keyworded names.
 
 pub mod context;
 pub mod guard;
 pub mod license;
 pub mod mcp;
 pub mod notes;
+pub mod organize;
 pub mod prompt;
 pub mod replacements;
 pub mod snippets;

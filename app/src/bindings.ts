@@ -1225,6 +1225,45 @@ async listNoteTags() : Promise<Result<string[], string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Files a note where `filing` says, in the sync folder.
+ */
+async fileNote(id: number, filing: Filing) : Promise<Result<Note, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("file_note", { id, filing }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Drops a note's filing suggestion.
+ */
+async dismissNoteFiling(id: number) : Promise<Result<Note, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("dismiss_note_filing", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Asks again where a note goes.
+ */
+async suggestNoteFiling(id: number) : Promise<Result<Note, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("suggest_note_filing", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The folders in the sync folder, for filing somewhere else.
+ */
+async listFilingFolders() : Promise<string[]> {
+    return await TAURI_INVOKE("list_filing_folders");
+},
 async updateNote(id: number, title: string, body: string, tags: string[]) : Promise<Result<Note, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_note", { id, title, body, tags }) };
@@ -1777,6 +1816,19 @@ sha256: string | null } } |
  */
 "Local"
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_15"
+/**
+ * Where something goes and what it's called.
+ */
+export type Filing = { 
+/**
+ * Folders from the top, each numbered: `["02 Work", "01 Maple Court HOA"]`.
+ */
+folders: string[]; 
+/**
+ * The name without its extension:
+ * `2026-12-01 Maple Court HOA board meeting minutes`.
+ */
+name: string }
 export type Note = { id: number; kind: NoteKind; 
 /**
  * How the note is written up: notes, or board minutes.
@@ -1794,7 +1846,16 @@ body: string; transcript: string; tags: string[]; status: NoteStatus; error: str
  * Numbers in the written notes that never appear in the transcript, so
  * the user can check them.
  */
-unverified_numbers: string[]; audio: NoteAudio[] }
+unverified_numbers: string[]; audio: NoteAudio[]; 
+/**
+ * Where the note's file is in the sync folder once it's been filed, such
+ * as `02 Work/01 Maple Court HOA/2026-12-01 ... minutes.md`.
+ */
+place: string | null; 
+/**
+ * Where Marshmemos suggests filing it, waiting for the user.
+ */
+filing: Filing | null }
 /**
  * One audio track of a note.
  */
