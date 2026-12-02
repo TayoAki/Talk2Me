@@ -1,4 +1,6 @@
 import React from "react";
+import { save } from "@tauri-apps/plugin-dialog";
+import { writeFile } from "@tauri-apps/plugin-fs";
 import { type } from "@tauri-apps/plugin-os";
 import { commands } from "@/bindings";
 import { Practice, type PracticeHost } from "@practice/index";
@@ -31,6 +33,31 @@ const desktopHost = async (): Promise<PracticeHost> => ({
   store: indexedDbStore(),
   platform: type() === "macos" ? "mac" : "desktop",
   now: () => Date.now(),
+  // The reminder is shown by the app itself (see practice_reminder.rs), so
+  // it shows from login; the system asks about notifications the first time.
+  reminders: {
+    permission: async () => "granted",
+    request: async () => true,
+    plan: (time, doneDay, text) =>
+      commands.practicePlanReminder({ time, done_day: doneDay, ...text }),
+  },
+  saveFile: async (name, blob) => {
+    const path = await save({ defaultPath: name });
+    if (!path) return "cancelled";
+    await writeFile(path, blob.stream());
+    return "saved";
+  },
+  launchAtLogin: {
+    get: async () => {
+      const settings = await commands.getAppSettings();
+      return (
+        settings.status === "ok" && (settings.data.autostart_enabled ?? false)
+      );
+    },
+    set: async (on) => {
+      await commands.changeAutostartSetting(on);
+    },
+  },
 });
 
 export const PracticeSettings: React.FC = () => (

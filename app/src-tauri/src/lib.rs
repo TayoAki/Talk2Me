@@ -27,6 +27,7 @@ mod notices;
 mod overlay;
 mod paste_tx;
 pub mod portable;
+mod practice_reminder;
 #[cfg(target_os = "linux")]
 mod primary_selection;
 mod secure_input;
@@ -427,6 +428,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // Apply the autostart preference (SMAppService login item on macOS 13+,
     // tauri-plugin-autostart elsewhere)
     autostart::apply_autostart(app_handle, settings.autostart_enabled);
+
+    // Practice's daily reminder, from login on.
+    practice_reminder::start(app_handle);
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
@@ -925,6 +929,7 @@ pub fn run(cli_args: CliArgs) {
             commands::practice::practice_activity_day,
             commands::practice::practice_mission_status,
             commands::practice::practice_pace,
+            practice_reminder::practice_plan_reminder,
             commands::notes::file_inbox_file,
             commands::notes::leave_inbox_file,
             commands::notes::update_note,
@@ -1062,6 +1067,7 @@ pub fn run(cli_args: CliArgs) {
     #[allow(unused_mut)]
     let mut app = builder
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_os::init())

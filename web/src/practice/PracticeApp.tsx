@@ -1,71 +1,63 @@
-// Practice: today's next step and the streak, then every lesson in book
-// order with what unlocks it. Shared by the iPhone app and the Mac app.
+// Practice: onboarding on first open, then Today (the next lesson, the
+// streak, missions), the video library, progress, sparks and settings.
+// Shared by the iPhone app and the Mac app.
 import { useCallback, useEffect, useState } from "react";
-import { Check, Clock, Lock, Play } from "lucide-react";
+import { BarChart3, CalendarCheck, Library as LibraryIcon, Settings, Sparkles } from "lucide-react";
 import { Baseline } from "./Baseline";
 import { LessonFlow } from "./LessonFlow";
 import { useHost } from "./host";
-import { LESSONS, TRACKS, lessonOf } from "./lessons";
-import { localDay } from "./rules";
-import type { LessonState, Streak } from "./types";
-import { primary } from "./ui";
+import { lessonOf } from "./lessons";
+import { Library } from "./Library";
+import { Onboarding } from "./Onboarding";
+import { planReminder, readPicture, type Picture } from "./picture";
+import { ProgressView } from "./ProgressView";
+import { SettingsView } from "./SettingsView";
+import { Sparks } from "./Sparks";
+import { Today } from "./Today";
+import type { PracticeSettings } from "./types";
 
-interface Picture {
-  states: LessonState[];
-  streak: Streak;
-}
+type Tab = "today" | "library" | "progress" | "sparks" | "settings";
 
-const available = (s: LessonState) =>
-  s.state === "done" || s.state === "open" || s.state === "opens_now";
-
-function stateLabel(s: LessonState) {
-  switch (s.state) {
-    case "done":
-      return "Done";
-    case "open":
-      return "In progress";
-    case "opens_now":
-      return "Open";
-    case "opens_tomorrow":
-      return "Opens tomorrow";
-    case "locked":
-      return `Unlocks after lesson ${s.after}`;
-  }
-}
-
-function StateIcon({ s }: { s: LessonState }) {
-  if (s.state === "done") return <Check size={14} className="text-logo-primary" />;
-  if (s.state === "locked") return <Lock size={14} className="text-ink-3" />;
-  if (s.state === "opens_tomorrow") return <Clock size={14} className="text-ink-3" />;
-  return <Play size={14} className="text-logo-primary" />;
-}
+const TABS: { tab: Tab; label: string; icon: typeof Settings }[] = [
+  { tab: "today", label: "Today", icon: CalendarCheck },
+  { tab: "library", label: "Library", icon: LibraryIcon },
+  { tab: "progress", label: "Progress", icon: BarChart3 },
+  { tab: "sparks", label: "Sparks", icon: Sparkles },
+  { tab: "settings", label: "Settings", icon: Settings },
+];
 
 export function PracticeApp() {
   const host = useHost();
   const [picture, setPicture] = useState<Picture | null>(null);
+  const [tab, setTab] = useState<Tab>("today");
+  const [composeSpark, setComposeSpark] = useState(false);
   const [openLesson, setOpenLessonState] = useState<number | null>(null);
-  // Coming back from a lesson shows the path only once it's read afresh.
+  // Coming back from a lesson shows Today only once it's read afresh.
   const setOpenLesson = (n: number | null) => {
     setPicture(null);
     setOpenLessonState(n);
   };
 
   const refresh = useCallback(async () => {
-    const today = localDay(host.now());
-    const [progress, events] = await Promise.all([host.store.progress(), host.store.events()]);
-    const [states, streak] = await Promise.all([
-      host.rules.lessonStates(LESSONS.length, progress, today),
-      host.rules.streak(
-        events.map((e) => e.day),
-        today,
-      ),
-    ]);
-    setPicture({ states, streak });
+    let p = await readPicture(host);
+    // Practice from before onboarding existed carries on without it.
+    if (!p.settings.onboarded && p.events.length > 0) {
+      const settings = { ...p.settings, onboarded: true };
+      await host.store.saveSettings(settings);
+      p = { ...p, settings };
+    }
+    setPicture(p);
+    void planReminder(host, p);
   }, [host]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh, openLesson]);
+    if (openLesson === null) void refresh();
+  }, [refresh, openLesson, tab]);
+
+  const saveSettings = async (s: PracticeSettings) => {
+    await host.store.saveSettings(s);
+    await refresh();
+  };
 
   const lesson = openLesson === null ? null : lessonOf(openLesson);
   if (lesson) {
@@ -77,93 +69,67 @@ export function PracticeApp() {
     );
   }
   if (!picture) return null;
+  if (!picture.settings.onboarded) {
+    return (
+      <Onboarding
+        settings={picture.settings}
+        onDone={async (s) => {
+          setTab("today");
+          await saveSettings(s);
+        }}
+      />
+    );
+  }
 
-  const nextIndex = picture.states.findIndex((s) => s.state === "open" || s.state === "opens_now");
-  const next = nextIndex >= 0 ? LESSONS[nextIndex] : null;
-  const waiting = picture.states.findIndex((s) => s.state === "opens_tomorrow");
-  const { streak } = picture;
+  const go = (t: Tab) => {
+    setComposeSpark(false);
+    setTab(t);
+  };
 
   return (
-    <section className="space-y-6" data-practice>
-      <div className="space-y-3 rounded-lg border border-line p-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-sm text-ink-3">Today</p>
-          <p className="text-sm" data-streak={streak.current}>
-            {streak.current === 0 ? (
-              <span className="text-ink-3">No streak yet</span>
-            ) : (
-              <>
-                <span className="font-semibold">{streak.current}</span>
-                {streak.current === 1 ? " day in a row" : " days in a row"}
-              </>
-            )}
-            {streak.freezes > 0 && (
-              <span className="text-ink-3">
-                {" "}
-                · {streak.freezes} {streak.freezes === 1 ? "freeze" : "freezes"}
-              </span>
-            )}
-          </p>
-        </div>
-        {next ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-medium">
-                Lesson {next.number}: {next.title}
-              </p>
-              <p className="text-sm text-ink-2">
-                {next.summary} About {next.minutes} min.
-              </p>
-            </div>
-            <button type="button" className={primary} onClick={() => setOpenLesson(next.number)}>
-              <Play size={14} /> Start
+    <div className="space-y-5" data-practice-tab={tab}>
+      <nav className="flex items-center gap-1" role="tablist" aria-label="Practice">
+        {TABS.map(({ tab: t, label, icon: Icon }) => {
+          const iconOnly = t === "settings";
+          return (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              aria-label={iconOnly ? "Practice settings" : undefined}
+              title={iconOnly ? "Practice settings" : undefined}
+              onClick={() => go(t)}
+              data-tab={t}
+              className={`flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full py-1.5 text-sm ${iconOnly ? "ml-auto px-2" : "px-2.5 sm:px-3"} ${tab === t ? "bg-logo-primary/15 font-medium text-text" : "text-ink-3 hover:bg-wash hover:text-text"}`}
+            >
+              <Icon size={14} className={`shrink-0 ${iconOnly ? "" : "hidden sm:block"}`} />
+              {!iconOnly && <span className="truncate">{label}</span>}
             </button>
-          </div>
-        ) : waiting >= 0 ? (
-          <p className="text-sm text-ink-2" data-opens-tomorrow>
-            Lesson {waiting + 1}, {LESSONS[waiting].title}, opens tomorrow. One new lesson a day;
-            finished lessons stay open to run again.
-          </p>
-        ) : (
-          <p className="text-sm text-ink-2">Every lesson here is done.</p>
-        )}
-      </div>
+          );
+        })}
+      </nav>
 
-      {TRACKS.map(({ track, title }) => (
-        <div key={track} className="space-y-1">
-          <h3 className="px-1 text-sm font-semibold">{title}</h3>
-          <ul className="divide-y divide-line rounded-lg border border-line">
-            {LESSONS.map((l, i) => ({ l, s: picture.states[i] }))
-              .filter(({ l }) => l.track === track)
-              .map(({ l, s }) => (
-                <li key={l.number}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-3 px-3 py-2.5 text-start enabled:cursor-pointer enabled:hover:bg-wash disabled:cursor-default"
-                    disabled={!available(s)}
-                    onClick={() => setOpenLesson(l.number)}
-                    data-lesson={l.number}
-                    data-state={s.state}
-                  >
-                    <span className="w-5 shrink-0 text-end text-sm text-ink-3 tabular-nums">
-                      {l.number}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className={`block truncate ${available(s) ? "" : "text-ink-3"}`}>
-                        {l.title}
-                      </span>
-                      <span className="block text-xs text-ink-3">{stateLabel(s)}</span>
-                    </span>
-                    <span className="shrink-0 text-xs text-ink-3 tabular-nums">
-                      {l.minutes} min
-                    </span>
-                    <StateIcon s={s} />
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </div>
-      ))}
-    </section>
+      {tab === "today" && (
+        <Today
+          picture={picture}
+          onOpenLesson={setOpenLesson}
+          onSpark={() => {
+            setComposeSpark(true);
+            setTab("sparks");
+          }}
+        />
+      )}
+      {tab === "library" && <Library onToday={() => go("today")} />}
+      {tab === "progress" && <ProgressView picture={picture} />}
+      {tab === "sparks" && <Sparks composeFirst={composeSpark} />}
+      {tab === "settings" && (
+        <SettingsView
+          settings={picture.settings}
+          onChange={saveSettings}
+          onRestored={() => void refresh()}
+        />
+      )}
+    </div>
   );
 }

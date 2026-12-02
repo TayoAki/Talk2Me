@@ -1,8 +1,11 @@
-// Practice end to end with Chromium's fake camera: the path opens on lesson
-// 1, its baseline records (on a fast test clock, so 90 s takes 3 s), seals,
-// and lesson 2 waits for tomorrow; a take interrupted under a minute gets one
-// technical retake and is kept.
+// Practice end to end with Chromium's fake camera: onboarding, then the path
+// opens on lesson 1, its baseline records (on a fast test clock, so 90 s
+// takes 3 s), seals, and lesson 2 waits for tomorrow; lessons 2 to 13 run
+// their steps; sparks, the library, progress, a backup restored after
+// deleting everything, and the welcome back; a take interrupted under a
+// minute gets one technical retake and is kept.
 //   node tests/e2e-practice.mjs [screenshot-dir]
+import { statSync } from "node:fs";
 import { base, launch } from "./helpers.mjs";
 
 const shots = process.argv[2] ?? ".";
@@ -22,8 +25,22 @@ const start = async ({ dayOffset = 0, context: existing } = {}) => {
   }, dayOffset);
   await page.goto(base);
   await page.getByRole("tab", { name: "Practice" }).click();
-  await page.locator("[data-practice]").waitFor();
+  await page.locator("[data-practice], [data-onboarding]").first().waitFor();
   return { browser, context, page };
+};
+
+/** Goes through onboarding: a goal, no reminder change, the privacy page. */
+const onboard = async (page) => {
+  await page.getByRole("button", { name: "Speak with more confidence" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.locator('[data-onboarding="time"]').waitFor();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Start practising" }).click();
+  await page.locator("[data-practice]").waitFor();
+};
+const tab = async (page, name) => {
+  await page.locator(`[data-tab="${name}"]`).click();
+  await page.locator(`[data-practice-tab="${name}"]`).waitFor();
 };
 
 /** Whether `lesson` shows `expected` on the path, within a few seconds. */
@@ -65,14 +82,29 @@ const videos = (page) =>
       }),
   );
 
-// Day 1: the baseline.
+// Day 1: onboarding, then the baseline.
 const first = await start();
 let { page } = first;
+check(
+  "the first open starts with onboarding",
+  await page.locator('[data-onboarding="goals"]').isVisible(),
+);
+await page.getByRole("button", { name: "Speak with more confidence" }).click();
+await page.getByRole("button", { name: "Next" }).click();
+check(
+  "the browser says reminders come from the apps",
+  (await page.locator('[data-reminder-note="unsupported"]').count()) === 1,
+);
+await page.screenshot({ path: `${shots}/practice-onboarding-time.png` });
+await page.getByRole("button", { name: "Next" }).click();
+await page.screenshot({ path: `${shots}/practice-onboarding-privacy.png` });
+await page.getByRole("button", { name: "Start practising" }).click();
+await page.locator("[data-practice]").waitFor();
 check("lesson 1 opens first", await shows(page, 1, "opens_now"));
 check("lesson 2 waits for lesson 1", await shows(page, 2, "locked"));
 check("no streak yet", await streakIs(page, 0));
 await page.screenshot({ path: `${shots}/practice-path.png` });
-await page.getByRole("button", { name: "Start" }).click();
+await page.getByRole("button", { name: "Start", exact: true }).click();
 await page.locator("video").waitFor();
 check(
   "the framing outline is head and shoulders",
@@ -172,7 +204,7 @@ const count = (p, storeName) =>
   );
 
 // Lesson 2: look back through one lens, practise with cards, compare, note.
-await page.getByRole("button", { name: "Start" }).click();
+await page.getByRole("button", { name: "Start", exact: true }).click();
 await page.getByRole("button", { name: "Start the lesson" }).click();
 check("lesson 2 starts with Look Back", await stepIs(page, "look"));
 check(
@@ -328,6 +360,13 @@ check(
 await page.screenshot({ path: `${shots}/practice-mission.png` });
 for (const day of [5, 6, 7]) {
   page = await open(day);
+  if (day === 5) {
+    check(
+      "Today shows the mission's check-in",
+      (await page.locator('[data-mission-card="12"]').innerText()).includes("Check in"),
+    );
+    await page.screenshot({ path: `${shots}/practice-today-mission.png` });
+  }
   await openLesson(page, 12);
   check(`lesson 12 resumes at its mission on day ${day - 3}`, await stepIs(page, "mission"));
   await checkIn(page, 4);
@@ -363,12 +402,106 @@ check(
 );
 await checkIn(page, 5);
 await page.screenshot({ path: `${shots}/practice-ladder.png` });
+
+// Sparks: one from Today's button, with a feeling.
+await page
+  .getByRole("button", { name: "Back to lessons" })
+  .click()
+  .catch(() => undefined);
+page = await open(12);
+await page.locator("[data-today] [data-add-spark]").click();
+await page.locator("[data-spark-form]").waitFor();
+await page.getByLabel("What happened?").fill("A stranger laughed at my joke in the queue");
+await page.getByRole("button", { name: "Proud" }).click();
+await page.getByRole("button", { name: "Keep this spark" }).click();
+await page.locator('[data-sparks="1"]').waitFor();
+check("the spark is kept", (await count(page, "sparks")) === 1);
+await page.screenshot({ path: `${shots}/practice-sparks.png` });
+
+// The library: every recording, and a baseline warns before it's deleted.
+const before = await videos(page);
+await tab(page, "library");
+await page.locator("[data-library]").waitFor();
+check(
+  "the library lists every recording",
+  (await page.locator("[data-video]").count()) === before.length,
+);
+await page.locator('[data-video][data-kind="baseline"]').first().getByLabel("Delete").click();
+check(
+  "deleting a baseline says what it breaks",
+  (await page.locator('[data-confirm="delete"]').innerText()).includes("Lessons 2 to 6"),
+);
+await page.screenshot({ path: `${shots}/practice-library.png` });
+await page.getByRole("button", { name: "Keep it" }).click();
+
+// Progress: the streak, the last five weeks and the notes.
+await tab(page, "progress");
+await page.locator("[data-totals]").waitFor();
+check("progress lists the 4 notes", (await page.locator("[data-notes] li").count()) === 4);
+check(
+  "the calendar marks the days practised",
+  (await page.locator('[data-day="active"]').count()) >= 6,
+);
+await page.screenshot({ path: `${shots}/practice-progress.png`, fullPage: true });
+
+// A backup, everything deleted, and the backup restored.
+await tab(page, "settings");
+const [download] = await Promise.all([
+  page.waitForEvent("download"),
+  page.locator("[data-backup]").click(),
+]);
+const backupPath = `${shots}/${download.suggestedFilename()}`;
+await download.saveAs(backupPath);
+check(
+  "the backup is a file with the recordings in it",
+  download.suggestedFilename().endsWith(".zip") &&
+    statSync(backupPath).size > before.reduce((n, v) => n + v.bytes, 0),
+);
+await page.screenshot({ path: `${shots}/practice-settings.png`, fullPage: true });
+await page.getByRole("button", { name: "Delete everything…" }).click();
+await page.getByRole("button", { name: "Delete everything", exact: true }).click();
+await page.locator('[data-onboarding="goals"]').waitFor();
+check("deleting everything starts again", (await videos(page)).length === 0);
+await onboard(page);
+await tab(page, "settings");
+await page.locator("[data-restore-input]").setInputFiles(backupPath);
+await page.locator('[data-confirm="restore"]').waitFor();
+check(
+  "the restore says what the backup holds",
+  (await page.locator('[data-confirm="restore"]').innerText()).includes(
+    `${before.length} recordings`,
+  ),
+);
+await page.getByRole("button", { name: "Replace with the backup" }).click();
+await page.locator("[data-data-message]").waitFor();
+const after = await videos(page);
+check(
+  "the restore brings back every recording, byte for byte",
+  after.length === before.length &&
+    after.every((v) => before.some((b) => b.id === v.id && b.bytes === v.bytes)),
+);
+check(
+  "and the notes and sparks",
+  (await count(page, "notes")) === 4 && (await count(page, "sparks")) === 1,
+);
+await tab(page, "today");
+check("and the lessons done", await shows(page, 12, "done"));
+
+// Back after 13 days away: a welcome back, and the streak starts again.
+page = await open(25);
+check(
+  "a long gap gets a welcome back",
+  (await page.locator('[data-welcome-back="13"]').count()) === 1,
+);
+check("the streak starts again", await streakIs(page, 0));
+await page.screenshot({ path: `${shots}/practice-welcome-back.png` });
 await first.browser.close();
 
 // A take cut short (the app goes to the background) gets one retake.
 const fresh = await start();
 page = fresh.page;
-await page.getByRole("button", { name: "Start" }).click();
+await onboard(page);
+await page.getByRole("button", { name: "Start", exact: true }).click();
 await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
 await page.getByRole("button", { name: "Start recording" }).click();
 await page.locator("[data-recording]").waitFor();

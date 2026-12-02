@@ -25,6 +25,7 @@
     "@capacitor/core": "8.4.3",
     "@capacitor/filesystem": "8.1.6",
     "@capacitor/ios": "8.4.3",
+    "@capacitor/local-notifications": "8.3.1",
     "@capacitor/share": "8.0.3",
     "@huggingface/transformers": "3.7.6",
     "lucide-react": "^0.542.0",

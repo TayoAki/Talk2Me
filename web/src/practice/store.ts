@@ -44,7 +44,14 @@ export interface PracticeStore {
   clear(): Promise<void>;
   /** Bytes the recordings take. */
   usage(): Promise<number>;
+  /** Every record and file, keyed as stored, for a backup. */
+  dump(): Promise<Dump>;
+  /** Replaces everything on this device with a backup's contents. */
+  restore(dump: Dump): Promise<void>;
 }
+
+/** Each store's entries; file stores hold Blobs. */
+export type Dump = Record<string, { key: IDBValidKey; value: unknown }[]>;
 
 const DB = "marshmemos-practice";
 
@@ -71,6 +78,9 @@ const STORES: [string, IDBObjectStoreParameters | null][] = [
   ["spark_files", null],
   ["settings", null],
 ];
+
+/** The stores that hold files, beside the records that describe them. */
+export const FILE_STORES = ["video_files", "photo_files", "spark_files"];
 
 export function indexedDbStore(name = DB): PracticeStore {
   let db: Promise<IDBDatabase> | null = null;
@@ -186,9 +196,44 @@ export function indexedDbStore(name = DB): PracticeStore {
         for (const s of names) tx.objectStore(s).clear();
       });
     },
+    dump: async () => {
+      const d = await open();
+      const names = STORES.map(([s]) => s);
+      return new Promise<Dump>((resolve, reject) => {
+        const tx = d.transaction(names, "readonly");
+        const out: Dump = {};
+        for (const name of names) {
+          const list: Dump[string] = (out[name] = []);
+          const cursor = tx.objectStore(name).openCursor();
+          cursor.onsuccess = () => {
+            const c = cursor.result;
+            if (!c) return;
+            list.push({ key: c.primaryKey, value: c.value });
+            c.continue();
+          };
+        }
+        tx.oncomplete = () => resolve(out);
+        tx.onerror = () => reject(tx.error);
+      });
+    },
+    restore: async (dump) => {
+      const known = new Map(STORES);
+      const names = STORES.map(([s]) => s);
+      await run(names, "readwrite", (tx) => {
+        for (const name of names) tx.objectStore(name).clear();
+        for (const [name, list] of Object.entries(dump)) {
+          if (!known.has(name)) continue;
+          const store = tx.objectStore(name);
+          for (const { key, value } of list) {
+            if (known.get(name)?.keyPath) store.put(value);
+            else store.put(value, key);
+          }
+        }
+      });
+    },
     usage: async () => {
       let bytes = 0;
-      for (const files of ["video_files", "photo_files", "spark_files"]) {
+      for (const files of FILE_STORES) {
         const blobs = await all<Blob>(files);
         for (const b of blobs) bytes += b.size;
       }

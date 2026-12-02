@@ -4,9 +4,26 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { PracticeRules } from "./rules";
 import type { PracticeStore } from "./store";
+import type { Day } from "./types";
 
 /** "desktop" is the desktop app on Windows or Linux. */
 export type Platform = "mac" | "desktop" | "iphone" | "web";
+
+export type ReminderPermission = "granted" | "denied" | "prompt";
+
+/** The daily practice reminder, where the device can show one. */
+export interface Reminders {
+  permission(): Promise<ReminderPermission>;
+  /** Asks to show notifications; true when allowed. */
+  request(): Promise<boolean>;
+  /** Shows the reminder daily at `time` ("HH:MM", local), skipping a day
+   * once it has practice (`doneDay`); `time` null turns it off. */
+  plan(
+    time: string | null,
+    doneDay: Day | null,
+    text: { title: string; body: string },
+  ): Promise<void>;
+}
 
 export interface PracticeHost {
   rules: PracticeRules;
@@ -14,6 +31,11 @@ export interface PracticeHost {
   platform: Platform;
   /** Milliseconds since the epoch; tests may move it. */
   now(): number;
+  reminders?: Reminders;
+  /** Saves a file where the person chooses (Files, iCloud Drive, a folder). */
+  saveFile(name: string, blob: Blob): Promise<"saved" | "cancelled">;
+  /** The Mac app opening at login, so reminders can show. */
+  launchAtLogin?: { get(): Promise<boolean>; set(on: boolean): Promise<void> };
 }
 
 const HostContext = createContext<PracticeHost | null>(null);

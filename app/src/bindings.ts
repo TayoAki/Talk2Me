@@ -1310,6 +1310,13 @@ async practicePace(words: number, speech: ([number, number])[], table: Gear[]) :
     return await TAURI_INVOKE("practice_pace", { words, speech, table });
 },
 /**
+ * Sets the daily reminder. Called by the Practice screens whenever the
+ * setting changes or practice is done.
+ */
+async practicePlanReminder(plan: ReminderPlan) : Promise<void> {
+    await TAURI_INVOKE("practice_plan_reminder", { plan });
+},
+/**
  * Moves an inbox file where `filing` says. Returns where it went, from the
  * top of the sync folder.
  */
@@ -2261,6 +2268,15 @@ export type RecordingPhase =
 "cancelled"
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type RecordingStateEvent = { phase: RecordingPhase }
+/**
+ * What the Practice screens set: when to remind, and the last day with
+ * practice (marshmemos-core day numbers, with the 3 a.m. grace).
+ */
+export type ReminderPlan = { 
+/**
+ * "HH:MM" in local time, or none for no reminder.
+ */
+time: string | null; done_day: number | null; title: string; body: string }
 export type Replacement = { from: string; to: string; enabled?: boolean }
 /**
  * A retired ONNX model found on disk.
