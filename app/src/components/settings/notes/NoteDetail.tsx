@@ -1,15 +1,12 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { readFile } from "@tauri-apps/plugin-fs";
 import {
   ArrowLeft,
   ClipboardCopy,
-  FileDown,
+  MoreHorizontal,
   Pencil,
-  RefreshCw,
-  Send,
-  Trash2,
   WandSparkles,
   X,
 } from "lucide-react";
@@ -224,58 +221,177 @@ export const NoteDetail: React.FC<NoteDetailProps> = ({
             {t("settings.notes.detail.back")}
           </span>
         </Button>
-        <span className="text-xs text-ink-3">
-          {formatDateTime(
-            String(Math.floor(note.created_at / 1000)),
-            i18n.language,
+        <div className="flex flex-wrap justify-end gap-1.5">
+          {editing ? (
+            <>
+              <Button size="sm" onClick={saveEdits}>
+                {t("settings.notes.detail.save")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setEditing(false);
+                  setTitle(note.title);
+                  setBody(note.body);
+                }}
+              >
+                {t("settings.notes.detail.cancelEdit")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setEditing(true)}
+                disabled={busy}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Pencil className="w-3.5 h-3.5" />
+                  {t("settings.notes.detail.edit")}
+                </span>
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setShowRewrites((v) => !v)}
+                disabled={
+                  busy ||
+                  rewriting ||
+                  !(note.body.trim() || note.transcript.trim())
+                }
+              >
+                <span className="flex items-center gap-1.5">
+                  <WandSparkles className="w-3.5 h-3.5" />
+                  {t("settings.notes.detail.rewrite")}
+                </span>
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  copy(note.body.trim() ? note.body : note.transcript)
+                }
+              >
+                <span className="flex items-center gap-1.5">
+                  <ClipboardCopy className="w-3.5 h-3.5" />
+                  {t("settings.notes.detail.copy")}
+                </span>
+              </Button>
+              <MoreMenu
+                label={t("settings.notes.detail.more")}
+                groups={[
+                  [
+                    {
+                      label: t("settings.notes.detail.copyMarkdown"),
+                      onSelect: copyMarkdown,
+                    },
+                    ...(webhookUrl.trim()
+                      ? [
+                          {
+                            label: t("settings.notes.detail.sendWebhook"),
+                            onSelect: sendWebhook,
+                            disabled: busy,
+                          },
+                        ]
+                      : []),
+                  ],
+                  [
+                    {
+                      label: t("settings.notes.detail.writeAgain"),
+                      onSelect: () => retry(false),
+                      disabled: busy,
+                    },
+                    {
+                      label: t("settings.notes.detail.transcribeAgain"),
+                      onSelect: () => retry(true),
+                      disabled: busy,
+                    },
+                    ...(note.kind === "meeting"
+                      ? [
+                          {
+                            label:
+                              note.template === "board_minutes"
+                                ? t("settings.notes.detail.asNotes")
+                                : t("settings.notes.detail.asMinutes"),
+                            onSelect: () =>
+                              retry(
+                                false,
+                                note.template === "board_minutes"
+                                  ? "standard"
+                                  : "board_minutes",
+                              ),
+                            disabled: busy || !note.transcript.trim(),
+                          },
+                        ]
+                      : []),
+                  ],
+                  [
+                    {
+                      label: t("settings.notes.detail.delete"),
+                      onSelect: remove,
+                      danger: true,
+                    },
+                  ],
+                ]}
+              />
+            </>
           )}
-        </span>
+        </div>
       </div>
 
-      {editing ? (
-        <Input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder={t("settings.notes.detail.titlePlaceholder")}
-          aria-label={t("settings.notes.detail.titlePlaceholder")}
-          className="w-full text-base font-semibold"
-        />
-      ) : (
-        <h2 className="text-lg font-semibold text-text select-text">
-          {note.title || t("settings.notes.list.untitled")}
-        </h2>
-      )}
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        {note.tags.map((tag) => (
-          <span
-            key={tag}
-            className="inline-flex items-center gap-1 rounded-full border border-line-strong ps-2 pe-1 py-0.5 text-xs text-text"
-          >
-            {`#${tag}`}
-            <button
-              type="button"
-              onClick={() => removeTag(tag)}
-              className="text-ink-3 hover:text-text cursor-pointer"
-              aria-label={t("settings.notes.detail.removeTag", { tag })}
-              title={t("settings.notes.detail.removeTag", { tag })}
-            >
-              <X className="w-3 h-3" />
-            </button>
+      <div className="space-y-2">
+        {editing ? (
+          <Input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={t("settings.notes.detail.titlePlaceholder")}
+            aria-label={t("settings.notes.detail.titlePlaceholder")}
+            className="w-full text-base font-semibold"
+          />
+        ) : (
+          <h2 className="text-lg font-semibold text-text select-text">
+            {note.title || t("settings.notes.list.untitled")}
+          </h2>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="me-1.5 text-xs text-ink-3">
+            {formatDateTime(
+              String(Math.floor(note.created_at / 1000)),
+              i18n.language,
+            )}
           </span>
-        ))}
-        <Input
-          variant="compact"
-          value={tagInput}
-          onChange={(e) => setTagInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void addTag();
-          }}
-          onBlur={() => void addTag()}
-          placeholder={t("settings.notes.detail.tagPlaceholder")}
-          aria-label={t("settings.notes.detail.tagPlaceholder")}
-          className="w-32"
-        />
+          {note.tags.map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex items-center gap-1 rounded-full border border-line-strong ps-2 pe-1 py-0.5 text-xs text-text"
+            >
+              {`#${tag}`}
+              <button
+                type="button"
+                onClick={() => removeTag(tag)}
+                className="text-ink-3 hover:text-text cursor-pointer"
+                aria-label={t("settings.notes.detail.removeTag", { tag })}
+                title={t("settings.notes.detail.removeTag", { tag })}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+          <Input
+            variant="compact"
+            value={tagInput}
+            onChange={(e) => setTagInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void addTag();
+            }}
+            onBlur={() => void addTag()}
+            placeholder={t("settings.notes.detail.tagPlaceholder")}
+            aria-label={t("settings.notes.detail.tagPlaceholder")}
+            className="w-32"
+          />
+        </div>
       </div>
 
       {note.status === "ready" && <FilingBar note={note} />}
@@ -301,131 +417,6 @@ export const NoteDetail: React.FC<NoteDetailProps> = ({
           })}
         </Alert>
       )}
-
-      <div className="flex flex-wrap gap-1.5">
-        {editing ? (
-          <>
-            <Button size="sm" onClick={saveEdits}>
-              {t("settings.notes.detail.save")}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setEditing(false);
-                setTitle(note.title);
-                setBody(note.body);
-              }}
-            >
-              {t("settings.notes.detail.cancelEdit")}
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setEditing(true)}
-              disabled={busy}
-            >
-              <span className="flex items-center gap-1.5">
-                <Pencil className="w-3.5 h-3.5" />
-                {t("settings.notes.detail.edit")}
-              </span>
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setShowRewrites((v) => !v)}
-              disabled={
-                busy ||
-                rewriting ||
-                !(note.body.trim() || note.transcript.trim())
-              }
-            >
-              <span className="flex items-center gap-1.5">
-                <WandSparkles className="w-3.5 h-3.5" />
-                {t("settings.notes.detail.rewrite")}
-              </span>
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() =>
-                copy(note.body.trim() ? note.body : note.transcript)
-              }
-            >
-              <span className="flex items-center gap-1.5">
-                <ClipboardCopy className="w-3.5 h-3.5" />
-                {t("settings.notes.detail.copy")}
-              </span>
-            </Button>
-            <Button size="sm" variant="secondary" onClick={copyMarkdown}>
-              <span className="flex items-center gap-1.5">
-                <FileDown className="w-3.5 h-3.5" />
-                {t("settings.notes.detail.copyMarkdown")}
-              </span>
-            </Button>
-            {webhookUrl.trim() && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={sendWebhook}
-                disabled={busy}
-              >
-                <span className="flex items-center gap-1.5">
-                  <Send className="w-3.5 h-3.5" />
-                  {t("settings.notes.detail.sendWebhook")}
-                </span>
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => retry(false)}
-              disabled={busy}
-            >
-              <span className="flex items-center gap-1.5">
-                <RefreshCw className="w-3.5 h-3.5" />
-                {t("settings.notes.detail.writeAgain")}
-              </span>
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => retry(true)}
-              disabled={busy}
-            >
-              {t("settings.notes.detail.transcribeAgain")}
-            </Button>
-            {note.kind === "meeting" && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  retry(
-                    false,
-                    note.template === "board_minutes"
-                      ? "standard"
-                      : "board_minutes",
-                  )
-                }
-                disabled={busy || !note.transcript.trim()}
-              >
-                {note.template === "board_minutes"
-                  ? t("settings.notes.detail.asNotes")
-                  : t("settings.notes.detail.asMinutes")}
-              </Button>
-            )}
-            <Button size="sm" variant="danger-ghost" onClick={remove}>
-              <span className="flex items-center gap-1.5">
-                <Trash2 className="w-3.5 h-3.5" />
-                {t("settings.notes.detail.delete")}
-              </span>
-            </Button>
-          </>
-        )}
-      </div>
 
       {showRewrites && (
         <div className="rounded-lg border border-line-strong p-3 space-y-2">
@@ -563,22 +554,120 @@ export const NoteDetail: React.FC<NoteDetailProps> = ({
 
       {note.audio.length > 0 && (
         <AudioPlayerGroup>
-          <div className="space-y-2 pt-2">
+          {/* Docked to the bottom of the window while the notes or the
+              transcript scroll past, so a moment can be played back from
+              wherever it's read. */}
+          <div
+            className="sticky bottom-0 z-10 -mx-4 space-y-1 border-t border-line bg-background px-4 py-2"
+            data-note-audio
+          >
             {note.audio.map((audio) => (
-              <div key={audio.path} className="space-y-1">
-                <p className="text-xs text-ink-3">
+              <div key={audio.path} className="flex items-center gap-3">
+                <span className="w-28 shrink-0 text-xs text-ink-3">
                   {audio.speaker === "me"
                     ? t("settings.notes.detail.trackMe")
                     : t("settings.notes.detail.trackOthers")}
-                </p>
+                </span>
                 <AudioPlayer
                   onLoadRequest={() => loadAudio(audio)}
-                  className="w-full"
+                  className="min-w-0 flex-1"
                 />
               </div>
             ))}
           </div>
         </AudioPlayerGroup>
+      )}
+    </div>
+  );
+};
+
+interface MoreItem {
+  label: string;
+  onSelect: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+}
+
+/**
+ * The note's less frequent actions: copying as Markdown and sending it,
+ * writing or transcribing it again, and deleting it, each group apart and
+ * Delete last. Drawn like the app's dropdown menus.
+ */
+const MoreMenu: React.FC<{ label: string; groups: MoreItem[][] }> = ({
+  label,
+  groups,
+}) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  return (
+    <div
+      ref={ref}
+      className="relative flex"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        event.stopPropagation();
+        setOpen(false);
+        ref.current?.querySelector("button")?.focus();
+      }}
+    >
+      <Button
+        size="sm"
+        variant="secondary"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="flex items-center gap-1.5">
+          <MoreHorizontal className="w-3.5 h-3.5" />
+          {label}
+        </span>
+      </Button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute end-0 top-full z-50 mt-1 min-w-[200px] rounded-lg border border-line bg-background p-1 shadow-lg"
+        >
+          {groups
+            .filter((group) => group.length > 0)
+            .map((group, i) => (
+              <div
+                key={i}
+                className={i > 0 ? "mt-1 border-t border-line pt-1" : ""}
+              >
+                {group.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    disabled={item.disabled}
+                    onClick={() => {
+                      setOpen(false);
+                      item.onSelect();
+                    }}
+                    className={`flex w-full items-center rounded-md px-2 py-1.5 text-sm text-start transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                      item.danger
+                        ? "text-error hover:bg-error-wash"
+                        : "hover:bg-wash"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            ))}
+        </div>
       )}
     </div>
   );

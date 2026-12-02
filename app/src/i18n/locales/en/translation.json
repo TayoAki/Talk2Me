@@ -1207,6 +1207,7 @@
         "draftMinutes": "Draft minutes: check names, motions and vote counts against the recording before you circulate them for approval.",
         "copy": "Copy Notes",
         "copyMarkdown": "Copy as Markdown",
+        "more": "More",
         "copied": "Copied",
         "copyFailed": "Couldn't copy",
         "sendWebhook": "Send to Webhook",
