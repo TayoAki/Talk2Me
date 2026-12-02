@@ -4,3 +4,4 @@ src/wasm/
 public/models/
 test-results/
 *.tsbuildinfo
+dist-extension/

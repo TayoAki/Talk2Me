@@ -17,7 +17,12 @@ void resumeUnfinished();
 
 // Works offline once loaded, and installs to a phone's home screen. The phone
 // apps carry their files with them and need no service worker.
-if ("serviceWorker" in navigator && import.meta.env.PROD && !Capacitor.isNativePlatform()) {
+if (
+  "serviceWorker" in navigator &&
+  import.meta.env.PROD &&
+  !Capacitor.isNativePlatform() &&
+  location.protocol !== "chrome-extension:"
+) {
   void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
 }
 

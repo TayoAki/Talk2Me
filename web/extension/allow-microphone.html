@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Allow the microphone for Marshmemos</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        max-width: 460px;
+        margin: 15vh auto;
+        padding: 0 16px;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      button {
+        padding: 10px 16px;
+        border: 0;
+        border-radius: 10px;
+        background: #5b5bf5;
+        color: #fff;
+        font: inherit;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Allow the microphone</h1>
+    <p>
+      Marshmemos needs your microphone to take dictation and meeting notes. What you say is
+      transcribed on this computer.
+    </p>
+    <button id="allow">Allow the microphone</button>
+    <p id="status"></p>
+    <script src="allow-microphone.js"></script>
+  </body>
+</html>

@@ -101,11 +101,11 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
     return () => clearInterval(timer);
   }, [recording]);
 
-  const start = async (meeting: boolean) => {
+  const start = async (meeting: boolean, tabStreamId?: string) => {
     setError(null);
     try {
       setKind(meeting ? "meeting" : "voice");
-      setRecording(await Recording.start(meeting));
+      setRecording(await Recording.start(meeting, tabStreamId));
       return true;
     } catch (e) {
       setError(`Couldn't start recording: ${(e as Error).message}`);
@@ -143,10 +143,14 @@ function Recorder({ onOpen, collapsed }: { onOpen: (id: number) => void; collaps
   dictateRef.current = dictate;
   useEffect(
     () =>
-      onQuickAction((action, { autoStopMs, testAudio: testRecording }) => {
+      onQuickAction((action, { autoStopMs, testAudio: testRecording, tabStreamId }) => {
         if (recordingRef.current) return;
         if (action === "dictate") {
           void dictateRef.current(autoStopMs, testRecording);
+          return;
+        }
+        if (action === "meeting") {
+          void startRef.current(true, tabStreamId);
           return;
         }
         void startRef

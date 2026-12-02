@@ -6,13 +6,15 @@
 // takes it; the installed web app's comes in the address (?start=voice).
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
-export type QuickAction = "voice" | "dictate";
+export type QuickAction = "voice" | "dictate" | "meeting";
 
 /** Tests only: a dictation that stops itself after this long, and a recording
  * (base64) to transcribe in place of what the microphone heard. */
 export interface QuickOptions {
   autoStopMs?: number;
   testAudio?: string;
+  /** The Chrome and Edge extension's capture of the meeting's tab. */
+  tabStreamId?: string;
 }
 
 interface QuickActionsPlugin {
@@ -24,7 +26,7 @@ interface QuickActionsPlugin {
 const QuickActions = registerPlugin<QuickActionsPlugin>("QuickActions");
 
 const known = (action: string | null | undefined): action is QuickAction =>
-  action === "voice" || action === "dictate";
+  action === "voice" || action === "dictate" || action === "meeting";
 
 /** Leaves dictated text for the iPhone voice keyboard to type. */
 export const handToKeyboard = (text: string) =>
@@ -36,13 +38,40 @@ export const handToKeyboard = (text: string) =>
 export function onQuickAction(
   run: (action: QuickAction, options: QuickOptions) => void,
 ): () => void {
+  if (location.protocol === "chrome-extension:") {
+    // The Chrome and Edge extension sends a captured tab to start meeting
+    // notes from (extension/background.js).
+    type Start = { type?: string; tabStream?: string };
+    const messages = (
+      globalThis as {
+        chrome?: {
+          runtime?: {
+            onMessage?: {
+              addListener(listener: (message: Start) => void): void;
+              removeListener(listener: (message: Start) => void): void;
+            };
+          };
+        };
+      }
+    ).chrome?.runtime?.onMessage;
+    const listener = (message: Start) => {
+      if (message.type === "start-meeting" && message.tabStream) {
+        run("meeting", { tabStreamId: message.tabStream });
+      }
+    };
+    messages?.addListener(listener);
+    return () => messages?.removeListener(listener);
+  }
   if (!Capacitor.isNativePlatform()) {
     const url = new URL(location.href);
     const action = url.searchParams.get("start");
+    // The extension opens its app page with ?start=meeting&tabStream=…
+    const tabStreamId = url.searchParams.get("tabStream") ?? undefined;
     if (known(action)) {
       url.searchParams.delete("start");
+      url.searchParams.delete("tabStream");
       history.replaceState(null, "", url);
-      run(action, {});
+      run(action, { tabStreamId });
     }
     return () => {};
   }

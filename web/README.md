@@ -71,6 +71,28 @@ iPhone receives it.
 Not done yet: recording with the screen locked (the apps record while open), a
 home-screen widget, and complications for the watch face.
 
+## Chrome and Edge extension
+
+The same app as an extension, for the two things a web page can't do well:
+
+- **Meeting notes from a tab, with no share dialog and no bot.** On a Meet,
+  Zoom or Teams tab, click the Marshmemos button and choose **Meeting notes
+  from this tab**. Marshmemos opens in a small window and records the tab's
+  sound (labelled Others) with your microphone (labelled You); you still hear
+  the call.
+- **Dictation into any text box.** Click into a text box on any site and press
+  **Alt+Shift+D** (or choose **Dictate here**), talk, and press it again: what
+  you said is typed where you were.
+
+Both are transcribed on your computer; notes and settings work as in the web
+app. Build it with `bun run build:extension`, then load `dist-extension/` from
+`chrome://extensions` or `edge://extensions` with developer mode on (**Load
+unpacked**). CI keeps a built copy as the `marshmemos-extension` artifact of
+the "Web app" workflow. Dictation asks for the microphone once, in a page of
+its own. Code: `extension/` (manifest, service worker, toolbar menu, page
+script), `src/offscreen.ts` (the dictation recorder) and
+`tests/e2e-extension.mjs`.
+
 ## Run it
 
 ```bash

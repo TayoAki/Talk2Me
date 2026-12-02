@@ -14,6 +14,9 @@ interface UserAgentData {
  * other Chromium browsers on a computer. Firefox and Safari share a tab's
  * picture but not its sound, and phones can't share tabs at all.
  */
+/** Running as the Chrome and Edge extension's app page. */
+export const inExtension = () => location.protocol === "chrome-extension:";
+
 export const canRecordTabAudio = () => {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) return false;
   const ua = (navigator as Navigator & { userAgentData?: UserAgentData }).userAgentData;
@@ -90,10 +93,21 @@ export class Recording {
     tab?.recorder.start(1000);
   }
 
-  static async start(meeting: boolean): Promise<Recording> {
+  /**
+   * Starts recording the microphone, and for a meeting the tab's sound: the
+   * one picked in the browser's share dialog, or, in the Chrome and Edge
+   * extension, the tab it was started on (`tabStreamId`, from
+   * chrome.tabCapture), with no dialog.
+   */
+  static async start(meeting: boolean, tabStreamId?: string): Promise<Recording> {
     let tabStream: MediaStream | null = null;
     let warning: string | null = null;
-    if (meeting) {
+    if (meeting && tabStreamId) {
+      tabStream = await navigator.mediaDevices.getUserMedia({
+        audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: tabStreamId } },
+        video: false,
+      } as unknown as MediaStreamConstraints);
+    } else if (meeting) {
       // The browser asks what to share, offering tabs first; "Share tab audio"
       // must be on. Chrome on Windows can also share the whole screen's sound,
       // which covers meeting apps outside the browser.
@@ -123,6 +137,11 @@ export class Recording {
     // Started from the app icon's shortcut, there's been no tap yet, and a
     // browser holds a new audio context until there is.
     void context.resume().catch(() => {});
+    // A tab captured by the extension goes quiet for the person in it; play
+    // it on, so they still hear the meeting.
+    if (tabStream && tabStreamId) {
+      context.createMediaStreamSource(tabStream).connect(context.destination);
+    }
     return new Recording(
       context,
       micStream ? new Track(micStream, context) : null,

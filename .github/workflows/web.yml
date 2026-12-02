@@ -113,6 +113,17 @@ jobs:
       - name: Meeting notes end to end (shared tab audio, no bot)
         run: xvfb-run -a node tests/e2e-meeting.mjs "$RUNNER_TEMP/speech/me.wav" "$RUNNER_TEMP/speech/others.wav" "$RUNNER_TEMP/shots"
 
+      - name: Build the Chrome and Edge extension
+        run: bun run build:extension
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marshmemos-extension
+          path: web/dist-extension
+
+      - name: Chrome extension end to end (meeting from a tab, dictation)
+        run: xvfb-run -a node tests/e2e-extension.mjs "$RUNNER_TEMP/speech/me.wav" "$RUNNER_TEMP/speech/others.wav" "$RUNNER_TEMP/shots"
+
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4

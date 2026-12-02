@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Marshmemos",
+  "description": "Meeting notes from any tab without a bot joining, and dictation into any text box. Transcribed on your computer.",
+  "version": "0.1.0",
+  "icons": { "16": "icon-192.png", "48": "icon-192.png", "128": "icon-192.png" },
+  "action": { "default_title": "Marshmemos", "default_popup": "popup.html" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["tabCapture", "offscreen", "activeTab", "scripting", "storage"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "commands": {
+    "dictate": {
+      "suggested_key": { "default": "Alt+Shift+D" },
+      "description": "Dictate into the text box you're in"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}
