@@ -15,6 +15,8 @@
 //!   what was said.
 //! - [`organize`]: filing notes and files into numbered folders with dated,
 //!   keyworded names.
+//! - [`practice`]: the rules of the Practice course (unlocks, streaks,
+//!   missions, pace and filler words), shared by the Mac and iPhone apps.
 
 pub mod context;
 pub mod guard;
@@ -22,6 +24,7 @@ pub mod license;
 pub mod mcp;
 pub mod notes;
 pub mod organize;
+pub mod practice;
 pub mod prompt;
 pub mod replacements;
 pub mod snippets;

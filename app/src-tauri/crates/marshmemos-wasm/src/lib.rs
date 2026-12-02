@@ -537,3 +537,91 @@ mod tests {
         assert_eq!(read["transcript"], "[00:00] You: approved");
     }
 }
+
+// --- Practice ---------------------------------------------------------------
+// The Practice course's rules, so the iPhone app opens lessons, counts the
+// streak and ends missions exactly as the Mac app does.
+
+use marshmemos_core::practice::{fillers, mission, pace, streak, unlock};
+
+/// Each lesson's state (JSON list of `LessonState`), given the lesson
+/// count, progress (JSON list of `Progress`) and today's local day.
+#[wasm_bindgen(js_name = practiceLessonStates)]
+pub fn practice_lesson_states(
+    count: u32,
+    progress_json: &str,
+    today: f64,
+) -> Result<String, JsError> {
+    let progress: Vec<unlock::Progress> = serde_json::from_str(progress_json)?;
+    Ok(serde_json::to_string(&unlock::lesson_states(
+        count,
+        &progress,
+        today as i64,
+    ))?)
+}
+
+/// The streak (JSON `Streak`) from the active days (JSON list of days).
+#[wasm_bindgen(js_name = practiceStreak)]
+pub fn practice_streak(days_json: &str, today: f64) -> Result<String, JsError> {
+    let days: Vec<i64> = serde_json::from_str(days_json)?;
+    Ok(serde_json::to_string(&streak::streak(&days, today as i64))?)
+}
+
+/// The day an action at `local_ms` counts for, with the 3 a.m. grace.
+#[wasm_bindgen(js_name = practiceActivityDay)]
+pub fn practice_activity_day(local_ms: f64) -> f64 {
+    streak::activity_day(local_ms as i64) as f64
+}
+
+/// A mission's status (JSON `MissionStatus`).
+#[wasm_bindgen(js_name = practiceMissionStatus)]
+pub fn practice_mission_status(
+    mission_json: &str,
+    check_ins_json: &str,
+    today: f64,
+) -> Result<String, JsError> {
+    let m: mission::Mission = serde_json::from_str(mission_json)?;
+    let check_ins: Vec<mission::CheckIn> = serde_json::from_str(check_ins_json)?;
+    Ok(serde_json::to_string(&mission::status(
+        &m,
+        &check_ins,
+        today as i64,
+    ))?)
+}
+
+/// Pace of a read (JSON `Pace`): the passage's word count, where speech was
+/// found (JSON list of [start_ms, end_ms]) and the lesson's gear table.
+#[wasm_bindgen(js_name = practicePace)]
+pub fn practice_pace(words: u32, speech_json: &str, table_json: &str) -> Result<String, JsError> {
+    let speech: Vec<(u64, u64)> = serde_json::from_str(speech_json)?;
+    let table: Vec<pace::Gear> = serde_json::from_str(table_json)?;
+    Ok(serde_json::to_string(&pace::pace(
+        words as usize,
+        &speech,
+        &table,
+    ))?)
+}
+
+/// Non-words and fillers in a timed transcript (JSON list of `FillerHit`).
+/// An empty non-word list uses the common English ones.
+#[wasm_bindgen(js_name = practiceFillers)]
+pub fn practice_fillers(
+    words_json: &str,
+    non_words_json: &str,
+    fillers_json: &str,
+) -> Result<String, JsError> {
+    let words: Vec<fillers::Word> = serde_json::from_str(words_json)?;
+    let mut non_words: Vec<String> = serde_json::from_str(non_words_json)?;
+    if non_words.is_empty() {
+        non_words = fillers::DEFAULT_NON_WORDS
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+    }
+    let filler_words: Vec<String> = serde_json::from_str(fillers_json)?;
+    Ok(serde_json::to_string(&fillers::find_fillers(
+        &words,
+        &non_words,
+        &filler_words,
+    ))?)
+}
