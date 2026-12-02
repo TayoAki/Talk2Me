@@ -494,6 +494,29 @@ check(
 await tab(page, "today");
 check("and the lessons done", await shows(page, 12, "done"));
 
+// Lesson 6 measures the silences from the sound and starts its count there.
+await store(
+  page,
+  (db, today) =>
+    new Promise((resolve) => {
+      const tx = db.transaction("progress", "readwrite");
+      tx.objectStore("progress").put({ lesson: 6, opened_on: today, done_on: null });
+      tx.oncomplete = resolve;
+    }),
+);
+page = await open(12);
+await openLesson(page, 6);
+await page.locator("[data-measured-silences]").waitFor({ timeout: 20_000 });
+const measured = Number(
+  await page.locator("[data-measured-silences]").getAttribute("data-measured-silences"),
+);
+check(
+  "lesson 6 measures the silences and starts the counter there",
+  (await page.locator('[data-count="Silences of a second or more"]').innerText()).trim() ===
+    String(measured),
+);
+await page.screenshot({ path: `${shots}/practice-silences.png`, fullPage: true });
+
 // Back after 13 days away: a welcome back, and the streak starts again.
 page = await open(25);
 check(

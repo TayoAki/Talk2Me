@@ -208,6 +208,7 @@ export const LESSONS: Lesson[] = [
       "How smooth does it sound, from 1 (lots of filler) to 10 (none)?",
       {
         counters: ["Silences of a second or more", "Non-words (um, uh)", "Filler words (like, so)"],
+        measureSilences: "Silences of a second or more",
       },
     ),
     stretch: {

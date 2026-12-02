@@ -1,8 +1,9 @@
 // Looking at a recording through the lesson's lens: what to look for, tap
 // counters and a gut guess from 1 to 10. Used for the baseline (Look Back)
 // and again for the practice clip (Compare).
-import { useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AudioLines, Minus, Plus } from "lucide-react";
+import { measureSilences } from "./audio";
 import { ModeSwitch, Player } from "./Player";
 import type { LookSpec, PlayMode, Review as ReviewRecord } from "./types";
 import { primary, secondary } from "./ui";
@@ -32,6 +33,23 @@ export function ReviewPanel({
   const [saving, setSaving] = useState(false);
   const bump = (name: string, by: number) =>
     setCounts((c) => ({ ...c, [name]: Math.max(0, (c[name] ?? 0) + by) }));
+  // Silences are measured from the sound; the count stays yours to correct.
+  const [measured, setMeasured] = useState<number | null>(null);
+  useEffect(() => {
+    const counter = look.measureSilences;
+    if (!counter || !blob) return;
+    let live = true;
+    measureSilences(blob)
+      .then((n) => {
+        if (!live) return;
+        setMeasured(n);
+        setCounts((c) => (c[counter] ? c : { ...c, [counter]: n }));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [blob, look.measureSilences]);
 
   return (
     <div className="space-y-4">
@@ -78,6 +96,13 @@ export function ReviewPanel({
             </div>
           ))}
         </div>
+      )}
+      {measured !== null && (
+        <p className="flex items-start gap-2 text-xs text-ink-3" data-measured-silences={measured}>
+          <AudioLines size={14} className="mt-px shrink-0" />
+          Measured from the sound: {measured} {measured === 1 ? "silence" : "silences"} of a second
+          or more. The counter starts there; change it if you heard it differently.
+        </p>
       )}
       <fieldset className="space-y-2">
         <legend className="text-sm">{look.guess}</legend>

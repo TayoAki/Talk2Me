@@ -57,6 +57,21 @@ export function speechIn(levels: number[], fromMs: number, toMs: number): [numbe
   return windows;
 }
 
+/** Silences of at least `minMs` between stretches of speech (not before the
+ * first word or after the last). */
+export function silences(speech: [number, number][], minMs = 1000): number {
+  let n = 0;
+  for (let i = 1; i < speech.length; i++) if (speech[i][0] - speech[i - 1][1] >= minMs) n++;
+  return n;
+}
+
+/** Counts the silences of a second or more in a recording. */
+export async function measureSilences(blob: Blob): Promise<number> {
+  const { samples, rate } = await decodeAudio(blob);
+  const levels = frameLevels(samples, rate);
+  return silences(speechIn(levels, 0, levels.length * FRAME_MS));
+}
+
 /** Words in a script, not counting pause marks. */
 export const wordCount = (script: string) =>
   script.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;

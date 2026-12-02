@@ -32,6 +32,8 @@ export interface LookSpec {
   guess: string;
   /** Show the timed-transcript count for fillers (lesson 6). */
   fillers?: boolean;
+  /** Measure the silences from the sound, for this counter. */
+  measureSilences?: string;
 }
 
 /** One card shown while practising: what to do now. */
