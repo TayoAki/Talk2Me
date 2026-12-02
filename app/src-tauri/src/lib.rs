@@ -9,6 +9,7 @@ mod chinese_script;
 pub mod cli;
 mod clipboard;
 mod commands;
+mod device;
 mod documents;
 pub mod engine_supervisor;
 mod helpers;
@@ -431,6 +432,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Practice's daily reminder, from login on.
     practice_reminder::start(app_handle);
+
+    // Whether the license is still on this computer, once a day.
+    licensing::start_activation_checks(app_handle);
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
@@ -906,6 +910,7 @@ pub fn run(cli_args: CliArgs) {
             commands::marshmemos::detect_active_app,
             licensing::get_license_status,
             licensing::activate_license,
+            licensing::reactivate_license,
             licensing::remove_license,
             local_ai::get_local_ai_status,
             local_ai::download_local_ai_model,

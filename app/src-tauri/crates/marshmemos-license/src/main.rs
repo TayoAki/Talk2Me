@@ -4,6 +4,7 @@
 //! marshmemos-license keygen --out ~/marshmemos-signing.key
 //! marshmemos-license issue --secret-file ~/marshmemos-signing.key --id order_123 --email a@b.com
 //! marshmemos-license verify --public-key <hex> <KEY>
+//! marshmemos-license verify-activation --public-key <hex> --license <id> --device <hash> <TOKEN>
 //! ```
 //!
 //! The secret key file must never be committed or shipped. The public key is
@@ -61,6 +62,18 @@ enum Command {
         #[arg(long)]
         public_key: String,
         key: String,
+    },
+    /// Check an activation the license server issued, as the app does.
+    VerifyActivation {
+        #[arg(long)]
+        public_key: String,
+        /// The license id it should be for.
+        #[arg(long)]
+        license: String,
+        /// The hashed device id it should be for.
+        #[arg(long)]
+        device: String,
+        token: String,
     },
 }
 
@@ -161,6 +174,22 @@ fn run(cli: Cli) -> Result<(), String> {
                 .map_err(|_| "the public key isn't 64 hex characters")?;
             let payload = license::verify(&key, &pk, &[])
                 .map_err(|e| format!("invalid key: {}", e.as_str()))?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())?
+            );
+            Ok(())
+        }
+        Command::VerifyActivation {
+            public_key,
+            license: license_id,
+            device,
+            token,
+        } => {
+            let pk = license::parse_public_key(&public_key)
+                .map_err(|_| "the public key isn't 64 hex characters")?;
+            let payload = license::verify_activation(&token, &pk, &license_id, &device)
+                .map_err(|e| format!("invalid activation: {}", e.as_str()))?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())?

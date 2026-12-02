@@ -909,14 +909,14 @@
       },
       "key": {
         "title": "License Key",
-        "description": "Paste the key you received after checkout.",
+        "description": "Paste the key you received after checkout. It works on one computer at a time, and activating needs the internet once.",
         "placeholder": "Paste your license key",
         "activate": "Activate",
         "activating": "Activating…"
       },
       "remove": {
         "title": "Remove License",
-        "description": "Removes the key from this computer, for example before you move to a new one. Keep your key to add it again.",
+        "description": "Takes the license off this computer and frees it for another one. Keep your key to add it again.",
         "button": "Remove",
         "confirm": "Remove License",
         "cancel": "Cancel"
@@ -928,7 +928,22 @@
         "revoked": "This key has been deactivated. Contact support if you think that's a mistake.",
         "no_public_key": "This build of Marshmemos can't accept license keys. Official releases can.",
         "storage": "Marshmemos couldn't save the license on this computer. Try again.",
+        "offline": "Activating needs the internet once. Connect and try again.",
+        "server": "The Marshmemos license server didn't answer. Try again in a minute.",
+        "refunded": "This purchase was refunded, so its key no longer activates.",
+        "other_device": "This license is active on {{device}}. Remove it there, or release it on your license page, then try again.",
+        "other_device_unnamed": "This license is active on another computer. Remove it there, or release it on your license page, then try again.",
         "unknown": "Something went wrong ({{error}}). Try again."
+      },
+      "manage": {
+        "title": "Your License Online",
+        "description": "See which computer the license is on, move it, or get your key again.",
+        "button": "Open"
+      },
+      "moved": {
+        "released": "Your license was moved to another computer, so it's off on this one.",
+        "refunded": "This purchase was refunded, so its license is off.",
+        "reactivate": "Use It on This Computer"
       }
     },
     "history": {

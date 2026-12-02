@@ -14,6 +14,9 @@ use ed25519_dalek::{Signature, Verifier};
 use serde::{Deserialize, Serialize};
 
 pub const KEY_PREFIX: &str = "T2M1";
+/// Prefix of an activation: the license server's proof that a license is
+/// active on one device.
+pub const ACTIVATION_PREFIX: &str = "T2A1";
 
 /// What a license key says.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,6 +35,19 @@ pub struct LicensePayload {
     pub issued: String,
 }
 
+/// What an activation says: this license is active on this device. Signed
+/// by the license server with the same key as license keys.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActivationPayload {
+    pub v: u8,
+    /// The license id.
+    pub license: String,
+    /// The device's hashed id.
+    pub device: String,
+    /// Activation date, YYYY-MM-DD.
+    pub issued: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LicenseError {
     /// Not in the `T2M1.payload.signature` shape.
@@ -45,6 +61,8 @@ pub enum LicenseError {
     Revoked,
     /// The app was built without a valid public key.
     NoPublicKey,
+    /// An activation for another license or another device.
+    WrongActivation,
 }
 
 impl LicenseError {
@@ -55,6 +73,7 @@ impl LicenseError {
             LicenseError::UnsupportedVersion => "unsupported_version",
             LicenseError::Revoked => "revoked",
             LicenseError::NoPublicKey => "no_public_key",
+            LicenseError::WrongActivation => "wrong_activation",
         }
     }
 }
@@ -78,14 +97,33 @@ pub fn verify(
     public_key: &VerifyingKey,
     revoked_ids: &[&str],
 ) -> Result<LicensePayload, LicenseError> {
-    let key = normalize_key(key);
-    let mut parts = key.split('.');
-    let (Some(prefix), Some(payload_b64), Some(sig_b64), None) =
+    let payload_bytes = open_signed(KEY_PREFIX, key, public_key)?;
+    let payload: LicensePayload =
+        serde_json::from_slice(&payload_bytes).map_err(|_| LicenseError::Malformed)?;
+    if payload.v != 1 {
+        return Err(LicenseError::UnsupportedVersion);
+    }
+    if is_revoked(&payload.id, revoked_ids) {
+        return Err(LicenseError::Revoked);
+    }
+    Ok(payload)
+}
+
+/// The payload bytes of a `<prefix>.<payload>.<signature>` token, once its
+/// signature checks out.
+fn open_signed(
+    prefix: &str,
+    token: &str,
+    public_key: &VerifyingKey,
+) -> Result<Vec<u8>, LicenseError> {
+    let token = normalize_key(token);
+    let mut parts = token.split('.');
+    let (Some(got_prefix), Some(payload_b64), Some(sig_b64), None) =
         (parts.next(), parts.next(), parts.next(), parts.next())
     else {
         return Err(LicenseError::Malformed);
     };
-    if prefix != KEY_PREFIX {
+    if got_prefix != prefix {
         return Err(LicenseError::Malformed);
     }
     let payload_bytes = URL_SAFE_NO_PAD
@@ -98,15 +136,39 @@ pub fn verify(
     public_key
         .verify(&payload_bytes, &signature)
         .map_err(|_| LicenseError::BadSignature)?;
-    let payload: LicensePayload =
-        serde_json::from_slice(&payload_bytes).map_err(|_| LicenseError::Malformed)?;
+    Ok(payload_bytes)
+}
+
+/// Checks an activation from the license server: signed with the license
+/// key, for `license_id`, on `device`.
+pub fn verify_activation(
+    token: &str,
+    public_key: &VerifyingKey,
+    license_id: &str,
+    device: &str,
+) -> Result<ActivationPayload, LicenseError> {
+    let bytes = open_signed(ACTIVATION_PREFIX, token, public_key)?;
+    let payload: ActivationPayload =
+        serde_json::from_slice(&bytes).map_err(|_| LicenseError::Malformed)?;
     if payload.v != 1 {
         return Err(LicenseError::UnsupportedVersion);
     }
-    if is_revoked(&payload.id, revoked_ids) {
-        return Err(LicenseError::Revoked);
+    if payload.license != license_id || payload.device != device {
+        return Err(LicenseError::WrongActivation);
     }
     Ok(payload)
+}
+
+/// Whether a license must also be activated on this device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeviceCheck<'a> {
+    /// Builds without a license server: a valid key is enough.
+    Off,
+    /// The key counts only with an activation for this device.
+    On {
+        activation: Option<&'a str>,
+        device: &'a str,
+    },
 }
 
 pub fn is_revoked(id: &str, revoked_ids: &[&str]) -> bool {
@@ -144,18 +206,27 @@ impl Entitlement {
         !matches!(self, Entitlement::Expired)
     }
 
-    /// Works out the entitlement from a stored key (if any) and the trial.
+    /// Works out the entitlement from a stored key (if any), its activation
+    /// on this device where one is needed, and the trial.
     pub fn resolve(
         stored_key: Option<&str>,
         public_key: Option<&VerifyingKey>,
         revoked_ids: &[&str],
+        device_check: DeviceCheck<'_>,
         trial_started_at: u64,
         now: u64,
         trial_days: u32,
     ) -> Self {
         if let (Some(key), Some(pk)) = (stored_key.filter(|k| !k.trim().is_empty()), public_key) {
             if let Ok(license) = verify(key, pk, revoked_ids) {
-                return Entitlement::Licensed { license };
+                let active_here = match device_check {
+                    DeviceCheck::Off => true,
+                    DeviceCheck::On { activation, device } => activation
+                        .is_some_and(|a| verify_activation(a, pk, &license.id, device).is_ok()),
+                };
+                if active_here {
+                    return Entitlement::Licensed { license };
+                }
             }
         }
         match trial_days_left(trial_started_at, now, trial_days) {
@@ -201,12 +272,27 @@ pub mod issue {
 
     /// Signs `payload` into a license key.
     pub fn issue(payload: &LicensePayload, secret: &SigningKey) -> String {
-        let json = serde_json::to_vec(payload).expect("payload serializes");
-        let signature = secret.sign(&json);
+        signed(
+            KEY_PREFIX,
+            &serde_json::to_vec(payload).expect("payload serializes"),
+            secret,
+        )
+    }
+
+    /// Signs an activation, as the license server does.
+    pub fn issue_activation(payload: &ActivationPayload, secret: &SigningKey) -> String {
+        signed(
+            ACTIVATION_PREFIX,
+            &serde_json::to_vec(payload).expect("payload serializes"),
+            secret,
+        )
+    }
+
+    fn signed(prefix: &str, json: &[u8], secret: &SigningKey) -> String {
         format!(
-            "{KEY_PREFIX}.{}.{}",
-            URL_SAFE_NO_PAD.encode(&json),
-            URL_SAFE_NO_PAD.encode(signature.to_bytes())
+            "{prefix}.{}.{}",
+            URL_SAFE_NO_PAD.encode(json),
+            URL_SAFE_NO_PAD.encode(secret.sign(json).to_bytes())
         )
     }
 }
@@ -320,15 +406,95 @@ mod tests {
         let pk = secret.verifying_key();
         let key = sign(&payload(), &secret);
         let now = 10 * DAY;
-        let licensed = Entitlement::resolve(Some(&key), Some(&pk), &[], 0, now, 7);
+        let off = DeviceCheck::Off;
+        let licensed = Entitlement::resolve(Some(&key), Some(&pk), &[], off, 0, now, 7);
         assert!(matches!(licensed, Entitlement::Licensed { .. }));
         assert!(licensed.pro());
 
-        let trial = Entitlement::resolve(Some("junk"), Some(&pk), &[], now - DAY, now, 7);
+        let trial = Entitlement::resolve(Some("junk"), Some(&pk), &[], off, now - DAY, now, 7);
         assert_eq!(trial, Entitlement::Trial { days_left: 6 });
 
-        let expired = Entitlement::resolve(None, Some(&pk), &[], 0, now, 7);
+        let expired = Entitlement::resolve(None, Some(&pk), &[], off, 0, now, 7);
         assert_eq!(expired, Entitlement::Expired);
         assert!(!expired.pro());
+    }
+
+    fn activation(license: &str, device: &str, key: &SigningKey) -> String {
+        let json = serde_json::to_vec(&ActivationPayload {
+            v: 1,
+            license: license.into(),
+            device: device.into(),
+            issued: "2026-12-02".into(),
+        })
+        .unwrap();
+        format!(
+            "{ACTIVATION_PREFIX}.{}.{}",
+            URL_SAFE_NO_PAD.encode(&json),
+            URL_SAFE_NO_PAD.encode(key.sign(&json).to_bytes())
+        )
+    }
+
+    #[test]
+    fn activations_hold_only_for_their_license_and_device() {
+        let secret = keypair();
+        let pk = secret.verifying_key();
+        let token = activation("order_123", "device-a", &secret);
+        assert_eq!(
+            verify_activation(&token, &pk, "order_123", "device-a")
+                .unwrap()
+                .device,
+            "device-a"
+        );
+        assert_eq!(
+            verify_activation(&token, &pk, "order_123", "device-b"),
+            Err(LicenseError::WrongActivation)
+        );
+        assert_eq!(
+            verify_activation(&token, &pk, "order_999", "device-a"),
+            Err(LicenseError::WrongActivation)
+        );
+        let forged = activation("order_123", "device-a", &keypair());
+        assert_eq!(
+            verify_activation(&forged, &pk, "order_123", "device-a"),
+            Err(LicenseError::BadSignature)
+        );
+        // A license key isn't an activation, and the other way round.
+        let key = sign(&payload(), &secret);
+        assert_eq!(
+            verify_activation(&key, &pk, "order_123", "device-a"),
+            Err(LicenseError::Malformed)
+        );
+        assert_eq!(verify(&token, &pk, &[]), Err(LicenseError::Malformed));
+    }
+
+    #[test]
+    fn with_a_license_server_a_key_needs_this_devices_activation() {
+        let secret = keypair();
+        let pk = secret.verifying_key();
+        let key = sign(&payload(), &secret);
+        let now = 30 * DAY;
+        let here = activation("order_123", "device-a", &secret);
+        let resolve = |activation: Option<&str>| {
+            Entitlement::resolve(
+                Some(&key),
+                Some(&pk),
+                &[],
+                DeviceCheck::On {
+                    activation,
+                    device: "device-a",
+                },
+                0,
+                now,
+                14,
+            )
+        };
+        assert!(matches!(resolve(Some(&here)), Entitlement::Licensed { .. }));
+        assert_eq!(
+            resolve(None),
+            Entitlement::Expired,
+            "a key alone isn't enough"
+        );
+        let elsewhere = activation("order_123", "device-b", &secret);
+        assert_eq!(resolve(Some(&elsewhere)), Entitlement::Expired);
     }
 }

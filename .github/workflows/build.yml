@@ -118,11 +118,12 @@ jobs:
       # so they're exported only when set: an empty MARSHMEMOS_BUY_URL would
       # replace the app's default link with "". A release without the public
       # key could never accept a license key, so it stops here instead.
-      - name: Configure license public key and buy URL
+      - name: Configure license public key, buy URL and site
         shell: bash
         env:
           LICENSE_PUBLIC_KEY: ${{ vars.MARSHMEMOS_LICENSE_PUBLIC_KEY || vars.TALK2ME_LICENSE_PUBLIC_KEY }}
           BUY_URL: ${{ vars.MARSHMEMOS_BUY_URL || vars.TALK2ME_BUY_URL }}
+          SITE_URL: ${{ vars.MARSHMEMOS_SITE_URL }}
           IS_RELEASE: ${{ inputs.release-id != '' }}
         run: |
           set -eo pipefail # optional variables may be empty
@@ -142,7 +143,14 @@ jobs:
           if [ -n "$BUY_URL" ]; then
             echo "MARSHMEMOS_BUY_URL=$BUY_URL" >> "$GITHUB_ENV"
           elif [ "$IS_RELEASE" = "true" ]; then
-            echo "::warning::MARSHMEMOS_BUY_URL is not set, so Buy opens the app's built-in default link."
+            echo "::warning::MARSHMEMOS_BUY_URL is not set, so Buy opens the site's pricing, or the app's built-in default link."
+          fi
+          # The site that activates licenses on one computer (site/). Without
+          # it, a valid key alone unlocks the app, on any number of computers.
+          if [ -n "$SITE_URL" ]; then
+            echo "MARSHMEMOS_SITE_URL=$SITE_URL" >> "$GITHUB_ENV"
+          elif [ "$IS_RELEASE" = "true" ]; then
+            echo "::warning::MARSHMEMOS_SITE_URL is not set, so licenses aren't kept to one computer."
           fi
 
       # Decides which signers run. Secrets can't be tested in `if:`, so this

@@ -20,6 +20,9 @@ const LICENSE_ERROR_CODES = [
   "revoked",
   "no_public_key",
   "storage",
+  "offline",
+  "server",
+  "refunded",
 ] as const;
 
 type LicenseErrorCode = (typeof LICENSE_ERROR_CODES)[number];
@@ -27,10 +30,19 @@ type LicenseErrorCode = (typeof LICENSE_ERROR_CODES)[number];
 const isLicenseErrorCode = (code: string): code is LicenseErrorCode =>
   (LICENSE_ERROR_CODES as readonly string[]).includes(code);
 
-const licenseErrorMessage = (t: TFunction, code: string) =>
-  isLicenseErrorCode(code)
+const OTHER_DEVICE = "other_device:";
+
+const licenseErrorMessage = (t: TFunction, code: string) => {
+  if (code.startsWith(OTHER_DEVICE)) {
+    const device = code.slice(OTHER_DEVICE.length).trim();
+    return device
+      ? t("settings.license.errors.other_device", { device })
+      : t("settings.license.errors.other_device_unnamed");
+  }
+  return isLicenseErrorCode(code)
     ? t(`settings.license.errors.${code}`)
     : t("settings.license.errors.unknown", { error: code });
+};
 
 /** A license's YYYY-MM-DD issue date in the app's language. */
 const formatIssued = (issued: string, locale: string) => {
@@ -143,14 +155,33 @@ export const LicenseSettings: React.FC = () => {
     }
   };
 
-  const handleBuy = async () => {
-    if (!status?.buy_url) return;
+  const handleReactivate = async () => {
+    setBusy(true);
+    setError(null);
     try {
-      await openUrl(status.buy_url);
+      const result = await commands.reactivateLicense();
+      if (result.status === "ok") {
+        setStatus(result.data);
+      } else {
+        setError(licenseErrorMessage(t, result.error));
+      }
     } catch (e) {
-      console.error("Failed to open the buy link:", e);
+      setError(licenseErrorMessage(t, String(e)));
+    } finally {
+      await refresh();
+      setBusy(false);
     }
   };
+
+  const open = async (url: string | null | undefined) => {
+    if (!url) return;
+    try {
+      await openUrl(url);
+    } catch (e) {
+      console.error("Failed to open the link:", e);
+    }
+  };
+  const handleBuy = () => open(status?.buy_url);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (isComposingKeyEvent(e.nativeEvent)) return;
@@ -186,6 +217,28 @@ export const LicenseSettings: React.FC = () => {
         {loadFailed && (
           <Alert variant="error" contained>
             {t("settings.license.loadFailed")}
+          </Alert>
+        )}
+
+        {status && !licensed && status.moved && (
+          <Alert variant="warning" contained>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {status.moved === "refunded"
+                  ? t("settings.license.moved.refunded")
+                  : t("settings.license.moved.released")}
+              </span>
+              {status.saved_license && status.moved !== "refunded" && (
+                <Button
+                  onClick={handleReactivate}
+                  disabled={busy}
+                  variant="secondary"
+                  size="md"
+                >
+                  {t("settings.license.moved.reactivate")}
+                </Button>
+              )}
+            </div>
           </Alert>
         )}
 
@@ -250,6 +303,25 @@ export const LicenseSettings: React.FC = () => {
                 {t("settings.license.errors.no_public_key")}
               </p>
             )}
+          </SettingContainer>
+        )}
+
+        {status?.manage_url && (
+          <SettingContainer
+            title={t("settings.license.manage.title")}
+            description={t("settings.license.manage.description")}
+            descriptionMode="inline"
+            grouped={true}
+          >
+            <Button
+              onClick={() => open(status.manage_url)}
+              variant="secondary"
+              size="md"
+              className="inline-flex items-center gap-1.5"
+            >
+              {t("settings.license.manage.button")}
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
           </SettingContainer>
         )}
 

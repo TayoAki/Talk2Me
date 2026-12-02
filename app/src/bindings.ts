@@ -1117,9 +1117,10 @@ async getLicenseStatus() : Promise<LicenseStatus> {
     return await TAURI_INVOKE("get_license_status");
 },
 /**
- * Checks and saves a license key. The error is a code the frontend
- * translates: `malformed`, `bad_signature`, `unsupported_version`,
- * `revoked`, `no_public_key` or `storage`.
+ * Checks a license key, activates it on this computer and saves it. The
+ * error is a code the frontend translates: `malformed`, `bad_signature`,
+ * `unsupported_version`, `revoked`, `no_public_key`, `storage`, `offline`,
+ * `server`, `refunded` or `other_device:<name>`.
  */
 async activateLicense(key: string) : Promise<Result<LicenseStatus, string>> {
     try {
@@ -1129,6 +1130,20 @@ async activateLicense(key: string) : Promise<Result<LicenseStatus, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Activates the saved key on this computer again, after it was moved.
+ */
+async reactivateLicense() : Promise<Result<LicenseStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("reactivate_license") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Takes the license off this computer, freeing it for another one.
+ */
 async removeLicense() : Promise<Result<LicenseStatus, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("remove_license") };
@@ -1922,7 +1937,21 @@ export type LicenseStatus = { entitlement: Entitlement; trial_days: number; buy_
 /**
  * False in builds made without a public key: no key can be activated.
  */
-accepts_keys: boolean }
+accepts_keys: boolean; 
+/**
+ * The site's page for moving a license between computers, when the
+ * build knows the site.
+ */
+manage_url: string | null; 
+/**
+ * A saved, valid key that isn't active on this computer (it was moved
+ * to another one); `reactivate_license` tries it again.
+ */
+saved_license: LicensePayload | null; 
+/**
+ * Why the license came off this computer: "released" or "refunded".
+ */
+moved: string | null }
 export type LocalAiDownload = { model_id: string; done_bytes: number; total_bytes: number; error: string | null }
 export type LocalAiStatus = { 
 /**
