@@ -262,7 +262,14 @@ await page.getByRole("button", { name: "Start the lesson" }).click();
 await guess(page, 5);
 await page.getByRole("button", { name: "Done looking" }).click();
 await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
-check("the passage is on the teleprompter", (await page.locator("[data-script]").count()) === 1);
+check(
+  "the passage is on the teleprompter",
+  await page
+    .locator("[data-stretch] [data-script]")
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false),
+);
 await page.getByRole("button", { name: "Start recording" }).click();
 check("self-view is off while reading", await page.locator("[data-self-view-off]").isVisible());
 for (const _ of [1, 2]) {
@@ -527,6 +534,41 @@ check(
     both.some((v) => v.status === "complete" && v.retake),
 );
 await fresh.browser.close();
+
+// A blocked camera says where to allow it, and Try again picks it up.
+const blocked = await start();
+page = blocked.page;
+await onboard(page);
+await page.evaluate(() => {
+  const media = navigator.mediaDevices;
+  window.realGetUserMedia = media.getUserMedia.bind(media);
+  media.getUserMedia = () =>
+    Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+});
+await page.getByRole("button", { name: "Start", exact: true }).click();
+await page.locator('[data-camera-problem="blocked"]').waitFor();
+check(
+  "a blocked camera says where to allow it",
+  (await page.locator("[data-camera-problem]").innerText()).includes(
+    "Allow the camera and microphone",
+  ),
+);
+check(
+  "and recording waits for it",
+  await page.getByRole("button", { name: "Start recording" }).isDisabled(),
+);
+await page.screenshot({ path: `${shots}/practice-camera-blocked.png` });
+await page.evaluate(() => {
+  navigator.mediaDevices.getUserMedia = window.realGetUserMedia;
+});
+await page.getByRole("button", { name: "Try again" }).click();
+await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+check(
+  "once allowed, Try again starts the camera",
+  (await page.locator("[data-camera-problem]").count()) === 0 &&
+    (await page.getByRole("button", { name: "Start recording" }).isEnabled()),
+);
+await blocked.browser.close();
 
 let failed = 0;
 for (const [name, ok] of checks) {

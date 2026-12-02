@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Circle, Lock, Square } from "lucide-react";
 import { BASELINE_MAX_MS, BASELINE_MIN_MS } from "./lessons";
+import { CameraProblem, SpaceWarning, cameraErrorOf } from "./CameraProblem";
 import { clockSpeed, closeCamera, openCamera, startTake, type Take } from "./camera";
 import { FramingGuide } from "./FramingGuide";
 import { useHost } from "./host";
@@ -18,15 +19,6 @@ type Phase =
   | { name: "short"; reached_ms: number }
   | { name: "saving" }
   | { name: "sealed"; partial: boolean };
-
-const cameraHelp = (platform: string) =>
-  platform === "iphone"
-    ? "Allow the camera and microphone in Settings > Marshmemos, then come back."
-    : platform === "mac"
-      ? "Allow the camera and microphone in System Settings > Privacy & Security, then come back."
-      : platform === "desktop"
-        ? "Allow the camera and microphone in your system's privacy settings, then come back."
-        : "Allow the camera and microphone for this site, then try again.";
 
 export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => void }) {
   const host = useHost();
@@ -46,7 +38,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
       setStream(s);
       return s;
     } catch (e) {
-      setCameraError((e as Error).name === "NotAllowedError" ? "blocked" : (e as Error).message);
+      setCameraError(cameraErrorOf(e));
       return null;
     }
   }, [lesson.camera]);
@@ -221,15 +213,10 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
                 />
               </div>
             )}
-            {cameraError && (
-              <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white">
-                {cameraError === "blocked"
-                  ? `Marshmemos can't use the camera. ${cameraHelp(host.platform)}`
-                  : `The camera didn't start: ${cameraError}`}
-              </div>
-            )}
+            {cameraError && <CameraProblem error={cameraError} onRetry={() => void connect()} />}
           </div>
 
+          {phase.name === "setup" && <SpaceWarning />}
           {lesson.prompt && (
             <div className="rounded-lg border border-line p-4">
               <p className="text-xs text-ink-3">Talk about</p>

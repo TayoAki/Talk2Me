@@ -4,6 +4,7 @@
 // takes selfies instead: seven, a warm-up, then seven more.
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Camera, ChevronRight, Circle, EyeOff, Square } from "lucide-react";
+import { CameraProblem, SpaceWarning, cameraErrorOf } from "./CameraProblem";
 import { closeCamera, openCamera, startTake, type Take } from "./camera";
 import { FramingGuide } from "./FramingGuide";
 import { useHost } from "./host";
@@ -43,7 +44,7 @@ function useCamera(facing: "front" | "back") {
       setStream(s);
       return s;
     } catch (e) {
-      setError((e as Error).name === "NotAllowedError" ? "blocked" : (e as Error).message);
+      setError(cameraErrorOf(e));
       return null;
     }
   }, [facing]);
@@ -199,6 +200,7 @@ function CardStretch({
   const current = recording ? spec.cards[card] : null;
   return (
     <div className="space-y-4" data-stretch>
+      {!recording && <SpaceWarning />}
       {!recording && spec.before && (
         <div className="rounded-lg border border-line p-4">
           <p className="mb-2 text-sm font-medium">First</p>
@@ -224,13 +226,7 @@ function CardStretch({
             <Circle size={10} className="fill-red-500 text-red-500" /> {clock(elapsed)}
           </span>
         )}
-        {error && (
-          <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white">
-            {error === "blocked"
-              ? "Marshmemos can't use the camera. Allow it in your privacy settings."
-              : error}
-          </div>
-        )}
+        {error && <CameraProblem error={error} onRetry={() => void connect()} />}
       </Preview>
 
       {current ? (
@@ -306,7 +302,7 @@ function PhotoStretch({
   onDone: () => void;
 }) {
   const host = useHost();
-  const { stream, error } = useCamera("front");
+  const { stream, error, connect } = useCamera("front");
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<"cold" | "warmup" | "warm">("cold");
   const [index, setIndex] = useState(0);
@@ -360,11 +356,7 @@ function PhotoStretch({
   return (
     <div className="space-y-4" data-photos={phase}>
       <Preview stream={stream} mirror hidden={false} lesson={lesson} videoRef={video}>
-        {error && (
-          <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white">
-            Marshmemos can't use the camera. Allow it in your privacy settings.
-          </div>
-        )}
+        {error && <CameraProblem error={error} onRetry={() => void connect()} />}
       </Preview>
       {phase === "warmup" ? (
         <div className="space-y-3 rounded-lg border border-line p-4">
