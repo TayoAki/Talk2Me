@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// One row of a lesson's gear table: the gear, and the fastest pace in it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Gear {
     pub gear: u8,
     /// Words per minute up to which this gear applies.
@@ -14,6 +15,7 @@ pub struct Gear {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Pace {
     /// From the first speech to the last, in milliseconds.
     pub speaking_ms: u64,

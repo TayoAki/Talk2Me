@@ -25,6 +25,7 @@ pub const DAYS_TO_PASS_BY_CHOICE: Day = 7;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum MissionKind {
     Daily { days: u32 },
     Count { slots: Vec<String> },
@@ -32,6 +33,7 @@ pub enum MissionKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Mission {
     pub kind: MissionKind,
     pub started_on: Day,
@@ -47,6 +49,7 @@ pub struct Mission {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct CheckIn {
     pub day: Day,
     pub did_it: bool,
@@ -67,6 +70,7 @@ pub struct CheckIn {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct MissionStatus {
     /// Day of the mission today, from 1.
     pub day_number: u32,

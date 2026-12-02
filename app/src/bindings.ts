@@ -1297,6 +1297,19 @@ async practiceActivityDay(localMs: number) : Promise<number> {
     return await TAURI_INVOKE("practice_activity_day", { localMs });
 },
 /**
+ * Where a mission stands today, given its check-ins.
+ */
+async practiceMissionStatus(mission: Mission, checkIns: CheckIn[], today: number) : Promise<MissionStatus> {
+    return await TAURI_INVOKE("practice_mission_status", { mission, checkIns, today });
+},
+/**
+ * Pace of a read: the passage's word count, where speech was found
+ * (`[start_ms, end_ms]`) and the lesson's gear table.
+ */
+async practicePace(words: number, speech: ([number, number])[], table: Gear[]) : Promise<Pace> {
+    return await TAURI_INVOKE("practice_pace", { words, speech, table });
+},
+/**
  * Moves an inbox file where `filing` says. Returns where it went, from the
  * top of the sync folder.
  */
@@ -1681,6 +1694,23 @@ export type BindingResponse = { success: boolean; binding: ShortcutBinding | nul
  * Per-category settings chosen by the user.
  */
 export type CategoryStyle = { category: AppCategory; preset: StylePreset; custom_instruction?: string }
+export type CheckIn = { day: number; did_it: boolean; 
+/**
+ * Which conversation, for a count mission.
+ */
+slot?: string | null; 
+/**
+ * Which level, for a ladder mission (from 1).
+ */
+level?: number | null; 
+/**
+ * How easy it felt, 1 to 5.
+ */
+ease?: number | null; reflection?: string; 
+/**
+ * The listening trap noticed, if the mission asks.
+ */
+trap?: string | null }
 /**
  * Script applied to Mandarin and Cantonese output. Traditional carries its region
  * (Taiwan vs Hong Kong forms, e.g. 裡/裏) rather than guessing it.
@@ -1710,6 +1740,14 @@ export type DetectedApp = { context: ActiveContext; category: AppCategory; sourc
  * What the user may use.
  */
 export type Entitlement = { kind: "licensed"; license: LicensePayload } | { kind: "trial"; days_left: number } | { kind: "expired" }
+/**
+ * One row of a lesson's gear table: the gear, and the fastest pace in it.
+ */
+export type Gear = { gear: number; 
+/**
+ * Words per minute up to which this gear applies.
+ */
+up_to_wpm: number }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
 /**
@@ -1895,6 +1933,66 @@ export type McpSetup = { command: string; args: string[];
  * other clients that use the same file format.
  */
 config_json: string }
+export type Mission = { kind: MissionKind; started_on: number; 
+/**
+ * Days added after it ended short (0 or [`EXTRA_DAYS`]).
+ */
+extra_days?: number; 
+/**
+ * Finished early with a reflection.
+ */
+skipped?: boolean; 
+/**
+ * Ladder levels passed by choice, by level number from 1.
+ */
+passed_by_choice?: number[] }
+export type MissionKind = { type: "daily"; days: number } | { type: "count"; slots: string[] } | { type: "ladder"; levels: string[] }
+export type MissionStatus = { 
+/**
+ * Day of the mission today, from 1.
+ */
+day_number: number; 
+/**
+ * Days, conversations or levels done.
+ */
+done: number; 
+/**
+ * Days, conversations or levels in all.
+ */
+total: number; 
+/**
+ * The minimum done for the lesson to be finished (before skipping).
+ */
+enough: number; 
+/**
+ * The lesson can be finished now (One Thing note).
+ */
+can_finish: boolean; 
+/**
+ * A daily mission ended short and can run [`EXTRA_DAYS`] more.
+ */
+can_extend: boolean; 
+/**
+ * Today has a check-in.
+ */
+checked_in_today: boolean; 
+/**
+ * The ladder level being worked on (from 1), past the last when all
+ * are passed.
+ */
+level: number | null; 
+/**
+ * The current ladder level can be passed by choice.
+ */
+can_pass_by_choice: boolean; 
+/**
+ * Count slots still to do.
+ */
+slots_left: string[]; 
+/**
+ * The trap picked most often, if any.
+ */
+top_trap: string | null }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; source: ModelSource; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean; supports_streaming: boolean; supports_language_detection: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 /**
@@ -2098,6 +2196,15 @@ export type OverlayPosition = "top" | "bottom"
  * streaming mode (that is driven purely by model capability).
  */
 export type OverlayStyle = "none" | "minimal" | "live"
+export type Pace = { 
+/**
+ * From the first speech to the last, in milliseconds.
+ */
+speaking_ms: number; words_per_minute: number; 
+/**
+ * None when the lesson has no gear table, or the pace is past its last row.
+ */
+gear: number | null }
 export type PaginatedHistory = { entries: HistoryEntry[]; has_more: boolean }
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v" | "external_script"
 export type PermissionAccess = "allowed" | "denied" | "unknown"

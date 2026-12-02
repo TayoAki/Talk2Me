@@ -1,12 +1,39 @@
 // The Practice rules both apps provide from marshmemos-core: through
 // WebAssembly on the iPhone and the web, natively on the Mac.
-import type { Day, LessonState, Progress, Streak } from "./types";
+import type {
+  CheckIn,
+  Day,
+  LessonState,
+  MissionKind,
+  MissionStatus,
+  Pace,
+  Progress,
+  Streak,
+} from "./types";
+
+/** A mission as the rules see it. */
+export interface MissionInput {
+  kind: MissionKind;
+  started_on: Day;
+  extra_days: number;
+  skipped: boolean;
+  passed_by_choice: number[];
+}
+
+/** One row of a pace table: the gear, and the fastest words per minute in it. */
+export interface Gear {
+  gear: number;
+  up_to_wpm: number;
+}
 
 export interface PracticeRules {
   lessonStates(count: number, progress: Progress[], today: Day): Promise<LessonState[]>;
   streak(activeDays: Day[], today: Day): Promise<Streak>;
   /** The day an action at `localMs` counts for (3 a.m. grace). */
   activityDay(localMs: number): Promise<Day>;
+  missionStatus(mission: MissionInput, checkIns: CheckIn[], today: Day): Promise<MissionStatus>;
+  /** Pace of a read of `words` words, given where speech was found. */
+  pace(words: number, speech: [number, number][], table: Gear[]): Promise<Pace>;
 }
 
 const DAY_MS = 86_400_000;

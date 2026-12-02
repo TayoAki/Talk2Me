@@ -17,6 +17,52 @@ export type LessonKind =
   /** Practice with real people, checked in over days. */
   | "mission";
 
+/** How a recording is played back in Look Back and Compare. */
+export type PlayMode = "normal" | "audio_only" | "muted";
+
+/** Look Back: the baseline through one lens. */
+export interface LookSpec {
+  /** Ways to watch it, in the order the lesson suggests. */
+  modes: PlayMode[];
+  /** What to look for, as questions. */
+  questions: string[];
+  /** Things to tap a counter for while watching. */
+  counters?: string[];
+  /** The gut-guess rating, 1 to 10. */
+  guess: string;
+  /** Show the timed-transcript count for fillers (lesson 6). */
+  fillers?: boolean;
+}
+
+/** One card shown while practising: what to do now. */
+export interface Card {
+  /** Short heading: "Happy", "Level 3", "Slow". */
+  title: string;
+  /** What to do, in a line. */
+  say?: string;
+}
+
+/** Stretch: the guided, exaggerated practice. */
+export type StretchSpec =
+  | {
+      kind: "cards";
+      /** Steps before recording (a warm-up, a reset). */
+      before?: string[];
+      cards: Card[];
+      /** Text on the teleprompter, the same for every card. */
+      script?: string;
+      /** For pace: the script's word count is used per card. */
+      pace?: boolean;
+      /** Hide the preview while recording (front camera, script on screen). */
+      selfViewOff?: boolean;
+    }
+  | {
+      kind: "photos";
+      /** One selfie per card, before and after a warm-up. */
+      cards: Card[];
+      warmUp: string[];
+    };
+
 export interface Lesson {
   number: number;
   track: Track;
@@ -34,8 +80,29 @@ export interface Lesson {
   setup: string[];
   /** What to talk about while recording, for baselines. */
   prompt?: string;
-  /** The real-world days a mission lasts. */
-  missionDays?: number;
+  /** The skill the One Thing note is about: "voice", "posture". */
+  skill?: string;
+  look?: LookSpec;
+  stretch?: StretchSpec;
+  mission?: MissionSpec;
+  /** Read your One Thing notes before starting (lesson 13). */
+  reviewNotes?: boolean;
+}
+
+export type MissionKind =
+  | { type: "daily"; days: number }
+  | { type: "count"; slots: string[] }
+  | { type: "ladder"; levels: string[] };
+
+export interface MissionSpec {
+  kind: MissionKind;
+  brief: string[];
+  /** Asked at each check-in. */
+  question: string;
+  /** Levels or slots described, for ladders and counts. */
+  steps?: string[];
+  /** A reference card shown during the mission. */
+  reference?: { title: string; lines: string[] };
 }
 
 export interface Progress {
@@ -78,12 +145,115 @@ export interface Video {
   /** A technical retake replaced an unfinished take. */
   retake: boolean;
   mime: string;
+  /** Stretch clips: when each card started, in ms from the start. */
+  marks?: number[];
+}
+
+/** A look at a recording through the lesson's lens: before (the baseline)
+ * or after (the stretch). */
+export interface Review {
+  id?: number;
+  lesson: number;
+  phase: "before" | "after";
+  video_id: number | null;
+  counts: Record<string, number>;
+  /** The gut guess, 1 to 10. */
+  guess: number | null;
+  /** Answers to the lens questions. */
+  notes: string;
+  at: number;
+}
+
+/** The One Thing note that finishes a lesson. */
+export interface FocusNote {
+  id?: number;
+  lesson: number;
+  skill: string;
+  text: string;
+  at: number;
+}
+
+export interface MissionRecord {
+  lesson: number;
+  started_on: Day;
+  extra_days: number;
+  skipped: boolean;
+  skip_reflection?: string;
+  passed_by_choice: number[];
+}
+
+export interface CheckIn {
+  id?: number;
+  lesson: number;
+  day: Day;
+  did_it: boolean;
+  slot?: string | null;
+  level?: number | null;
+  ease?: number | null;
+  reflection: string;
+  trap?: string | null;
+  at: number;
+}
+
+export interface MissionStatus {
+  day_number: number;
+  done: number;
+  total: number;
+  enough: number;
+  can_finish: boolean;
+  can_extend: boolean;
+  checked_in_today: boolean;
+  level: number | null;
+  can_pass_by_choice: boolean;
+  slots_left: string[];
+  top_trap: string | null;
+}
+
+/** Selfies for the facial-expression lesson: one per card, cold or warm. */
+export interface Photo {
+  id?: number;
+  lesson: number;
+  phase: "cold" | "warm";
+  card: number;
+  at: number;
+}
+
+/** A moment that moved you, kept for the story lessons. */
+export interface Spark {
+  id?: number;
+  text: string;
+  /** A short voice memo, if recorded. */
+  has_audio: boolean;
+  emotion: string | null;
+  at: number;
+}
+
+export interface PracticeSettings {
+  /** Finished onboarding. */
+  onboarded: boolean;
+  goals: string[];
+  /** Daily reminder, "HH:MM" local, or null for none. */
+  reminder: string | null;
+  /** Active days a week to aim for: 3, 5 or 7. */
+  weekly_goal: number;
+}
+
+export interface Pace {
+  speaking_ms: number;
+  words_per_minute: number;
+  gear: number | null;
 }
 
 /** Something done, for the streak and the weekly picture. */
 export interface PracticeEvent {
   id?: number;
-  name: "lesson_started" | "clip_recorded" | "lesson_done" | "mission_checkin" | "spark";
+  name:
+    | "lesson_started"
+    | "clip_recorded"
+    | "lesson_done"
+    | "mission_checkin"
+    | "spark"
+    | "step_done";
   lesson?: number;
   at: number;
   /** The local day it counts for, with the 3 a.m. grace. */

@@ -1,0 +1,261 @@
+// Compare: the baseline beside the practice clip, the practice clip counted
+// the same way, and what changed. The pace lesson adds each read's words per
+// minute and gear; the facial-expression lesson shows the selfies before and
+// after the warm-up side by side.
+import { useEffect, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { decodeAudio, frameLevels, speechIn, wordCount } from "./audio";
+import { useHost } from "./host";
+import { GEARS } from "./lessons";
+import { ModeSwitch, Player } from "./Player";
+import { ReviewPanel } from "./Review";
+import type { Lesson, Pace, Photo, PlayMode, Review, Video } from "./types";
+import { primary } from "./ui";
+
+interface Read {
+  title: string;
+  pace: Pace;
+}
+
+function PaceTable({ reads, guess }: { reads: Read[]; guess: number | null }) {
+  return (
+    <div className="space-y-2" data-pace>
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs text-ink-3">
+          <tr>
+            <th className="py-1 font-normal">Read</th>
+            <th className="py-1 text-right font-normal">Time</th>
+            <th className="py-1 text-right font-normal">Words/min</th>
+            <th className="py-1 text-right font-normal">Gear</th>
+          </tr>
+        </thead>
+        <tbody>
+          {reads.map((r) => (
+            <tr key={r.title} className="border-t border-line" data-read={r.title}>
+              <td className="py-1.5">{r.title}</td>
+              <td className="py-1.5 text-right tabular-nums">
+                {(r.pace.speaking_ms / 1000).toFixed(1)} s
+              </td>
+              <td className="py-1.5 text-right tabular-nums">
+                {Math.round(r.pace.words_per_minute)}
+              </td>
+              <td
+                className="py-1.5 text-right font-semibold tabular-nums"
+                data-gear={r.pace.gear ?? ""}
+              >
+                {r.pace.gear ?? "–"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {guess !== null && reads[0]?.pace.gear != null && (
+        <p className="text-sm text-ink-2">
+          You guessed gear {guess}; your natural read came out at gear {reads[0].pace.gear}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PhotoGrid({ lesson, photos }: { lesson: Lesson; photos: Photo[] }) {
+  const host = useHost();
+  const [urls, setUrls] = useState<Record<number, string>>({});
+  useEffect(() => {
+    let made: string[] = [];
+    void Promise.all(
+      photos.map(async (p) => [p.id!, await host.store.photoBlob(p.id!)] as const),
+    ).then((pairs) => {
+      const next: Record<number, string> = {};
+      for (const [id, blob] of pairs) if (blob) next[id] = URL.createObjectURL(blob);
+      made = Object.values(next);
+      setUrls(next);
+    });
+    return () => made.forEach((u) => URL.revokeObjectURL(u));
+  }, [host.store, photos]);
+  const cards = lesson.stretch?.kind === "photos" ? lesson.stretch.cards : [];
+  const of = (phase: Photo["phase"], card: number) =>
+    photos.filter((p) => p.phase === phase && p.card === card).sort((a, b) => b.at - a.at)[0];
+  return (
+    <div className="overflow-x-auto" data-photo-grid>
+      <table className="text-xs">
+        <thead>
+          <tr>
+            <th />
+            {cards.map((c) => (
+              <th key={c.title} className="px-1 pb-1 font-normal text-ink-3">
+                {c.title}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {(["cold", "warm"] as const).map((phase) => (
+            <tr key={phase}>
+              <th className="pr-2 text-right font-normal text-ink-3">
+                {phase === "cold" ? "Before" : "After"}
+              </th>
+              {cards.map((c, i) => {
+                const p = of(phase, i);
+                return (
+                  <td key={c.title} className="p-1">
+                    {p && urls[p.id!] ? (
+                      <img
+                        src={urls[p.id!]}
+                        alt={`${c.title}, ${phase === "cold" ? "before" : "after"}`}
+                        className="h-20 w-16 rounded object-cover"
+                      />
+                    ) : (
+                      <div className="h-20 w-16 rounded bg-wash" />
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Before and after, one count per line. */
+function Delta({ before, after }: { before?: Review; after: Review }) {
+  const names = Object.keys(after.counts);
+  return (
+    <div className="space-y-2 rounded-lg border border-line p-4" data-delta>
+      <p className="font-medium">What changed</p>
+      <table className="w-full text-sm">
+        <tbody>
+          {names.map((n) => (
+            <tr key={n} className="border-t border-line first:border-0">
+              <td className="py-1">{n}</td>
+              <td className="py-1 text-right tabular-nums">{before?.counts[n] ?? "–"}</td>
+              <td className="px-2 text-ink-3">→</td>
+              <td className="py-1 text-right font-semibold tabular-nums">{after.counts[n]}</td>
+            </tr>
+          ))}
+          <tr className="border-t border-line first:border-0">
+            <td className="py-1">Your rating</td>
+            <td className="py-1 text-right tabular-nums">{before?.guess ?? "–"}</td>
+            <td className="px-2 text-ink-3">→</td>
+            <td className="py-1 text-right font-semibold tabular-nums" data-after-guess>
+              {after.guess}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Compare({
+  lesson,
+  baseline,
+  nextLabel,
+  onDone,
+}: {
+  lesson: Lesson;
+  baseline: Video | undefined;
+  nextLabel: string;
+  onDone: () => void;
+}) {
+  const host = useHost();
+  const [stretch, setStretch] = useState<Video | undefined>();
+  const [blobs, setBlobs] = useState<{ before?: Blob; after?: Blob }>({});
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [before, setBefore] = useState<Review | undefined>();
+  const [after, setAfter] = useState<Review | undefined>();
+  const [reads, setReads] = useState<Read[] | null>(null);
+  const [mode, setMode] = useState<PlayMode>(lesson.look?.modes[0] ?? "normal");
+  const spec = lesson.stretch;
+
+  useEffect(() => {
+    void (async () => {
+      const clips = (await host.store.videos(lesson.number)).filter((v) => v.kind === "stretch");
+      const latest = clips.find((v) => v.status === "complete") ?? clips[0];
+      setStretch(latest);
+      setBlobs({
+        before: baseline ? await host.store.videoBlob(baseline.id) : undefined,
+        after: latest ? await host.store.videoBlob(latest.id) : undefined,
+      });
+      setPhotos(await host.store.photos(lesson.number));
+      setBefore(
+        (await host.store.reviews(lesson.number)).filter((r) => r.phase === "before").pop(),
+      );
+    })();
+  }, [baseline, host.store, lesson.number]);
+
+  // Pace: each card's read, trimmed of silence, against the passage's words.
+  useEffect(() => {
+    if (!spec || spec.kind !== "cards" || !spec.pace || !blobs.after || !stretch) return;
+    void (async () => {
+      try {
+        const { samples, rate } = await decodeAudio(blobs.after!);
+        const levels = frameLevels(samples, rate);
+        const marks = stretch.marks ?? [0];
+        const words = wordCount(spec.script ?? "");
+        const out: Read[] = [];
+        for (const [i, c] of spec.cards.entries()) {
+          const from = marks[i] ?? 0;
+          const to = marks[i + 1] ?? stretch.duration_ms;
+          const pace = await host.rules.pace(words, speechIn(levels, from, to), GEARS);
+          out.push({ title: c.title, pace });
+        }
+        setReads(out);
+      } catch {
+        setReads([]);
+      }
+    })();
+  }, [blobs.after, host.rules, spec, stretch]);
+
+  const look = lesson.look;
+  return (
+    <div className="space-y-4" data-compare>
+      {spec?.kind === "photos" ? (
+        <PhotoGrid lesson={lesson} photos={photos} />
+      ) : (
+        <>
+          {look && <ModeSwitch modes={look.modes} mode={mode} onChange={setMode} />}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Player blob={blobs.before} mode={mode} label="Before: your baseline" />
+            <Player blob={blobs.after} mode={mode} label="After: today's practice" />
+          </div>
+        </>
+      )}
+      {reads && reads.length > 0 && <PaceTable reads={reads} guess={before?.guess ?? null} />}
+      {after ? (
+        <>
+          <Delta before={before} after={after} />
+          <button type="button" className={primary} onClick={onDone}>
+            {nextLabel} <ArrowRight size={14} />
+          </button>
+        </>
+      ) : (
+        look && (
+          <div className="rounded-lg border border-line p-4">
+            <p className="mb-3 font-medium">Now count the practice the same way</p>
+            <ReviewPanel
+              look={{ ...look, modes: spec?.kind === "photos" ? ["normal"] : look.modes }}
+              blob={spec?.kind === "photos" ? undefined : blobs.after}
+              label="Today's practice"
+              saveLabel="Save the comparison"
+              hidePlayer
+              onSave={async (r) => {
+                const review: Review = {
+                  lesson: lesson.number,
+                  phase: "after",
+                  video_id: stretch?.id ?? null,
+                  ...r,
+                  at: host.now(),
+                };
+                await host.store.addReview(review);
+                setAfter(review);
+              }}
+            />
+          </div>
+        )
+      )}
+    </div>
+  );
+}

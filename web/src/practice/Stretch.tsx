@@ -1,0 +1,413 @@
+// Stretch: the guided practice. Cards say what to do now (an emotion, a
+// volume level, a speed); the script stays on the teleprompter; one clip is
+// recorded with a mark where each card starts. The facial-expression lesson
+// takes selfies instead: seven, a warm-up, then seven more.
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Camera, ChevronRight, Circle, EyeOff, Square } from "lucide-react";
+import { closeCamera, openCamera, startTake, type Take } from "./camera";
+import { FramingGuide } from "./FramingGuide";
+import { useHost } from "./host";
+import { localMs } from "./rules";
+import type { Lesson, StretchSpec } from "./types";
+import { clock, primary, secondary } from "./ui";
+
+/** A script with its pause marks drawn as beats. */
+export function Script({ text }: { text: string }) {
+  const parts = text.split(/(\/{1,3})/);
+  return (
+    <p className="text-lg leading-relaxed" data-script>
+      {parts.map((p, i) =>
+        /^\/{1,3}$/.test(p) ? (
+          <span
+            key={i}
+            className="mx-0.5 font-semibold text-logo-primary"
+            title={`${p.length}-beat pause`}
+          >
+            {p}
+          </span>
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </p>
+  );
+}
+
+function useCamera(facing: "front" | "back") {
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const connect = useCallback(async () => {
+    setError(null);
+    try {
+      const s = await openCamera(facing);
+      setStream(s);
+      return s;
+    } catch (e) {
+      setError((e as Error).name === "NotAllowedError" ? "blocked" : (e as Error).message);
+      return null;
+    }
+  }, [facing]);
+  useEffect(() => {
+    void connect();
+  }, [connect]);
+  useEffect(() => () => closeCamera(stream), [stream]);
+  return { stream, error, connect };
+}
+
+function Preview({
+  stream,
+  mirror,
+  hidden,
+  lesson,
+  videoRef,
+  children,
+}: {
+  stream: MediaStream | null;
+  mirror: boolean;
+  hidden: boolean;
+  lesson: Lesson;
+  videoRef: RefObject<HTMLVideoElement>;
+  children?: ReactNode;
+}) {
+  useEffect(() => {
+    if (videoRef.current && stream) videoRef.current.srcObject = stream;
+  }, [stream, videoRef, hidden]);
+  return (
+    <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-black sm:aspect-video">
+      {stream && (
+        <video
+          ref={videoRef}
+          autoPlay
+          muted
+          playsInline
+          className={`h-full w-full object-cover ${mirror ? "-scale-x-100" : ""} ${hidden ? "invisible" : ""}`}
+        />
+      )}
+      {hidden && (
+        <div
+          className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-white/70"
+          data-self-view-off
+        >
+          <EyeOff size={16} /> Self-view is off: look at the script
+        </div>
+      )}
+      {lesson.framing && !hidden && <FramingGuide framing={lesson.framing} />}
+      {children}
+    </div>
+  );
+}
+
+export function Stretch({ lesson, onDone }: { lesson: Lesson; onDone: () => void }) {
+  const spec = lesson.stretch as StretchSpec;
+  return spec.kind === "photos" ? (
+    <PhotoStretch lesson={lesson} spec={spec} onDone={onDone} />
+  ) : (
+    <CardStretch lesson={lesson} spec={spec} onDone={onDone} />
+  );
+}
+
+function CardStretch({
+  lesson,
+  spec,
+  onDone,
+}: {
+  lesson: Lesson;
+  spec: Extract<StretchSpec, { kind: "cards" }>;
+  onDone: () => void;
+}) {
+  const host = useHost();
+  const facing = lesson.camera ?? "front";
+  const { stream, error, connect } = useCamera(facing);
+  const video = useRef<HTMLVideoElement>(null);
+  const take = useRef<Take | null>(null);
+  const marks = useRef<number[]>([]);
+  const [card, setCard] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [interrupted, setInterrupted] = useState(false);
+  const mirror = !(facing === "back" && host.platform === "iphone");
+
+  const finish = useCallback(
+    async (cut: boolean) => {
+      const t = take.current;
+      if (!t) return;
+      take.current = null;
+      setSaving(true);
+      const { blob, duration_ms, mime } = await t.stop();
+      await host.store.addVideo(
+        {
+          lesson: lesson.number,
+          track: lesson.track,
+          kind: "stretch",
+          created_at: host.now(),
+          duration_ms,
+          sealed: false,
+          opened_early: false,
+          status: cut ? "partial" : "complete",
+          retake: false,
+          mime,
+          marks: marks.current,
+        },
+        blob,
+      );
+      await host.store.logEvent({
+        name: "clip_recorded",
+        lesson: lesson.number,
+        at: host.now(),
+        day: await host.rules.activityDay(localMs(host.now())),
+      });
+      setSaving(false);
+      setCard(null);
+      if (cut) setInterrupted(true);
+      else onDone();
+    },
+    [host, lesson.number, lesson.track, onDone],
+  );
+
+  const start = async () => {
+    const live = stream?.getTracks().every((t) => t.readyState === "live")
+      ? stream
+      : await connect();
+    if (!live) return;
+    setInterrupted(false);
+    marks.current = [0];
+    take.current = startTake(live, () => void finish(true));
+    setElapsed(0);
+    setCard(0);
+  };
+
+  const next = () => {
+    const t = take.current;
+    if (!t || card === null) return;
+    if (card + 1 >= spec.cards.length) {
+      void finish(false);
+      return;
+    }
+    marks.current.push(Math.round(performance.now() - t.started));
+    setCard(card + 1);
+  };
+
+  useEffect(() => {
+    if (card === null) return;
+    const tick = setInterval(() => {
+      if (take.current) setElapsed(performance.now() - take.current.started);
+    }, 250);
+    return () => clearInterval(tick);
+  }, [card]);
+
+  const recording = card !== null;
+  const current = recording ? spec.cards[card] : null;
+  return (
+    <div className="space-y-4" data-stretch>
+      {!recording && spec.before && (
+        <div className="rounded-lg border border-line p-4">
+          <p className="mb-2 text-sm font-medium">First</p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-2">
+            {spec.before.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+      <Preview
+        stream={stream}
+        mirror={mirror}
+        hidden={recording && !!spec.selfViewOff}
+        lesson={lesson}
+        videoRef={video}
+      >
+        {recording && (
+          <span
+            className="absolute top-3 left-3 flex items-center gap-1.5 rounded bg-black/50 px-2 py-0.5 text-sm text-white"
+            data-recording
+          >
+            <Circle size={10} className="fill-red-500 text-red-500" /> {clock(elapsed)}
+          </span>
+        )}
+        {error && (
+          <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white">
+            {error === "blocked"
+              ? "Marshmemos can't use the camera. Allow it in your privacy settings."
+              : error}
+          </div>
+        )}
+      </Preview>
+
+      {current ? (
+        <div
+          className="rounded-lg border border-logo-primary/40 bg-logo-primary/5 p-4"
+          data-card={card}
+        >
+          <p className="text-xs text-ink-3">
+            {card! + 1} of {spec.cards.length}
+          </p>
+          <p className="text-2xl font-semibold">{current.title}</p>
+          {current.say && <p className="mt-1 text-sm text-ink-2">{current.say}</p>}
+        </div>
+      ) : (
+        <ol className="flex flex-wrap gap-1.5 text-xs text-ink-3">
+          {spec.cards.map((c, i) => (
+            <li key={`${c.title}-${i}`} className="rounded-full border border-line px-2 py-0.5">
+              {c.title}
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {spec.script && (
+        <div className="rounded-lg border border-line p-4">
+          <p className="mb-1 text-xs text-ink-3">Read</p>
+          <Script text={spec.script} />
+        </div>
+      )}
+
+      {interrupted && (
+        <p className="rounded-lg bg-warning-wash p-3 text-sm" data-interrupted>
+          That take stopped early. It's kept in your library; record it again when you're ready.
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {recording ? (
+          <button type="button" className={primary} onClick={next}>
+            {card! + 1 >= spec.cards.length ? (
+              <>
+                <Square size={14} /> Finish
+              </>
+            ) : (
+              <>
+                Next card <ChevronRight size={14} />
+              </>
+            )}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={primary}
+            onClick={() => void start()}
+            disabled={saving || !!error}
+          >
+            <Circle size={14} /> {interrupted ? "Record again" : "Start recording"}
+          </button>
+        )}
+        {saving && <span className="self-center text-sm text-ink-3">Saving…</span>}
+      </div>
+    </div>
+  );
+}
+
+function PhotoStretch({
+  lesson,
+  spec,
+  onDone,
+}: {
+  lesson: Lesson;
+  spec: Extract<StretchSpec, { kind: "photos" }>;
+  onDone: () => void;
+}) {
+  const host = useHost();
+  const { stream, error } = useCamera("front");
+  const video = useRef<HTMLVideoElement>(null);
+  const [phase, setPhase] = useState<"cold" | "warmup" | "warm">("cold");
+  const [index, setIndex] = useState(0);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void host.store.photos(lesson.number).then((photos) => {
+      const cold = photos.filter((p) => p.phase === "cold").length;
+      const warm = photos.filter((p) => p.phase === "warm").length;
+      if (cold < spec.cards.length) {
+        setPhase("cold");
+        setIndex(cold);
+      } else if (warm === 0) {
+        setPhase("warmup");
+      } else {
+        setPhase("warm");
+        setIndex(warm);
+      }
+    });
+  }, [host.store, lesson.number, spec.cards.length]);
+
+  const snap = async () => {
+    const v = video.current;
+    if (!v || phase === "warmup") return;
+    setBusy(true);
+    const canvas = document.createElement("canvas");
+    canvas.width = v.videoWidth || 640;
+    canvas.height = v.videoHeight || 480;
+    const g = canvas.getContext("2d")!;
+    // A selfie is kept as the person saw it: mirrored.
+    g.translate(canvas.width, 0);
+    g.scale(-1, 1);
+    g.drawImage(v, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((resolve) =>
+      canvas.toBlob((b) => resolve(b ?? new Blob()), "image/jpeg", 0.85),
+    );
+    await host.store.addPhoto({ lesson: lesson.number, phase, card: index, at: host.now() }, blob);
+    await host.store.logEvent({
+      name: "step_done",
+      lesson: lesson.number,
+      at: host.now(),
+      day: await host.rules.activityDay(localMs(host.now())),
+    });
+    setBusy(false);
+    if (index + 1 < spec.cards.length) setIndex(index + 1);
+    else if (phase === "cold") setPhase("warmup");
+    else onDone();
+  };
+
+  const card = spec.cards[index];
+  return (
+    <div className="space-y-4" data-photos={phase}>
+      <Preview stream={stream} mirror hidden={false} lesson={lesson} videoRef={video}>
+        {error && (
+          <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white">
+            Marshmemos can't use the camera. Allow it in your privacy settings.
+          </div>
+        )}
+      </Preview>
+      {phase === "warmup" ? (
+        <div className="space-y-3 rounded-lg border border-line p-4">
+          <p className="font-medium">Warm up your face</p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-2">
+            {spec.warmUp.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+          <button
+            type="button"
+            className={primary}
+            onClick={() => {
+              setPhase("warm");
+              setIndex(0);
+            }}
+          >
+            Take them again
+          </button>
+        </div>
+      ) : (
+        <>
+          <div
+            className="rounded-lg border border-logo-primary/40 bg-logo-primary/5 p-4"
+            data-card={index}
+          >
+            <p className="text-xs text-ink-3">
+              {phase === "cold" ? "Before the warm-up" : "After the warm-up"} · {index + 1} of{" "}
+              {spec.cards.length}
+            </p>
+            <p className="text-2xl font-semibold">{card.title}</p>
+            {card.say && <p className="mt-1 text-sm text-ink-2">{card.say}</p>}
+          </div>
+          <button
+            type="button"
+            className={secondary}
+            onClick={() => void snap()}
+            disabled={busy || !stream}
+          >
+            <Camera size={14} /> Take the selfie
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

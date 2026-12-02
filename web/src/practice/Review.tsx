@@ -1,0 +1,122 @@
+// Looking at a recording through the lesson's lens: what to look for, tap
+// counters and a gut guess from 1 to 10. Used for the baseline (Look Back)
+// and again for the practice clip (Compare).
+import { useState } from "react";
+import { Minus, Plus } from "lucide-react";
+import { ModeSwitch, Player } from "./Player";
+import type { LookSpec, PlayMode, Review as ReviewRecord } from "./types";
+import { primary, secondary } from "./ui";
+
+export function ReviewPanel({
+  look,
+  blob,
+  label,
+  saveLabel,
+  hidePlayer = false,
+  onSave,
+}: {
+  look: LookSpec;
+  blob: Blob | undefined;
+  label: string;
+  saveLabel: string;
+  /** The recording is already on screen (Compare). */
+  hidePlayer?: boolean;
+  onSave: (r: Pick<ReviewRecord, "counts" | "guess" | "notes">) => Promise<void>;
+}) {
+  const [mode, setMode] = useState<PlayMode>(look.modes[0] ?? "normal");
+  const [counts, setCounts] = useState<Record<string, number>>(
+    Object.fromEntries((look.counters ?? []).map((c) => [c, 0])),
+  );
+  const [guess, setGuess] = useState<number | null>(null);
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const bump = (name: string, by: number) =>
+    setCounts((c) => ({ ...c, [name]: Math.max(0, (c[name] ?? 0) + by) }));
+
+  return (
+    <div className="space-y-4">
+      {!hidePlayer && (
+        <>
+          <ModeSwitch modes={look.modes} mode={mode} onChange={setMode} />
+          <Player blob={blob} mode={mode} label={label} />
+        </>
+      )}
+      <ul className="list-disc space-y-1 pl-5 text-sm">
+        {look.questions.map((q) => (
+          <li key={q}>{q}</li>
+        ))}
+      </ul>
+      {(look.counters ?? []).length > 0 && (
+        <div className="grid gap-2 sm:grid-cols-2" data-counters>
+          {(look.counters ?? []).map((name) => (
+            <div
+              key={name}
+              className="flex items-center justify-between gap-2 rounded-lg border border-line p-2"
+            >
+              <span className="text-sm">{name}</span>
+              <span className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className={`${secondary} px-2`}
+                  aria-label={`One fewer: ${name}`}
+                  onClick={() => bump(name, -1)}
+                >
+                  <Minus size={14} />
+                </button>
+                <span className="w-7 text-center tabular-nums" data-count={name}>
+                  {counts[name] ?? 0}
+                </span>
+                <button
+                  type="button"
+                  className={`${primary} px-2`}
+                  aria-label={`Count: ${name}`}
+                  onClick={() => bump(name, 1)}
+                >
+                  <Plus size={14} />
+                </button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      <fieldset className="space-y-2">
+        <legend className="text-sm">{look.guess}</legend>
+        <div className="grid max-w-md grid-cols-10 gap-1" role="radiogroup" aria-label={look.guess}>
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={guess === n}
+              onClick={() => setGuess(n)}
+              className={`h-9 min-w-0 cursor-pointer rounded-md border text-sm tabular-nums ${guess === n ? "border-logo-primary bg-logo-primary text-white" : "border-line-strong hover:bg-wash"}`}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <label className="block space-y-1 text-sm">
+        <span className="text-ink-3">What you noticed (optional)</span>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={2}
+          className="w-full rounded-md border border-line-strong bg-background p-2"
+        />
+      </label>
+      <button
+        type="button"
+        className={primary}
+        disabled={guess === null || saving}
+        onClick={async () => {
+          setSaving(true);
+          await onSave({ counts, guess, notes });
+          setSaving(false);
+        }}
+      >
+        {saveLabel}
+      </button>
+    </div>
+  );
+}

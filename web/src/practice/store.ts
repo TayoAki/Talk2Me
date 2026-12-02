@@ -1,6 +1,17 @@
 // Practice records and recordings, kept on this device (IndexedDB in the
 // app's web view, on the Mac and the iPhone alike). Nothing is uploaded.
-import type { PracticeEvent, Progress, Video } from "./types";
+import type {
+  CheckIn,
+  FocusNote,
+  MissionRecord,
+  Photo,
+  PracticeEvent,
+  PracticeSettings,
+  Progress,
+  Review,
+  Spark,
+  Video,
+} from "./types";
 
 export interface PracticeStore {
   progress(): Promise<Progress[]>;
@@ -12,21 +23,67 @@ export interface PracticeStore {
   deleteVideo(id: number): Promise<void>;
   events(): Promise<PracticeEvent[]>;
   logEvent(event: PracticeEvent): Promise<void>;
+  reviews(lesson?: number): Promise<Review[]>;
+  addReview(review: Review): Promise<number>;
+  notes(): Promise<FocusNote[]>;
+  addNote(note: FocusNote): Promise<number>;
+  mission(lesson: number): Promise<MissionRecord | undefined>;
+  setMission(m: MissionRecord): Promise<void>;
+  checkIns(lesson: number): Promise<CheckIn[]>;
+  addCheckIn(c: CheckIn): Promise<number>;
+  photos(lesson: number): Promise<Photo[]>;
+  addPhoto(photo: Photo, blob: Blob): Promise<number>;
+  photoBlob(id: number): Promise<Blob | undefined>;
+  sparks(): Promise<Spark[]>;
+  addSpark(spark: Spark, audio?: Blob): Promise<number>;
+  sparkAudio(id: number): Promise<Blob | undefined>;
+  deleteSpark(id: number): Promise<void>;
+  settings(): Promise<PracticeSettings>;
+  saveSettings(s: PracticeSettings): Promise<void>;
+  /** Everything, for "delete all". */
+  clear(): Promise<void>;
+  /** Bytes the recordings take. */
+  usage(): Promise<number>;
 }
 
 const DB = "marshmemos-practice";
+
+export const DEFAULT_SETTINGS: PracticeSettings = {
+  onboarded: false,
+  goals: [],
+  reminder: null,
+  weekly_goal: 5,
+};
+
+/** Keyed stores, and the ones holding files (Blobs) beside them. */
+const STORES: [string, IDBObjectStoreParameters | null][] = [
+  ["progress", { keyPath: "lesson" }],
+  ["videos", { keyPath: "id", autoIncrement: true }],
+  ["video_files", null],
+  ["events", { keyPath: "id", autoIncrement: true }],
+  ["reviews", { keyPath: "id", autoIncrement: true }],
+  ["notes", { keyPath: "id", autoIncrement: true }],
+  ["missions", { keyPath: "lesson" }],
+  ["checkins", { keyPath: "id", autoIncrement: true }],
+  ["photos", { keyPath: "id", autoIncrement: true }],
+  ["photo_files", null],
+  ["sparks", { keyPath: "id", autoIncrement: true }],
+  ["spark_files", null],
+  ["settings", null],
+];
 
 export function indexedDbStore(name = DB): PracticeStore {
   let db: Promise<IDBDatabase> | null = null;
   const open = () =>
     (db ??= new Promise((resolve, reject) => {
-      const request = indexedDB.open(name, 1);
+      const request = indexedDB.open(name, 2);
       request.onupgradeneeded = () => {
         const d = request.result;
-        d.createObjectStore("progress", { keyPath: "lesson" });
-        d.createObjectStore("videos", { keyPath: "id", autoIncrement: true });
-        d.createObjectStore("video_files");
-        d.createObjectStore("events", { keyPath: "id", autoIncrement: true });
+        for (const [store, options] of STORES) {
+          if (!d.objectStoreNames.contains(store)) {
+            d.createObjectStore(store, options ?? undefined);
+          }
+        }
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -46,59 +103,96 @@ export function indexedDbStore(name = DB): PracticeStore {
       tx.onabort = () => reject(tx.error);
     });
   };
+  const all = <T>(store: string) =>
+    run<T[]>([store], "readonly", (tx) => tx.objectStore(store).getAll() as IDBRequest<T[]>);
+  const add = (store: string, value: unknown) =>
+    run<IDBValidKey>([store], "readwrite", (tx) => tx.objectStore(store).add(value)).then(Number);
+  const put = async (store: string, value: unknown, key?: IDBValidKey) => {
+    await run([store], "readwrite", (tx) => tx.objectStore(store).put(value, key));
+  };
+  const get = <T>(store: string, key: IDBValidKey) =>
+    run<T | undefined>([store], "readonly", (tx) => tx.objectStore(store).get(key));
+  /** Adds a record and its file in one go. */
+  const addWithFile = async (store: string, files: string, value: unknown, blob?: Blob) => {
+    const d = await open();
+    return new Promise<number>((resolve, reject) => {
+      const tx = d.transaction([store, files], "readwrite");
+      const request = tx.objectStore(store).add(value);
+      request.onsuccess = () => {
+        if (blob) tx.objectStore(files).put(blob, request.result);
+      };
+      tx.oncomplete = () => resolve(Number(request.result));
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  };
+  const newestFirst = <T extends { at?: number; created_at?: number }>(list: T[]) =>
+    list.sort((a, b) => (b.at ?? b.created_at ?? 0) - (a.at ?? a.created_at ?? 0));
 
   return {
-    progress: () =>
-      run<Progress[]>(["progress"], "readonly", (tx) => tx.objectStore("progress").getAll()),
-    setProgress: async (p) => {
-      await run(["progress"], "readwrite", (tx) => tx.objectStore("progress").put(p));
-    },
+    progress: () => all<Progress>("progress"),
+    setProgress: (p) => put("progress", p),
     videos: async (lesson) => {
-      const all = await run<Video[]>(["videos"], "readonly", (tx) =>
-        tx.objectStore("videos").getAll(),
-      );
-      return (lesson === undefined ? all : all.filter((v) => v.lesson === lesson)).sort(
-        (a, b) => b.created_at - a.created_at,
-      );
+      const list = await all<Video>("videos");
+      return newestFirst(lesson === undefined ? list : list.filter((v) => v.lesson === lesson));
     },
-    addVideo: async (video, blob) => {
-      const d = await open();
-      return new Promise((resolve, reject) => {
-        const tx = d.transaction(["videos", "video_files"], "readwrite");
-        const add = tx.objectStore("videos").add(video);
-        add.onsuccess = () => tx.objectStore("video_files").put(blob, add.result);
-        tx.oncomplete = () => resolve(add.result as number);
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error);
-      });
-    },
+    addVideo: (video, blob) => addWithFile("videos", "video_files", video, blob),
     updateVideo: async (id, patch) => {
-      const d = await open();
-      await new Promise<void>((resolve, reject) => {
-        const tx = d.transaction(["videos"], "readwrite");
-        const videos = tx.objectStore("videos");
-        const get = videos.get(id);
-        get.onsuccess = () => {
-          if (get.result) videos.put({ ...get.result, ...patch, id });
-        };
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+      const current = await get<Video>("videos", id);
+      if (current) await put("videos", { ...current, ...patch, id });
     },
-    videoBlob: (id) =>
-      run<Blob | undefined>(["video_files"], "readonly", (tx) =>
-        tx.objectStore("video_files").get(id),
-      ),
+    videoBlob: (id) => get<Blob>("video_files", id),
     deleteVideo: async (id) => {
       await run(["videos", "video_files"], "readwrite", (tx) => {
         tx.objectStore("videos").delete(id);
         tx.objectStore("video_files").delete(id);
       });
     },
-    events: () =>
-      run<PracticeEvent[]>(["events"], "readonly", (tx) => tx.objectStore("events").getAll()),
+    events: () => all<PracticeEvent>("events"),
     logEvent: async (event) => {
-      await run(["events"], "readwrite", (tx) => tx.objectStore("events").add(event));
+      await add("events", event);
+    },
+    reviews: async (lesson) => {
+      const list = await all<Review>("reviews");
+      return lesson === undefined ? list : list.filter((r) => r.lesson === lesson);
+    },
+    addReview: (review) => add("reviews", review),
+    notes: async () => newestFirst(await all<FocusNote>("notes")),
+    addNote: (note) => add("notes", note),
+    mission: (lesson) => get<MissionRecord>("missions", lesson),
+    setMission: (m) => put("missions", m),
+    checkIns: async (lesson) => (await all<CheckIn>("checkins")).filter((c) => c.lesson === lesson),
+    addCheckIn: (c) => add("checkins", c),
+    photos: async (lesson) => (await all<Photo>("photos")).filter((p) => p.lesson === lesson),
+    addPhoto: (photo, blob) => addWithFile("photos", "photo_files", photo, blob),
+    photoBlob: (id) => get<Blob>("photo_files", id),
+    sparks: async () => newestFirst(await all<Spark>("sparks")),
+    addSpark: (spark, audio) => addWithFile("sparks", "spark_files", spark, audio),
+    sparkAudio: (id) => get<Blob>("spark_files", id),
+    deleteSpark: async (id) => {
+      await run(["sparks", "spark_files"], "readwrite", (tx) => {
+        tx.objectStore("sparks").delete(id);
+        tx.objectStore("spark_files").delete(id);
+      });
+    },
+    settings: async () => ({
+      ...DEFAULT_SETTINGS,
+      ...((await get<PracticeSettings>("settings", "settings")) ?? {}),
+    }),
+    saveSettings: (s) => put("settings", s, "settings"),
+    clear: async () => {
+      const names = STORES.map(([s]) => s);
+      await run(names, "readwrite", (tx) => {
+        for (const s of names) tx.objectStore(s).clear();
+      });
+    },
+    usage: async () => {
+      let bytes = 0;
+      for (const files of ["video_files", "photo_files", "spark_files"]) {
+        const blobs = await all<Blob>(files);
+        for (const b of blobs) bytes += b.size;
+      }
+      return bytes;
     },
   };
 }

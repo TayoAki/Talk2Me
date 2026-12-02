@@ -923,6 +923,8 @@ pub fn run(cli_args: CliArgs) {
             commands::practice::practice_lesson_states,
             commands::practice::practice_streak,
             commands::practice::practice_activity_day,
+            commands::practice::practice_mission_status,
+            commands::practice::practice_pace,
             commands::notes::file_inbox_file,
             commands::notes::leave_inbox_file,
             commands::notes::update_note,

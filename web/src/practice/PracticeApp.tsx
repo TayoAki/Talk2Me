@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Clock, Lock, Play } from "lucide-react";
 import { Baseline } from "./Baseline";
+import { LessonFlow } from "./LessonFlow";
 import { useHost } from "./host";
 import { LESSONS, TRACKS, lessonOf } from "./lessons";
 import { localDay } from "./rules";
-import type { Lesson, LessonState, Streak } from "./types";
-import { ghost, primary } from "./ui";
+import type { LessonState, Streak } from "./types";
+import { primary } from "./ui";
 
 interface Picture {
   states: LessonState[];
@@ -37,30 +38,6 @@ function StateIcon({ s }: { s: LessonState }) {
   if (s.state === "locked") return <Lock size={14} className="text-ink-3" />;
   if (s.state === "opens_tomorrow") return <Clock size={14} className="text-ink-3" />;
   return <Play size={14} className="text-logo-primary" />;
-}
-
-function LessonBrief({ lesson, onBack }: { lesson: Lesson; onBack: () => void }) {
-  return (
-    <section className="space-y-4" data-practice-lesson={lesson.number}>
-      <button type="button" className={ghost} onClick={onBack}>
-        All lessons
-      </button>
-      <header className="space-y-1">
-        <p className="text-xs text-ink-3">Lesson {lesson.number}</p>
-        <h2 className="text-xl font-semibold">{lesson.title}</h2>
-        <p className="text-sm text-ink-2">{lesson.summary}</p>
-      </header>
-      {lesson.lens && (
-        <p className="text-sm">
-          <span className="text-ink-3">Looks at: </span>
-          {lesson.lens}
-        </p>
-      )}
-      <p className="rounded-lg border border-line p-3 text-sm text-ink-2">
-        This lesson's exercise comes in the next update of Practice.
-      </p>
-    </section>
-  );
 }
 
 export function PracticeApp() {
@@ -96,7 +73,7 @@ export function PracticeApp() {
     return lesson.kind === "baseline" ? (
       <Baseline lesson={lesson} onBack={back} />
     ) : (
-      <LessonBrief lesson={lesson} onBack={back} />
+      <LessonFlow lesson={lesson} onBack={back} />
     );
   }
   if (!picture) return null;

@@ -12,6 +12,21 @@ const desktopHost = async (): Promise<PracticeHost> => ({
       commands.practiceLessonStates(count, progress, today),
     streak: (activeDays, today) => commands.practiceStreak(activeDays, today),
     activityDay: (localMs) => commands.practiceActivityDay(Math.round(localMs)),
+    missionStatus: (mission, checkIns, today) =>
+      commands.practiceMissionStatus(
+        mission,
+        checkIns.map((c) => ({
+          day: c.day,
+          did_it: c.did_it,
+          slot: c.slot ?? null,
+          level: c.level ?? null,
+          ease: c.ease ?? null,
+          reflection: c.reflection,
+          trap: c.trap ?? null,
+        })),
+        today,
+      ),
+    pace: (words, speech, table) => commands.practicePace(words, speech, table),
   },
   store: indexedDbStore(),
   platform: type() === "macos" ? "mac" : "desktop",

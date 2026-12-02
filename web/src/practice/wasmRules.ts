@@ -12,5 +12,11 @@ export const wasmRules = async (): Promise<PracticeRules> => {
     streak: async (activeDays, today) =>
       JSON.parse(wasm.practiceStreak(JSON.stringify(activeDays), today)),
     activityDay: async (localMs) => wasm.practiceActivityDay(localMs),
+    missionStatus: async (mission, checkIns, today) =>
+      JSON.parse(
+        wasm.practiceMissionStatus(JSON.stringify(mission), JSON.stringify(checkIns), today),
+      ),
+    pace: async (words, speech, table) =>
+      JSON.parse(wasm.practicePace(words, JSON.stringify(speech), JSON.stringify(table))),
   };
 };
