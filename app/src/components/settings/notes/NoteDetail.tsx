@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { readFile } from "@tauri-apps/plugin-fs";
@@ -29,6 +29,7 @@ import { Input } from "../../ui/Input";
 import { Spinner } from "../../ui/Spinner";
 import { Textarea } from "../../ui/Textarea";
 import { copyToClipboard } from "../history/clipboard";
+import { ActionMenu } from "./ActionMenu";
 import { FilingBar } from "./FilingBar";
 import { NoteMarkdown } from "./NoteMarkdown";
 import { useStatusText } from "./NoteList";
@@ -279,8 +280,9 @@ export const NoteDetail: React.FC<NoteDetailProps> = ({
                   {t("settings.notes.detail.copy")}
                 </span>
               </Button>
-              <MoreMenu
+              <ActionMenu
                 label={t("settings.notes.detail.more")}
+                icon={MoreHorizontal}
                 groups={[
                   [
                     {
@@ -576,98 +578,6 @@ export const NoteDetail: React.FC<NoteDetailProps> = ({
             ))}
           </div>
         </AudioPlayerGroup>
-      )}
-    </div>
-  );
-};
-
-interface MoreItem {
-  label: string;
-  onSelect: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-}
-
-/**
- * The note's less frequent actions: copying as Markdown and sending it,
- * writing or transcribing it again, and deleting it, each group apart and
- * Delete last. Drawn like the app's dropdown menus.
- */
-const MoreMenu: React.FC<{ label: string; groups: MoreItem[][] }> = ({
-  label,
-  groups,
-}) => {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-
-  return (
-    <div
-      ref={ref}
-      className="relative flex"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open) return;
-        event.stopPropagation();
-        setOpen(false);
-        ref.current?.querySelector("button")?.focus();
-      }}
-    >
-      <Button
-        size="sm"
-        variant="secondary"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="flex items-center gap-1.5">
-          <MoreHorizontal className="w-3.5 h-3.5" />
-          {label}
-        </span>
-      </Button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute end-0 top-full z-50 mt-1 min-w-[200px] rounded-lg border border-line bg-background p-1 shadow-lg"
-        >
-          {groups
-            .filter((group) => group.length > 0)
-            .map((group, i) => (
-              <div
-                key={i}
-                className={i > 0 ? "mt-1 border-t border-line pt-1" : ""}
-              >
-                {group.map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    role="menuitem"
-                    disabled={item.disabled}
-                    onClick={() => {
-                      setOpen(false);
-                      item.onSelect();
-                    }}
-                    className={`flex w-full items-center rounded-md px-2 py-1.5 text-sm text-start transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-                      item.danger
-                        ? "text-error hover:bg-error-wash"
-                        : "hover:bg-wash"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            ))}
-        </div>
       )}
     </div>
   );
