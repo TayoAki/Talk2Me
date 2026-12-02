@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your Marshmemos license</title>
+    <meta name="description" content="Your Marshmemos license key." />
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="wordmark" href="/">Marshmemos</a>
+        <nav class="nav" aria-label="Site">
+          <a href="/#features">Features</a>
+          <a href="/#pricing">Pricing</a>
+          <a href="/download">Download</a>
+          <a href="/manage">Your license</a>
+        </nav>
+      </header>
+
+      <main class="narrow">
+        <h1>Thanks for buying Marshmemos</h1>
+        <p>
+          Here is your lifetime license key. Keep it somewhere safe: it's also on this page whenever
+          you come back to it.
+        </p>
+        <label class="note" for="key">License key</label>
+        <textarea id="key" readonly>{{key}}</textarea>
+        <p class="actions">
+          <button class="button primary" type="button" id="copy">Copy key</button>
+          <a class="button secondary" href="/download">Download Marshmemos</a>
+        </p>
+        <h2 class="subhead">Activate it</h2>
+        <ol class="steps">
+          <li>Open Marshmemos on the computer you'll use it on.</li>
+          <li>Go to Settings, then License.</li>
+          <li>Paste the key and choose Activate. This needs the internet once.</li>
+        </ol>
+        <p class="note">
+          The license works on one computer at a time. To move it, remove it in the app or release
+          it on the <a href="/manage">Your license</a> page. Licensed to {{email}}.
+        </p>
+      </main>
+
+      <footer class="foot">
+        <span>© {{year}} Marshmemos</span>
+        <a href="/download">Download</a>
+        <a href="/manage">Your license</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </footer>
+    </div>
+    <script src="/copy.js" type="module"></script>
+  </body>
+</html>

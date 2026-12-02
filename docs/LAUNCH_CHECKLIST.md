@@ -14,10 +14,10 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
       isn't read as "open source".
 - [ ] **you**: Pick a name you can own. Check the trademark and domain for "Marshmemos"
       (it's a common phrase) before printing it on a store page.
-- [ ] **you**: Merchant of record or not. Stripe Payment Links (supported by
-      `license-server/`) make you responsible for sales tax/VAT; Polar or Paddle
+- [ ] **you**: Merchant of record or not. Stripe Checkout (the site in `site/`)
+      makes you responsible for sales tax/VAT (Stripe Tax can add it); Polar or Paddle
       handle it for a few percent more. Not Lemon Squeezy: it takes no new sign-ups
-      and shuts down on 31 March 2027. See `license-server/README.md`.
+      and shuts down on 31 March 2027. See `site/README.md`.
 - [ ] **you**: What the free tier keeps. Currently: after the 14-day trial,
       dictation, history, dictionary and replacements stay free; AI cleanup,
       app styles, snippets and command mode need the license
@@ -33,8 +33,9 @@ Step-by-step instructions for signing and releases are in [RELEASING.md](RELEASI
       notarization. Unsigned Mac apps are blocked by Gatekeeper.
 - [ ] **you**: Windows code signing (Azure Trusted Signing or an OV/EV certificate).
       Unsigned installers trigger SmartScreen warnings.
-- [ ] **you**: Stripe product ($10, one-time) and Payment Link redirecting to the claim
-      Worker; deploy the Worker (`license-server/README.md`); set `MARSHMEMOS_BUY_URL`.
+- [ ] **you**: Stripe product ($10, one-time price), restricted key and webhook;
+      deploy the site and license server (`site/README.md`); set the repository
+      variable `MARSHMEMOS_SITE_URL` so releases keep each license on one computer.
 
 ## Before the first release
 

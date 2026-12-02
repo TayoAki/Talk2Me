@@ -32,7 +32,7 @@ The secret key file signs license keys:
 - Keep it offline and back it up. If you lose it, you can't issue keys that
   shipped builds accept.
 - Never commit it or store it in GitHub. Its only other home is the license
-  Worker's `LICENSE_SECRET_KEY` secret (see `license-server/README.md`).
+  site's `LICENSE_SECRET_KEY` variable (see `site/README.md`).
 - If it leaks, anyone can mint keys. You would need a new keypair and a
   release, and every existing key would stop working.
 

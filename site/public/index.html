@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Marshmemos: dictation, meeting notes and speaking practice</title>
+    <meta
+      name="description"
+      content="Speak and Marshmemos types it in any app, takes notes in your meetings without a bot joining, and coaches your speaking. Runs on your computer."
+    />
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="wordmark" href="/">Marshmemos</a>
+        <nav class="nav" aria-label="Site">
+          <a href="#features">Features</a>
+          <a href="#pricing">Pricing</a>
+          <a href="/download">Download</a>
+          <a href="/manage">Your license</a>
+        </nav>
+      </header>
+
+      <main>
+        <div class="hero">
+          <h1>Speak, and it's written down.</h1>
+          <p>
+            Dictate into any app, take notes in your meetings without a bot joining the call, and
+            practise speaking with a daily video course. Transcription runs on your computer.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="/download">Download free</a>
+            <a class="button secondary" href="#pricing">Buy for {{price}}</a>
+          </div>
+          <p class="note">Mac, Windows and Linux. Every feature free for 14 days.</p>
+        </div>
+
+        <section id="features" aria-labelledby="features-title">
+          <h2 id="features-title">What it does</h2>
+          <p class="lead">Three things, in one app that stays on your computer.</p>
+          <div class="grid">
+            <article class="card">
+              <h3>Dictation in any app</h3>
+              <p>
+                Hold a key, speak, let go: the text lands where your cursor is, in email, chat, a
+                document or your code editor. AI cleanup fixes the ums and the punctuation, and
+                writes in the style that fits the app.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Meeting notes, no bot</h3>
+              <p>
+                Marshmemos records your microphone and your computer's sound, so a Zoom, Meet or
+                Teams call is captured without anyone joining it. You get the transcript, then a
+                write-up with decisions and next steps.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Practice speaking</h3>
+              <p>
+                A daily course for your voice and body: record a 90-second "before" video, work
+                through one lesson a day, and compare. Missions take it into real conversations.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="private-title">
+          <h2 id="private-title">Private by default</h2>
+          <p class="lead">
+            Speech is transcribed on your computer, and Marshmemos Local AI does the cleanup and
+            write-ups there too, offline. Nothing is uploaded unless you choose a cloud AI provider
+            in settings, and recordings stay on your device.
+          </p>
+        </section>
+
+        <section id="pricing" aria-labelledby="pricing-title">
+          <h2 id="pricing-title">Pricing</h2>
+          <p class="lead">Pay once. No subscription.</p>
+          <div class="plans">
+            <div class="card plan">
+              <div>
+                <h3>Free</h3>
+                <p class="amount">$0</p>
+              </div>
+              <ul>
+                <li>Dictation into any app</li>
+                <li>History, custom words and replacements</li>
+                <li>Meeting recording and transcripts</li>
+                <li>Every feature for the first 14 days</li>
+              </ul>
+              <a class="button secondary" href="/download">Download</a>
+            </div>
+            <div class="card plan paid">
+              <div>
+                <h3>Lifetime license</h3>
+                <p class="amount">{{price}} <small>once</small></p>
+              </div>
+              <ul>
+                <li>Everything in Free</li>
+                <li>AI cleanup and app-aware styles</li>
+                <li>Snippets and voice commands on selected text</li>
+                <li>Meeting write-ups and rewrites</li>
+                <li>One computer at a time; move it whenever you like</li>
+              </ul>
+              <form method="post" action="/buy">
+                <button class="button primary" type="submit">Buy for {{price}}</button>
+              </form>
+            </div>
+          </div>
+          <p class="note">Secure checkout by Stripe. Your key appears as soon as you pay.</p>
+        </section>
+
+        <section aria-labelledby="faq-title">
+          <h2 id="faq-title">Questions</h2>
+          <details>
+            <summary>How does the license work?</summary>
+            <p>
+              After checkout you get a license key. In Marshmemos, open Settings, then License,
+              paste it and choose Activate. It needs the internet once, to register that computer;
+              after that it works offline.
+            </p>
+          </details>
+          <details>
+            <summary>What does "one computer at a time" mean?</summary>
+            <p>
+              The license is active on one computer. To use it on a new one, remove it in the app on
+              the old computer, or release it on the
+              <a href="/manage">Your license</a> page, then activate on the new one.
+            </p>
+          </details>
+          <details>
+            <summary>Which computers does it run on?</summary>
+            <p>
+              Macs with Apple silicon or Intel, Windows 10 and 11, and Linux (.deb, .rpm and
+              AppImage). See the <a href="/download">download page</a>.
+            </p>
+          </details>
+          <details>
+            <summary>I lost my key.</summary>
+            <p>
+              Use the form on the <a href="/manage">Your license</a> page to have it sent to the
+              email you paid with.
+            </p>
+          </details>
+        </section>
+      </main>
+
+      <footer class="foot">
+        <span>© {{year}} Marshmemos</span>
+        <a href="/download">Download</a>
+        <a href="/manage">Your license</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </footer>
+    </div>
+  </body>
+</html>

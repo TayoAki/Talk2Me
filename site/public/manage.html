@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your Marshmemos license</title>
+    <meta
+      name="description"
+      content="See which computer your Marshmemos license is on, move it, or get your key again."
+    />
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="wordmark" href="/">Marshmemos</a>
+        <nav class="nav" aria-label="Site">
+          <a href="/#features">Features</a>
+          <a href="/#pricing">Pricing</a>
+          <a href="/download">Download</a>
+          <a href="/manage">Your license</a>
+        </nav>
+      </header>
+
+      <main class="narrow">
+        <h1>Your license</h1>
+        <p>
+          Paste your license key to see which computer it's active on, or to free it for a new one.
+        </p>
+        <form id="lookup">
+          <label class="note" for="key">License key</label>
+          <textarea id="key" name="key" required spellcheck="false" placeholder="T2M1.…"></textarea>
+          <p class="actions">
+            <button class="button primary" type="submit">Show my license</button>
+          </p>
+        </form>
+        <p class="status hidden" id="lookup-status" role="status"></p>
+
+        <div class="card panel hidden" id="license">
+          <dl>
+            <dt>Bought by</dt>
+            <dd id="l-email"></dd>
+            <dt>Since</dt>
+            <dd id="l-issued"></dd>
+            <dt>Active on</dt>
+            <dd id="l-device"></dd>
+          </dl>
+          <div id="release-box" class="hidden">
+            <p class="note" id="l-moves"></p>
+            <button class="button secondary" type="button" id="release">
+              Release this computer
+            </button>
+          </div>
+          <p class="status hidden" id="release-status" role="status"></p>
+        </div>
+
+        <h2 class="subhead">Lost your key?</h2>
+        <p>Enter the email you paid with and we'll send it there.</p>
+        <form id="recover">
+          <label class="note" for="email">Email</label>
+          <input type="email" id="email" name="email" required autocomplete="email" />
+          <p class="actions">
+            <button class="button secondary" type="submit">Send my key</button>
+          </p>
+        </form>
+        <p class="status hidden" id="recover-status" role="status"></p>
+        <p class="note">Still stuck? Write to {{support_email}} with your receipt.</p>
+      </main>
+
+      <footer class="foot">
+        <span>© {{year}} Marshmemos</span>
+        <a href="/download">Download</a>
+        <a href="/manage">Your license</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </footer>
+    </div>
+    <script src="/manage.js" type="module"></script>
+  </body>
+</html>
