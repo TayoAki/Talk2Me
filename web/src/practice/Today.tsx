@@ -1,12 +1,13 @@
 // Today: what to do next (a lesson, a mission check-in), the streak and the
 // week, a welcome back after a long gap, then every lesson in book order.
-import { Check, Clock, Flag, Flame, Lock, Play, Sparkles } from "lucide-react";
+import { Check, ChevronDown, Clock, Flag, Flame, Lock, Play, Sparkles } from "lucide-react";
 import { LESSONS, TRACKS, lessonOf } from "./lessons";
 import {
   AT_RISK_HOUR,
   WELCOME_BACK_DAYS,
   activeThisWeek,
   daysAway,
+  mondayOf,
   localHour,
   type ActiveMission,
   type Picture,
@@ -38,6 +39,67 @@ function StateIcon({ s }: { s: LessonState }) {
   if (s.state === "locked") return <Lock size={14} className="text-ink-3" />;
   if (s.state === "opens_tomorrow") return <Clock size={14} className="text-ink-3" />;
   return <Play size={14} className="text-logo-primary" />;
+}
+
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** This week, Monday to Sunday: a circle a day, ticked when practised. */
+function WeekStrip({ picture }: { picture: Picture }) {
+  const { today, activeDays, streak } = picture;
+  const active = new Set(activeDays);
+  const frozen = new Set(streak.frozen_days);
+  const monday = mondayOf(today);
+  return (
+    <ol className="grid max-w-xs grid-cols-7 gap-1.5" aria-label="This week">
+      {WEEKDAYS.map((name, i) => {
+        const day = monday + i;
+        const state = active.has(day)
+          ? "done"
+          : frozen.has(day)
+            ? "frozen"
+            : day === today
+              ? "today"
+              : day > today
+                ? "future"
+                : "missed";
+        const said = {
+          done: "practised",
+          frozen: "covered by a freeze",
+          today: "not yet",
+          future: "to come",
+          missed: "no practice",
+        }[state];
+        return (
+          <li
+            key={name}
+            className="flex flex-col items-center gap-1"
+            aria-label={`${name}${day === today ? " (today)" : ""}: ${said}`}
+            data-week-day={state}
+          >
+            <span
+              className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                state === "done"
+                  ? "bg-logo-primary text-white"
+                  : state === "frozen"
+                    ? "border-2 border-dashed border-logo-primary/60"
+                    : state === "today"
+                      ? "border-2 border-logo-primary"
+                      : "border border-line"
+              } ${day === today && state === "done" ? "ring-2 ring-logo-primary/30 ring-offset-1 ring-offset-background" : ""}`}
+            >
+              {state === "done" && <Check size={14} strokeWidth={3} />}
+            </span>
+            <span
+              className={`text-xs ${day === today ? "font-medium text-text" : "text-ink-3"}`}
+              aria-hidden
+            >
+              {name[0]}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 /** A mission under way: where it stands today, and the way in. */
@@ -133,29 +195,31 @@ export function Today({
         </p>
       )}
 
-      <div className="space-y-3 rounded-lg border border-line p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p className="text-sm text-ink-3">Today</p>
-          <p className="text-sm" data-streak={streak.current}>
-            {streak.current === 0 ? (
-              <span className="text-ink-3">No streak yet</span>
-            ) : (
-              <>
-                <span className="font-semibold">{streak.current}</span>
-                {streak.current === 1 ? " day in a row" : " days in a row"}
-              </>
-            )}
-            {streak.freezes > 0 && (
-              <span className="text-ink-3">
-                {" "}
-                · {streak.freezes} {streak.freezes === 1 ? "freeze" : "freezes"}
-              </span>
-            )}
-            <span className="text-ink-3" data-week={week}>
-              {" "}
-              · {week} of {settings.weekly_goal} days this week
-            </span>
-          </p>
+      <div className="space-y-4 rounded-lg border border-line p-4">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <p data-streak={streak.current}>
+              {streak.current === 0 ? (
+                <span className="text-ink-3">No streak yet</span>
+              ) : (
+                <>
+                  <span className="text-lg font-semibold tabular-nums">{streak.current}</span>
+                  {streak.current === 1 ? " day in a row" : " days in a row"}
+                </>
+              )}
+              {streak.freezes > 0 && (
+                <span className="text-sm text-ink-3">
+                  {" "}
+                  · {streak.freezes} {streak.freezes === 1 ? "freeze" : "freezes"}
+                </span>
+              )}
+            </p>
+            <p className="text-sm text-ink-3" data-week={week}>
+              {week >= settings.weekly_goal ? "Goal reached: " : ""}
+              {week} of {settings.weekly_goal} days this week
+            </p>
+          </div>
+          <WeekStrip picture={picture} />
         </div>
         {nextMission ? (
           <MissionRow mission={nextMission} onOpen={onOpenLesson} />
@@ -173,6 +237,19 @@ export function Today({
               <Play size={14} /> {states[nextIndex].state === "open" ? "Continue" : "Start"}
             </button>
           </div>
+        ) : waiting >= 0 && streak.today_done ? (
+          <p
+            className="flex items-start gap-2 text-sm text-ink-2"
+            data-opens-tomorrow
+            data-done-today
+          >
+            <Check size={16} className="mt-0.5 shrink-0 text-logo-primary" />
+            <span>
+              <span className="font-medium text-text">Done for today.</span> Lesson {waiting + 1},{" "}
+              {LESSONS[waiting].title}, opens tomorrow. One new lesson a day; finished lessons stay
+              open to run again.
+            </span>
+          </p>
         ) : waiting >= 0 ? (
           <p className="text-sm text-ink-2" data-opens-tomorrow>
             Lesson {waiting + 1}, {LESSONS[waiting].title}, opens tomorrow. One new lesson a day;
@@ -200,19 +277,37 @@ export function Today({
         <span className="font-normal text-ink-3">· a moment worth keeping</span>
       </button>
 
-      {TRACKS.map(({ track, title }) => (
-        <div key={track} className="space-y-1">
-          <h3 className="px-1 text-sm font-semibold">{title}</h3>
-          <ul className="divide-y divide-line rounded-lg border border-line">
-            {LESSONS.map((l, i) => ({ l, s: states[i] }))
-              .filter(({ l }) => l.track === track)
-              .map(({ l, s }) => (
+      {TRACKS.map(({ track, title }) => {
+        const rows = LESSONS.map((l, i) => ({ l, s: states[i] })).filter(
+          ({ l }) => l.track === track,
+        );
+        const done = rows.filter(({ s }) => s.state === "done").length;
+        return (
+          <details
+            key={track}
+            open={done < rows.length}
+            className="group space-y-1"
+            data-track={track}
+          >
+            <summary className="flex cursor-pointer list-none items-baseline justify-between gap-3 px-1 [&::-webkit-details-marker]:hidden">
+              <h3 className="text-sm font-semibold">{title}</h3>
+              <span className="flex items-center gap-1 text-xs text-ink-3 tabular-nums">
+                {done} of {rows.length} done
+                <ChevronDown
+                  size={14}
+                  className="self-center transition-transform group-open:rotate-180"
+                />
+              </span>
+            </summary>
+            <ul className="divide-y divide-line rounded-lg border border-line">
+              {rows.map(({ l, s }) => (
                 <li key={l.number}>
                   <button
                     type="button"
-                    className="flex w-full items-center gap-3 px-3 py-2.5 text-start enabled:cursor-pointer enabled:hover:bg-wash disabled:cursor-default"
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start enabled:cursor-pointer enabled:hover:bg-wash disabled:cursor-default ${l.number === next?.number ? "ring-2 ring-logo-primary ring-inset" : ""}`}
                     disabled={!available(s)}
                     onClick={() => onOpenLesson(l.number)}
+                    aria-current={l.number === next?.number ? "step" : undefined}
                     data-lesson={l.number}
                     data-state={s.state}
                   >
@@ -223,7 +318,11 @@ export function Today({
                       <span className={`block truncate ${available(s) ? "" : "text-ink-3"}`}>
                         {l.title}
                       </span>
-                      <span className="block text-xs text-ink-3">{stateLabel(s)}</span>
+                      {s.state === "done" ? (
+                        <span className="sr-only">Done</span>
+                      ) : (
+                        <span className="block text-xs text-ink-3">{stateLabel(s)}</span>
+                      )}
                     </span>
                     <span className="shrink-0 text-xs text-ink-3 tabular-nums">
                       {l.minutes} min
@@ -232,9 +331,10 @@ export function Today({
                   </button>
                 </li>
               ))}
-          </ul>
-        </div>
-      ))}
+            </ul>
+          </details>
+        );
+      })}
     </section>
   );
 }

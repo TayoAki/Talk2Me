@@ -43,11 +43,12 @@ const tab = async (page, name) => {
   await page.locator(`[data-practice-tab="${name}"]`).waitFor();
 };
 
-/** Whether `lesson` shows `expected` on the path, within a few seconds. */
+/** Whether `lesson` shows `expected` on the path, within a few seconds (a
+ * finished track folds, so its rows are there but not shown). */
 const shows = (page, lesson, expected) =>
   page
     .locator(`[data-lesson="${lesson}"][data-state="${expected}"]`)
-    .waitFor({ timeout: 5_000 })
+    .waitFor({ state: "attached", timeout: 5_000 })
     .then(() => true)
     .catch(() => false);
 const streakIs = (page, n) =>
@@ -138,6 +139,12 @@ check(
   "Today says lesson 2 opens tomorrow",
   (await page.locator("[data-opens-tomorrow]").count()) === 1,
 );
+check(
+  "and that today is done, with today ticked in the week",
+  (await page.locator("[data-done-today]").count()) === 1 &&
+    (await page.locator('[data-week-day="done"]').count()) === 1,
+);
+await page.screenshot({ path: `${shots}/practice-today-done.png` });
 
 // Day 2: lesson 2 is open, and the streak waits for today.
 const second = await start({ dayOffset: 1, context: first });
@@ -416,6 +423,13 @@ await page
   .click()
   .catch(() => undefined);
 page = await open(12);
+check(
+  "finished tracks fold and the one in progress stays open",
+  (await page.locator('[data-track="voice"]').evaluate((d) => !d.open)) &&
+    (await page.locator('[data-track="body"]').evaluate((d) => !d.open)) &&
+    (await page.locator('[data-track="bridge"]').evaluate((d) => d.open)),
+);
+await page.screenshot({ path: `${shots}/practice-today-folded.png` });
 await page.locator("[data-today] [data-add-spark]").click();
 await page.locator("[data-spark-form]").waitFor();
 await page.getByLabel("What happened?").fill("A stranger laughed at my joke in the queue");
