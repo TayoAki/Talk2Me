@@ -34,6 +34,10 @@ export interface LookSpec {
   fillers?: boolean;
   /** Measure the silences from the sound, for this counter. */
   measureSilences?: string;
+  /** What the coach measures for this lens. */
+  coach?: ("eyes" | "posture" | "gestures" | "movement" | "expression" | "voice")[];
+  /** Counters the coach starts, from its measures: counter → measure. */
+  coachCounters?: Record<string, string>;
 }
 
 /** One card shown while practising: what to do now. */
@@ -212,6 +216,8 @@ export interface Review {
   guess: number | null;
   /** Answers to the lens questions. */
   notes: string;
+  /** What the coach measured, by name, if it was asked. */
+  measures?: Record<string, number>;
   at: number;
 }
 

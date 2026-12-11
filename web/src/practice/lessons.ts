@@ -89,6 +89,7 @@ const CORE: Lesson[] = [
         "Sound off: does your face show anything you feel?",
       ],
       guess: "How much feeling comes through, from 1 (none) to 10 (all of it)?",
+      coach: ["voice"],
     },
     stretch: {
       kind: "cards",
@@ -145,6 +146,7 @@ const CORE: Lesson[] = [
         "Do your sentences end going down, or up like questions?",
       ],
       "How much does your pitch move, from 1 (one note) to 10 (a lot)?",
+      { coach: ["voice"] },
     ),
     stretch: {
       kind: "cards",
@@ -177,6 +179,7 @@ const CORE: Lesson[] = [
         "Does it drop at the ends of sentences?",
       ],
       "How loud are you, from 1 (whisper) to 10 (as loud as you can)?",
+      { coach: ["voice"] },
     ),
     stretch: {
       kind: "cards",
@@ -263,6 +266,7 @@ const CORE: Lesson[] = [
         "Is your weight even, or shifting from foot to foot?",
       ],
       guess: "How grounded do you look, from 1 (not at all) to 10 (completely)?",
+      coach: ["posture"],
     },
     stretch: {
       kind: "cards",
@@ -292,6 +296,7 @@ const CORE: Lesson[] = [
       questions: ["Where are your hands: hidden, still, or moving with what you say?"],
       counters: ["Hands hidden or in pockets", "Gestures that match the words"],
       guess: "How much do your hands help you talk, from 1 (not at all) to 10 (a lot)?",
+      coach: ["gestures"],
     },
     stretch: {
       kind: "cards",
@@ -322,6 +327,7 @@ const CORE: Lesson[] = [
         "Do your eyebrows move?",
       ],
       guess: "How much does your face show, from 1 (very little) to 10 (everything)?",
+      coach: ["expression"],
     },
     stretch: {
       kind: "photos",
@@ -355,6 +361,7 @@ const CORE: Lesson[] = [
       questions: ["Do your feet move with purpose, or drift and shuffle?"],
       counters: ["Shuffles or rocking"],
       guess: "How purposeful is your movement, from 1 to 10?",
+      coach: ["movement"],
     },
     stretch: {
       kind: "cards",
@@ -388,6 +395,8 @@ const CORE: Lesson[] = [
       questions: ["Where do your eyes go when you think?", "How long do you look away?"],
       counters: ["Times you looked away"],
       guess: "How well do you hold eye contact, from 1 to 10?",
+      coach: ["eyes"],
+      coachCounters: { "Times you looked away": "Times you looked away" },
     },
     stretch: {
       kind: "cards",
@@ -516,6 +525,7 @@ export const STORIES: Lesson[] = [
         "Is there a point at the end, or does it just stop?",
       ],
       guess: "How well does the story land, from 1 to 10?",
+      coach: ["voice"],
     },
     stretch: {
       kind: "cards",

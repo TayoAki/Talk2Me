@@ -306,6 +306,7 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
                 blob={baselineBlob}
                 label="Your baseline"
                 saveLabel="Done looking"
+                durationMs={baseline.duration_ms}
                 onSave={async (r) => {
                   await host.store.addReview({
                     lesson: lesson.number,

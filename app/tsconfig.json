@@ -23,7 +23,8 @@
       "@practice/*": ["../web/src/practice/*"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
-      "lucide-react": ["./node_modules/lucide-react"]
+      "lucide-react": ["./node_modules/lucide-react"],
+      "@mediapipe/tasks-vision": ["./node_modules/@mediapipe/tasks-vision"]
     },
 
     /* Linting */

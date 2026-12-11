@@ -122,6 +122,9 @@ function PhotoGrid({ lesson, photos }: { lesson: Lesson; photos: Photo[] }) {
 /** Before and after, one count per line. */
 function Delta({ before, after }: { before?: Review; after: Review }) {
   const names = Object.keys(after.counts);
+  const measured = [
+    ...new Set([...Object.keys(before?.measures ?? {}), ...Object.keys(after.measures ?? {})]),
+  ];
   return (
     <div className="space-y-2 rounded-lg border border-line p-4" data-delta>
       <p className="font-medium">What changed</p>
@@ -133,6 +136,16 @@ function Delta({ before, after }: { before?: Review; after: Review }) {
               <td className="py-1 text-right tabular-nums">{before?.counts[n] ?? "–"}</td>
               <td className="px-2 text-ink-3">→</td>
               <td className="py-1 text-right font-semibold tabular-nums">{after.counts[n]}</td>
+            </tr>
+          ))}
+          {measured.map((n) => (
+            <tr key={n} className="border-t border-line first:border-0" data-measured-row={n}>
+              <td className="py-1 text-ink-2">Coach: {n}</td>
+              <td className="py-1 text-right tabular-nums">{before?.measures?.[n] ?? "–"}</td>
+              <td className="px-2 text-ink-3">→</td>
+              <td className="py-1 text-right font-semibold tabular-nums">
+                {after.measures?.[n] ?? "–"}
+              </td>
             </tr>
           ))}
           <tr className="border-t border-line first:border-0">
@@ -241,6 +254,7 @@ export function Compare({
               label="Today's practice"
               saveLabel="Save the comparison"
               hidePlayer
+              durationMs={stretch?.duration_ms}
               onSave={async (r) => {
                 const review: Review = {
                   lesson: lesson.number,

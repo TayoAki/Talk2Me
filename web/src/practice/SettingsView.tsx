@@ -6,6 +6,7 @@ import { Bell, HardDrive, Trash2, Upload } from "lucide-react";
 import { backupName, makeBackup, readBackup, type BackupSummary } from "./backup";
 import { useHost, type ReminderPermission } from "./host";
 import { megabytes } from "./Library";
+import { ModelManager } from "./coach/ModelManager";
 import { DEFAULT_REMINDER, GOALS, WEEKLY_GOALS } from "./options";
 import type { Dump } from "./store";
 import type { PracticeSettings } from "./types";
@@ -181,6 +182,8 @@ export function SettingsView({
           </div>
         </fieldset>
       </div>
+
+      <ModelManager />
 
       <div className="space-y-2 rounded-lg border border-line p-4">
         <h3 className="font-medium">What you're working towards</h3>

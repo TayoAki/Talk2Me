@@ -48,6 +48,11 @@ export interface PracticeStore {
   saveDraft(draft: StoryDraft): Promise<number>;
   reframes(): Promise<Reframe[]>;
   saveReframe(r: Reframe): Promise<number>;
+  /** The coach's vision models, downloaded once. Not part of backups. */
+  model(id: string): Promise<Blob | undefined>;
+  saveModel(id: string, blob: Blob): Promise<void>;
+  deleteModel(id: string): Promise<void>;
+  modelIds(): Promise<string[]>;
   settings(): Promise<PracticeSettings>;
   saveSettings(s: PracticeSettings): Promise<void>;
   /** Everything, for "delete all". */
@@ -90,7 +95,11 @@ const STORES: [string, IDBObjectStoreParameters | null][] = [
   ["stories", { keyPath: "id", autoIncrement: true }],
   ["story_drafts", { keyPath: "id", autoIncrement: true }],
   ["reframes", { keyPath: "id", autoIncrement: true }],
+  ["models", null],
 ];
+
+/** Kept on the device only: downloads anyone can get again. */
+const NOT_BACKED_UP = ["models"];
 
 /** The stores that hold files, beside the records that describe them. */
 export const FILE_STORES = ["video_files", "photo_files", "spark_files"];
@@ -99,7 +108,7 @@ export function indexedDbStore(name = DB): PracticeStore {
   let db: Promise<IDBDatabase> | null = null;
   const open = () =>
     (db ??= new Promise((resolve, reject) => {
-      const request = indexedDB.open(name, 3);
+      const request = indexedDB.open(name, 4);
       request.onupgradeneeded = () => {
         const d = request.result;
         for (const [store, options] of STORES) {
@@ -224,6 +233,19 @@ export function indexedDbStore(name = DB): PracticeStore {
           tx.objectStore("reframes").put(r),
         ),
       ),
+    model: (id) => get<Blob>("models", id),
+    saveModel: (id, blob) => put("models", blob, id),
+    deleteModel: async (id) => {
+      await run(["models"], "readwrite", (tx) => {
+        tx.objectStore("models").delete(id);
+      });
+    },
+    modelIds: async () =>
+      (
+        await run<IDBValidKey[]>(["models"], "readonly", (tx) =>
+          tx.objectStore("models").getAllKeys(),
+        )
+      ).map(String),
     settings: async () => ({
       ...DEFAULT_SETTINGS,
       ...((await get<PracticeSettings>("settings", "settings")) ?? {}),
@@ -237,7 +259,7 @@ export function indexedDbStore(name = DB): PracticeStore {
     },
     dump: async () => {
       const d = await open();
-      const names = STORES.map(([s]) => s);
+      const names = STORES.map(([s]) => s).filter((s) => !NOT_BACKED_UP.includes(s));
       return new Promise<Dump>((resolve, reject) => {
         const tx = d.transaction(names, "readonly");
         const out: Dump = {};
@@ -257,7 +279,7 @@ export function indexedDbStore(name = DB): PracticeStore {
     },
     restore: async (dump) => {
       const known = new Map(STORES);
-      const names = STORES.map(([s]) => s);
+      const names = STORES.map(([s]) => s).filter((s) => !NOT_BACKED_UP.includes(s));
       await run(names, "readwrite", (tx) => {
         for (const name of names) tx.objectStore(name).clear();
         for (const [name, list] of Object.entries(dump)) {

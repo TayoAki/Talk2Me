@@ -18,7 +18,7 @@ export default defineConfig(async () => ({
       "@practice": resolve(__dirname, "../web/src/practice"),
     },
     // The shared screens import these: always this app's copies.
-    dedupe: ["react", "react-dom", "lucide-react"],
+    dedupe: ["react", "react-dom", "lucide-react", "@mediapipe/tasks-vision"],
   },
 
   // Multiple entry points: the main app and the overlay

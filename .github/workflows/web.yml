@@ -111,6 +111,9 @@ jobs:
       - name: Voice note end to end
         run: node tests/e2e.mjs "$RUNNER_TEMP/speech/memo.wav" "$RUNNER_TEMP/shots" "$RUNNER_TEMP/speech/memo-de.wav"
 
+      - name: Practice coach measures
+        run: node --experimental-strip-types --test tests/coach.test.mts
+
       - name: Practice end to end (fake camera)
         run: node tests/e2e-practice.mjs "$RUNNER_TEMP/shots" "$RUNNER_TEMP/speech/ums.wav"
 

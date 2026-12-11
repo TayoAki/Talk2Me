@@ -6,6 +6,7 @@ import { AudioLines, Minus, Plus } from "lucide-react";
 import { measureSilences } from "./audio";
 import { ModeSwitch, Player } from "./Player";
 import { TranscriptPanel } from "./Transcript";
+import { CoachPanel } from "./coach/CoachPanel";
 import type { LookSpec, PlayMode, Review as ReviewRecord } from "./types";
 import { primary, secondary } from "./ui";
 
@@ -19,6 +20,7 @@ export function ReviewPanel({
   label,
   saveLabel,
   hidePlayer = false,
+  durationMs,
   onSave,
 }: {
   look: LookSpec;
@@ -27,7 +29,9 @@ export function ReviewPanel({
   saveLabel: string;
   /** The recording is already on screen (Compare). */
   hidePlayer?: boolean;
-  onSave: (r: Pick<ReviewRecord, "counts" | "guess" | "notes">) => Promise<void>;
+  /** The recording's length, for the coach. */
+  durationMs?: number;
+  onSave: (r: Pick<ReviewRecord, "counts" | "guess" | "notes" | "measures">) => Promise<void>;
 }) {
   const [mode, setMode] = useState<PlayMode>(look.modes[0] ?? "normal");
   const [counts, setCounts] = useState<Record<string, number>>(
@@ -41,6 +45,7 @@ export function ReviewPanel({
   // Silences are measured from the sound; the count stays yours to correct.
   const [measured, setMeasured] = useState<number | null>(null);
   const [seek, setSeek] = useState<number | undefined>();
+  const [measures, setMeasures] = useState<Record<string, number> | undefined>();
   useEffect(() => {
     const counter = look.measureSilences;
     if (!counter || !blob) return;
@@ -64,6 +69,25 @@ export function ReviewPanel({
           <ModeSwitch modes={look.modes} mode={mode} onChange={setMode} />
           <Player blob={blob} mode={mode} label={label} seekTo={seek} />
         </>
+      )}
+      {look.coach && (
+        <CoachPanel
+          lenses={look.coach}
+          blob={blob}
+          durationMs={durationMs}
+          onReport={(report) => {
+            setMeasures(report.measures);
+            setCounts((c) => {
+              const next = { ...c };
+              for (const [counter, measure] of Object.entries(look.coachCounters ?? {})) {
+                if (!next[counter] && report.measures[measure] !== undefined) {
+                  next[counter] = report.measures[measure];
+                }
+              }
+              return next;
+            });
+          }}
+        />
       )}
       {look.fillers && (
         <TranscriptPanel
@@ -155,7 +179,7 @@ export function ReviewPanel({
         disabled={guess === null || saving}
         onClick={async () => {
           setSaving(true);
-          await onSave({ counts, guess, notes });
+          await onSave({ counts, guess, notes, measures });
           setSaving(false);
         }}
       >

@@ -15,7 +15,12 @@ const umsWav = process.argv[3];
 const checks = [];
 const check = (name, ok) => checks.push([name, ok]);
 
-const start = async ({ dayOffset = 0, context: existing, microphone, query = "" } = {}) => {
+const start = async ({
+  dayOffset = 0,
+  context: existing,
+  microphone,
+  query = "?coachModels=/models/coach/",
+} = {}) => {
   const { browser, context, page } = existing
     ? { ...existing, page: await existing.context.newPage() }
     : await launch({
@@ -226,6 +231,12 @@ check(
   (await page.locator('[role="tab"]', { hasText: "Listening only" }).count()) === 1,
 );
 await page.locator('[data-player="audio_only"]').waitFor();
+await page.getByRole("button", { name: "Measure with the coach" }).click();
+await page.locator('[data-coach="done"]').waitFor({ timeout: 60_000 });
+check(
+  "the coach measures the voice with nothing to download",
+  (await page.locator('[data-measure="Pitch range (semitones)"]').count()) === 1,
+);
 await guess(page, 4);
 await page.screenshot({ path: `${shots}/practice-look-back.png` });
 await page.getByRole("button", { name: "Done looking" }).click();
@@ -356,6 +367,25 @@ await markDone(page, [11]);
 page = await open(4);
 await openLesson(page, 12);
 await page.getByRole("button", { name: "Start the lesson" }).click();
+check(
+  "the coach says which model it needs and how big it is",
+  (await page.locator('[data-coach="idle"]').innerText()).includes(
+    "downloads the Face model (3.8 MB)",
+  ),
+);
+await page.getByRole("button", { name: "Measure with the coach" }).click();
+await page.locator('[data-coach="done"]').waitFor({ timeout: 120_000 });
+check(
+  "the coach measures eye contact and fills in the looked-away counter",
+  (await page.locator('[data-measure="Eyes on the lens (%)"]').count()) === 1 &&
+    (await page.locator('[data-count="Times you looked away"]').innerText()).trim() ===
+      (await page.locator('[data-measure="Times you looked away"] dd').innerText()).trim(),
+);
+check(
+  "and says when it found no face (the test camera has none)",
+  (await page.locator('[data-coach="done"]').innerText()).includes("No face was found"),
+);
+await page.screenshot({ path: `${shots}/practice-coach.png`, fullPage: true });
 await guess(page, 5);
 await page.getByRole("button", { name: "Done looking" }).click();
 await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
@@ -767,7 +797,10 @@ await later.browser.close();
 // Lesson 6's transcript: the fake microphone says "um" and "uh"; the
 // transcript marks them and starts the counter.
 if (umsWav) {
-  const umsRun = await start({ microphone: umsWav, query: "?models=/models/" });
+  const umsRun = await start({
+    microphone: umsWav,
+    query: "?models=/models/&coachModels=/models/coach/",
+  });
   page = umsRun.page;
   await onboard(page);
   await page.getByRole("button", { name: "Start", exact: true }).click();
@@ -775,7 +808,13 @@ if (umsWav) {
   await page.getByRole("button", { name: "Start recording" }).click();
   await page.locator("[data-sealed]").waitFor({ timeout: 30_000 });
   await markDone(page, [2, 3, 4, 5]);
-  page = (await start({ dayOffset: 1, context: umsRun, query: "?models=/models/" })).page;
+  page = (
+    await start({
+      dayOffset: 1,
+      context: umsRun,
+      query: "?models=/models/&coachModels=/models/coach/",
+    })
+  ).page;
   await openLesson(page, 6);
   await page.getByRole("button", { name: "Start the lesson" }).click();
   await page.getByRole("button", { name: "Make a transcript" }).click();
