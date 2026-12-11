@@ -9,6 +9,7 @@ import { closeCamera, openCamera, startTake, type Take } from "./camera";
 import { FramingCheck } from "./coach/FramingCheck";
 import { FramingGuide } from "./FramingGuide";
 import { useHost } from "./host";
+import { sinceFor } from "./seasons";
 import { localMs } from "./rules";
 import type { Lesson, StretchSpec } from "./types";
 import { clock, primary, secondary } from "./ui";
@@ -326,7 +327,9 @@ function PhotoStretch({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void host.store.photos(lesson.number).then((photos) => {
+    void (async () => {
+      const since = await sinceFor(host, lesson.track);
+      const photos = (await host.store.photos(lesson.number)).filter((p) => p.at >= since);
       const cold = photos.filter((p) => p.phase === "cold").length;
       const warm = photos.filter((p) => p.phase === "warm").length;
       if (cold < spec.cards.length) {
@@ -338,8 +341,8 @@ function PhotoStretch({
         setPhase("warm");
         setIndex(warm);
       }
-    });
-  }, [host.store, lesson.number, spec.cards.length]);
+    })();
+  }, [host, lesson.number, lesson.track, spec.cards.length]);
 
   const snap = async () => {
     const v = video.current;

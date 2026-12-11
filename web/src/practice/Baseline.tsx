@@ -14,6 +14,7 @@ import { clockSpeed, closeCamera, openCamera, startTake, type Take } from "./cam
 import { FramingCheck } from "./coach/FramingCheck";
 import { FramingGuide } from "./FramingGuide";
 import { useHost } from "./host";
+import { sinceFor } from "./seasons";
 import { localDay, localMs } from "./rules";
 import type { Lesson, Progress } from "./types";
 import { clock, ghost, primary } from "./ui";
@@ -51,11 +52,15 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
 
   useEffect(() => {
     void connect();
-    // An unfinished take from before means the retake is already used.
-    void host.store
-      .videos(lesson.number)
-      .then((v) => setRetakeUsed(v.some((x) => x.kind === "baseline" && x.status === "partial")));
-  }, [connect, host.store, lesson.number]);
+    // An unfinished take from before, this season, means the retake is already used.
+    void (async () => {
+      const since = await sinceFor(host, lesson.track);
+      const vids = await host.store.videos(lesson.number);
+      setRetakeUsed(
+        vids.some((x) => x.kind === "baseline" && x.status === "partial" && x.created_at >= since),
+      );
+    })();
+  }, [connect, host, lesson.number, lesson.track]);
 
   useEffect(() => () => closeCamera(stream), [stream]);
   useEffect(() => {

@@ -5,8 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Download, Lock, Play, Trash2, Video as VideoIcon } from "lucide-react";
 import { useHost } from "./host";
 import { LESSONS, lessonOf } from "./lessons";
+import { NewSeason } from "./NewSeason";
+import { SEASON_BASELINE, currentSeason, seasonAt, seasonSince } from "./seasons";
 import { Player } from "./Player";
-import type { Video } from "./types";
+import type { PracticeSettings, Track, Video } from "./types";
 import { clock, ghost, primary, secondary } from "./ui";
 
 export const megabytes = (bytes: number) =>
@@ -33,10 +35,14 @@ export function Library({ onToday }: { onToday: () => void }) {
   const [bytes, setBytes] = useState(0);
   const [playing, setPlaying] = useState<{ id: number; blob: Blob | undefined } | null>(null);
   const [asking, setAsking] = useState<Asking>(null);
+  const [settings, setSettings] = useState<PracticeSettings | null>(null);
+  /** A track whose current baseline was just deleted. */
+  const [lostBaseline, setLostBaseline] = useState<Track | null>(null);
 
   const load = useCallback(async () => {
     setVideos(await host.store.videos());
     setBytes(await host.store.usage());
+    setSettings(await host.store.settings());
   }, [host]);
   useEffect(() => {
     void load();
@@ -70,24 +76,54 @@ export function Library({ onToday }: { onToday: () => void }) {
     await host.store.deleteVideo(v.id);
     if (playing?.id === v.id) setPlaying(null);
     setAsking(null);
+    // This season's baseline gone: offer a new season to record another.
+    if (
+      settings &&
+      v.kind === "baseline" &&
+      SEASON_BASELINE[v.track] === v.lesson &&
+      v.created_at >= seasonSince(settings, v.track)
+    ) {
+      const left = (await host.store.videos(v.lesson)).some(
+        (x) =>
+          x.kind === "baseline" &&
+          x.status === "complete" &&
+          x.created_at >= seasonSince(settings, v.track),
+      );
+      if (!left) setLostBaseline(v.track);
+    }
     await load();
   };
 
   if (videos === null) return null;
+  const offer = lostBaseline && settings && (
+    <NewSeason
+      track={lostBaseline}
+      season={currentSeason(settings, lostBaseline)}
+      deleted
+      onStarted={() => {
+        setLostBaseline(null);
+        onToday();
+      }}
+      onDismiss={() => setLostBaseline(null)}
+    />
+  );
   if (videos.length === 0) {
     return (
-      <div
-        className="space-y-3 rounded-lg border border-dashed border-line-strong p-6 text-center"
-        data-empty="library"
-      >
-        <VideoIcon size={22} className="mx-auto text-ink-3" />
-        <p className="font-medium">No recordings yet</p>
-        <p className="text-sm text-ink-2">
-          Your first lesson records a 90-second baseline. Every clip you record shows here.
-        </p>
-        <button type="button" className={primary} onClick={onToday}>
-          Go to today's lesson
-        </button>
+      <div className="space-y-4">
+        {offer}
+        <div
+          className="space-y-3 rounded-lg border border-dashed border-line-strong p-6 text-center"
+          data-empty="library"
+        >
+          <VideoIcon size={22} className="mx-auto text-ink-3" />
+          <p className="font-medium">No recordings yet</p>
+          <p className="text-sm text-ink-2">
+            Your first lesson records a 90-second baseline. Every clip you record shows here.
+          </p>
+          <button type="button" className={primary} onClick={onToday}>
+            Go to today's lesson
+          </button>
+        </div>
       </div>
     );
   }
@@ -99,6 +135,7 @@ export function Library({ onToday }: { onToday: () => void }) {
         {videos.length} {videos.length === 1 ? "recording" : "recordings"} · {megabytes(bytes)} on
         this device. Nothing is uploaded.
       </p>
+      {offer}
       {lessons.map((n) => {
         const l = lessonOf(n);
         return (
@@ -118,7 +155,12 @@ export function Library({ onToday }: { onToday: () => void }) {
                           <p className="text-sm font-medium">
                             {v.kind === "baseline" ? "Baseline" : "Practice clip"}
                             <span className="font-normal text-ink-3">
-                              {" "}
+                              {settings && currentSeason(settings, v.track) > 1 && (
+                                <span data-video-season>
+                                  {" "}
+                                  · Season {seasonAt(settings, v.track, v.created_at)}
+                                </span>
+                              )}{" "}
                               · {clock(v.duration_ms)} · {dateOf(v.created_at)}
                             </span>
                           </p>
@@ -192,7 +234,7 @@ export function Library({ onToday }: { onToday: () => void }) {
                         >
                           <p>
                             {v.kind === "baseline" && v.status === "complete"
-                              ? `This is your baseline. Lessons ${usesBaseline(n)[0]} to ${usesBaseline(n)[usesBaseline(n).length - 1]} look back at it and compare against it; without it they have nothing to compare. Delete it anyway?`
+                              ? `This is your baseline. Lessons ${usesBaseline(n)[0]} to ${usesBaseline(n)[usesBaseline(n).length - 1]} look back at it and compare against it; without it they have nothing to compare. Delete it anyway? You can then start a new season to record another.`
                               : "Delete this recording from this device?"}
                           </p>
                           <div className="flex flex-wrap gap-2">

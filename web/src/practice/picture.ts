@@ -3,6 +3,7 @@
 import type { PracticeHost } from "./host";
 import { LESSONS } from "./lessons";
 import { localDay, localMs } from "./rules";
+import { seasonSince } from "./seasons";
 import type {
   Day,
   FocusNote,
@@ -78,7 +79,9 @@ export async function readPicture(host: PracticeHost): Promise<Picture> {
         skipped: record.skipped,
         passed_by_choice: record.passed_by_choice,
       },
-      await host.store.checkIns(lesson.number),
+      (await host.store.checkIns(lesson.number)).filter(
+        (c) => c.at >= seasonSince(settings, lesson.track),
+      ),
       today,
     );
     missions.push({ lesson: lesson.number, status });

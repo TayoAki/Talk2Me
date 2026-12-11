@@ -19,6 +19,7 @@ import type {
 export interface PracticeStore {
   progress(): Promise<Progress[]>;
   setProgress(p: Progress): Promise<void>;
+  deleteProgress(lesson: number): Promise<void>;
   videos(lesson?: number): Promise<Video[]>;
   addVideo(video: Omit<Video, "id">, blob: Blob): Promise<number>;
   updateVideo(id: number, patch: Partial<Video>): Promise<void>;
@@ -32,6 +33,7 @@ export interface PracticeStore {
   addNote(note: FocusNote): Promise<number>;
   mission(lesson: number): Promise<MissionRecord | undefined>;
   setMission(m: MissionRecord): Promise<void>;
+  deleteMission(lesson: number): Promise<void>;
   checkIns(lesson: number): Promise<CheckIn[]>;
   addCheckIn(c: CheckIn): Promise<number>;
   photos(lesson: number): Promise<Photo[]>;
@@ -164,6 +166,8 @@ export function indexedDbStore(name = DB): PracticeStore {
   return {
     progress: () => all<Progress>("progress"),
     setProgress: (p) => put("progress", p),
+    deleteProgress: (lesson) =>
+      run(["progress"], "readwrite", (tx) => tx.objectStore("progress").delete(lesson)),
     videos: async (lesson) => {
       const list = await all<Video>("videos");
       return newestFirst(lesson === undefined ? list : list.filter((v) => v.lesson === lesson));
@@ -193,6 +197,8 @@ export function indexedDbStore(name = DB): PracticeStore {
     addNote: (note) => add("notes", note),
     mission: (lesson) => get<MissionRecord>("missions", lesson),
     setMission: (m) => put("missions", m),
+    deleteMission: (lesson) =>
+      run(["missions"], "readwrite", (tx) => tx.objectStore("missions").delete(lesson)),
     checkIns: async (lesson) => (await all<CheckIn>("checkins")).filter((c) => c.lesson === lesson),
     addCheckIn: (c) => add("checkins", c),
     photos: async (lesson) => (await all<Photo>("photos")).filter((p) => p.lesson === lesson),

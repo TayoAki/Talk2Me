@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Check, RotateCcw } from "lucide-react";
 import { Compare } from "./Compare";
+import { sinceFor } from "./seasons";
 import { useHost } from "./host";
 import { LESSONS } from "./lessons";
 import { MissionView } from "./Mission";
@@ -156,9 +157,13 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
     void (async () => {
       const p = (await host.store.progress()).find((x) => x.lesson === lesson.number);
       setProgress(p);
+      // Only this season's records count (see seasons.ts).
+      const since = await sinceFor(host, lesson.track);
       const baselineLesson = BASELINE_OF[lesson.track];
       if (baselineLesson) {
-        const vids = (await host.store.videos(baselineLesson)).filter((v) => v.kind === "baseline");
+        const vids = (await host.store.videos(baselineLesson)).filter(
+          (v) => v.kind === "baseline" && v.created_at >= since,
+        );
         const b = vids.find((v) => v.status === "complete") ?? vids[0];
         setBaseline(b);
         if (b) setBaselineBlob(await host.store.videoBlob(b.id));
@@ -172,17 +177,19 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
         setStep("brief");
         return;
       }
-      const reviews = await host.store.reviews(lesson.number);
+      const reviews = (await host.store.reviews(lesson.number)).filter((r) => r.at >= since);
       const clips = (await host.store.videos(lesson.number)).filter(
-        (v) => v.kind === "stretch" && v.status === "complete",
+        (v) => v.kind === "stretch" && v.status === "complete" && v.created_at >= since,
       );
-      const photos = await host.store.photos(lesson.number);
+      const photos = (await host.store.photos(lesson.number)).filter((x) => x.at >= since);
       const stretched =
         lesson.stretch?.kind === "photos"
           ? photos.filter((x) => x.phase === "warm").length >= lesson.stretch.cards.length
           : clips.length > 0;
       const mission = lesson.mission ? await host.store.mission(lesson.number) : undefined;
-      const draft = (await host.store.drafts()).find((d) => d.lesson === lesson.number);
+      const draft = (await host.store.drafts()).find(
+        (d) => d.lesson === lesson.number && d.at >= since,
+      );
       setScript(draft?.script || undefined);
       const stories = lesson.story === "bank" ? await host.store.stories() : [];
       const banked = ["stakes", "vulnerable", "funny"].every((b) =>

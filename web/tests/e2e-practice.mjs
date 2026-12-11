@@ -597,6 +597,88 @@ check(
 );
 check("the streak starts again", await streakIs(page, 0));
 await page.screenshot({ path: `${shots}/practice-welcome-back.png` });
+
+// Seasons: the voice track starts again from a new baseline, and Compare
+// can put Season 1's baseline and counts beside today's practice.
+await page.locator('[data-track="voice"]').evaluate((d) => (d.open = true));
+await page.locator('[data-new-season="voice"]').click();
+await page.locator('[data-confirm="season"]').waitFor();
+await page.screenshot({ path: `${shots}/practice-new-season.png` });
+await page.getByRole("button", { name: "Start Season 2" }).click();
+await page.locator('[data-track="voice"] [data-season="2"]').waitFor();
+check(
+  "a new season starts the voice track again from its baseline",
+  (await shows(page, 1, "opens_now")) && (await shows(page, 2, "locked")),
+);
+check("and the body track keeps its progress", await shows(page, 7, "done"));
+await page.locator('[data-lesson="1"]').click();
+await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+await page.getByRole("button", { name: "Start recording" }).click();
+await page.locator("[data-sealed]").waitFor({ timeout: 20_000 });
+check(
+  "the Season 2 baseline is saved and sealed, and Season 1's is kept",
+  (await videos(page)).filter(
+    (v) => v.lesson === 1 && v.kind === "baseline" && v.status === "complete",
+  ).length === 2,
+);
+page = await open(26);
+await openLesson(page, 2);
+await page.getByRole("button", { name: "Start the lesson" }).click();
+check("Season 2's lesson 2 starts again at Look Back", await stepIs(page, "look"));
+await guess(page, 3);
+await page.getByRole("button", { name: "Done looking" }).click();
+await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+await page.getByRole("button", { name: "Start recording" }).click();
+await page.locator('[data-card="0"]').waitFor();
+for (let i = 0; i < 6; i++) {
+  await page.waitForTimeout(150);
+  await page.getByRole("button", { name: /Next card/ }).click();
+}
+await page.getByRole("button", { name: "Finish" }).click();
+await stepIs(page, "compare");
+await page.locator("[data-season-switch]").waitFor();
+check(
+  "Compare offers this season's baseline and Season 1's",
+  (await page.locator("[data-season-option]").count()) === 2,
+);
+await guess(page, 8);
+await page.getByRole("button", { name: "Save the comparison" }).click();
+await page.locator("[data-delta]").waitFor();
+check(
+  "against this season, the rating before is this season's",
+  (await page.locator("[data-before-guess]").innerText()).trim() === "3",
+);
+await page.locator('[data-season-option="1"]').click();
+check(
+  "against Season 1, the baseline and the rating before are Season 1's",
+  (await page.locator("[data-before-guess]").innerText()).trim() === "4" &&
+    (await page.locator("[data-compare]").innerText()).includes("Season 1 baseline"),
+);
+await page.screenshot({ path: `${shots}/practice-compare-seasons.png`, fullPage: true });
+await page.getByRole("button", { name: /Write your One Thing/ }).click();
+await page.getByLabel("What to work on").fill("keeping the range I found");
+await page.getByRole("button", { name: "Save and finish the lesson" }).click();
+await page.locator("[data-lesson-done]").waitFor();
+await page.getByRole("button", { name: "Back to lessons" }).click();
+await tab(page, "library");
+await page.locator("[data-video-season]").first().waitFor();
+check(
+  "the library says which season each voice recording is from",
+  (await page.locator("[data-video-season]").count()) > 0 &&
+    (await page.locator('[data-video][data-kind="baseline"]').first().innerText()).includes(
+      "Season",
+    ),
+);
+await tab(page, "progress");
+await page.locator('[data-seasons="voice"]').waitFor();
+await page.locator('[data-watch-seasons="voice"]').click();
+await page.locator('[data-seasons="voice"] video').nth(1).waitFor();
+check(
+  "progress shows both seasons' baselines side by side",
+  (await page.locator('[data-seasons="voice"] [data-season-row]').count()) === 2 &&
+    (await page.locator('[data-seasons="voice"] video').count()) === 2,
+);
+await page.screenshot({ path: `${shots}/practice-seasons.png`, fullPage: true });
 await first.browser.close();
 
 // A take cut short (the app goes to the background) gets one retake.

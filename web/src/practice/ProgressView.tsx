@@ -5,6 +5,7 @@ import { NotebookPen } from "lucide-react";
 import { useHost } from "./host";
 import { LESSONS } from "./lessons";
 import { activeThisWeek, mondayOf, type Picture } from "./picture";
+import { SeasonsCard } from "./SeasonsCard";
 
 const WEEKS = 5;
 const DAY_MS = 86_400_000;
@@ -138,6 +139,8 @@ export function ProgressView({ picture }: { picture: Picture }) {
           ))}
         </dl>
       )}
+
+      <SeasonsCard settings={settings} />
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Your One Thing notes</h3>

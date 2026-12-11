@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { HeartHandshake, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useHost } from "./host";
+import { sinceFor } from "./seasons";
 import type { Lesson, Spark, StoryBank, StoryDraft, StoryEntry } from "./types";
 import { ghost, primary, secondary } from "./ui";
 
@@ -261,13 +262,16 @@ export function StoryBuildStep({ lesson, onDone }: { lesson: Lesson; onDone: () 
   const [draft, setDraft] = useState<StoryDraft | null>(null);
   useEffect(() => {
     void (async () => {
-      const mine = (await host.store.drafts()).find((d) => d.lesson === lesson.number);
+      const since = await sinceFor(host, lesson.track);
+      const mine = (await host.store.drafts()).find(
+        (d) => d.lesson === lesson.number && d.at >= since,
+      );
       if (mine) return setDraft(mine);
       // Start on the first story from the banks that's ready to tell.
       const first = (await host.store.stories()).find((e) => e.flag !== "wound");
       setDraft({ ...emptyDraft(lesson.number, host.now()), entry_id: first?.id ?? null });
     })();
-  }, [host, lesson.number]);
+  }, [host, lesson.number, lesson.track]);
   if (!entries || !draft) return null;
   const set = (patch: Partial<StoryDraft>) => setDraft({ ...draft, ...patch });
   const field = (key: keyof StoryDraft, label: string, hint: string, rows = 2) => (
@@ -374,7 +378,9 @@ export function StoryLinkStep({ lesson, onDone }: { lesson: Lesson; onDone: () =
   const [draft, setDraft] = useState<StoryDraft | null>(null);
   const [word, setWord] = useState("");
   useEffect(() => {
-    void host.store.drafts().then((all) => {
+    void (async () => {
+      const since = await sinceFor(host, lesson.track);
+      const all = (await host.store.drafts()).filter((d) => d.at >= since);
       setBuilt(all.filter((d) => d.lesson !== lesson.number && d.script));
       const mine = all.find((d) => d.lesson === lesson.number);
       const from = all.find((d) => d.lesson !== lesson.number && d.script);
@@ -385,8 +391,8 @@ export function StoryLinkStep({ lesson, onDone }: { lesson: Lesson; onDone: () =
           point: from?.point ?? "",
         },
       );
-    });
-  }, [host, lesson.number]);
+    })();
+  }, [host, lesson.number, lesson.track]);
   if (!entries || !draft) return null;
   const set = (patch: Partial<StoryDraft>) => setDraft({ ...draft, ...patch });
   const story =

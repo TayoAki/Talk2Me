@@ -293,6 +293,18 @@ export interface PracticeSettings {
   reminder: string | null;
   /** Active days a week to aim for: 3, 5 or 7. */
   weekly_goal: number;
+  /** Each time a track started again with a new baseline. */
+  seasons?: SeasonStart[];
+}
+
+/** A track starting again: Season 2 and on. The season before keeps its
+ * recordings, reviews and notes; its progress and missions are kept here. */
+export interface SeasonStart {
+  track: Track;
+  /** When the new season started (ms). Season 1 starts at 0. */
+  started_at: number;
+  /** The season before, as it was when this one started. */
+  previous: { progress: Progress[]; missions: MissionRecord[] };
 }
 
 /** One word of a transcript, with its time in the recording. */

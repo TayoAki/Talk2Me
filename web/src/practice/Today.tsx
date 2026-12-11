@@ -2,6 +2,8 @@
 // week, a welcome back after a long gap, then every lesson in book order.
 import { Check, ChevronDown, Clock, Flag, Flame, Lock, Play, Sparkles } from "lucide-react";
 import { LESSONS, TRACKS, lessonOf } from "./lessons";
+import { NewSeason } from "./NewSeason";
+import { SEASON_BASELINE, currentSeason } from "./seasons";
 import {
   AT_RISK_HOUR,
   WELCOME_BACK_DAYS,
@@ -141,10 +143,13 @@ export function Today({
   picture,
   onOpenLesson,
   onSpark,
+  onChanged,
 }: {
   picture: Picture;
   onOpenLesson: (n: number) => void;
   onSpark: () => void;
+  /** Something changed that the picture should be read again for. */
+  onChanged: () => void;
 }) {
   const host = useHost();
   const { streak, states, today, settings } = picture;
@@ -282,6 +287,8 @@ export function Today({
           ({ l }) => l.track === track,
         );
         const done = rows.filter(({ s }) => s.state === "done").length;
+        const baseline = SEASON_BASELINE[track];
+        const season = currentSeason(settings, track);
         return (
           <details
             key={track}
@@ -290,7 +297,15 @@ export function Today({
             data-track={track}
           >
             <summary className="flex cursor-pointer list-none items-baseline justify-between gap-3 px-1 [&::-webkit-details-marker]:hidden">
-              <h3 className="text-sm font-semibold">{title}</h3>
+              <h3 className="text-sm font-semibold">
+                {title}
+                {season > 1 && (
+                  <span className="font-normal text-ink-3" data-season={season}>
+                    {" "}
+                    · Season {season}
+                  </span>
+                )}
+              </h3>
               <span className="flex items-center gap-1 text-xs text-ink-3 tabular-nums">
                 {done} of {rows.length} done
                 <ChevronDown
@@ -332,6 +347,9 @@ export function Today({
                 </li>
               ))}
             </ul>
+            {baseline !== undefined && states[baseline - 1]?.state === "done" && (
+              <NewSeason track={track} season={season} onStarted={onChanged} />
+            )}
           </details>
         );
       })}

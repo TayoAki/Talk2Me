@@ -153,6 +153,7 @@ export function PracticeApp() {
             setComposeSpark(true);
             setTab("sparks");
           }}
+          onChanged={() => void refresh()}
         />
       )}
       {tab === "library" && <Library onToday={() => go("today")} />}

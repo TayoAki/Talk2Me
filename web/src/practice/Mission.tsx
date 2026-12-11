@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Flag } from "lucide-react";
 import { useHost } from "./host";
+import { sinceFor } from "./seasons";
 import { localMs } from "./rules";
 import type { CheckIn, Lesson, MissionRecord, MissionSpec, MissionStatus } from "./types";
 import { primary, secondary } from "./ui";
@@ -30,7 +31,10 @@ export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: ()
     const day = await host.rules.activityDay(localMs(host.now()));
     setToday(day);
     const rec = (await host.store.mission(lesson.number)) ?? null;
-    let list = (await host.store.checkIns(lesson.number)).sort((a, b) => a.at - b.at);
+    const since = await sinceFor(host, lesson.track);
+    let list = (await host.store.checkIns(lesson.number))
+      .filter((c) => c.at >= since)
+      .sort((a, b) => a.at - b.at);
     // The spark-collecting week: a day counts when it has a spark, kept here
     // or in the Sparks tab.
     if (rec && spec.fromSparks) {

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { decodeAudio, frameLevels, speechIn, wordCount } from "./audio";
 import { PhotoCoach } from "./coach/PhotoCoach";
+import { currentSeason, seasonSince, seasonSpan } from "./seasons";
 import { useHost } from "./host";
 import { GEARS } from "./lessons";
 import { ModeSwitch, Player } from "./Player";
@@ -161,7 +162,9 @@ function Delta({ before, after }: { before?: Review; after: Review }) {
           ))}
           <tr className="border-t border-line first:border-0">
             <td className="py-1">Your rating</td>
-            <td className="py-1 text-right tabular-nums">{before?.guess ?? "–"}</td>
+            <td className="py-1 text-right tabular-nums" data-before-guess>
+              {before?.guess ?? "–"}
+            </td>
             <td className="px-2 text-ink-3">→</td>
             <td className="py-1 text-right font-semibold tabular-nums" data-after-guess>
               {after.guess}
@@ -169,6 +172,45 @@ function Delta({ before, after }: { before?: Review; after: Review }) {
           </tr>
         </tbody>
       </table>
+    </div>
+  );
+}
+
+interface Season {
+  n: number;
+  video: Video;
+  /** That season's first Look Back at this lesson, if it got that far. */
+  review?: Review;
+}
+
+function SeasonSwitch({
+  current,
+  earlier,
+  against,
+  onChange,
+}: {
+  current: number;
+  earlier: number[];
+  against: number;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <div className="space-y-1" data-season-switch>
+      <p className="text-xs text-ink-3">Compare today with</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Which baseline">
+        {[current, ...[...earlier].reverse()].map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={against === n}
+            className={`rounded-full border px-3 py-1 text-sm ${against === n ? "border-logo-primary bg-logo-primary/10 font-medium" : "border-line text-ink-2 hover:bg-wash"}`}
+            onClick={() => onChange(n)}
+            data-season-option={n}
+          >
+            {n === current ? `This season (${n})` : `Season ${n}`}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -192,23 +234,61 @@ export function Compare({
   const [after, setAfter] = useState<Review | undefined>();
   const [reads, setReads] = useState<Read[] | null>(null);
   const [mode, setMode] = useState<PlayMode>(lesson.look?.modes[0] ?? "normal");
+  /** The seasons whose baseline today's practice can be compared with. */
+  const [seasons, setSeasons] = useState<Season[]>([]);
+  const [season, setSeason] = useState(1);
+  const [against, setAgainst] = useState<number | null>(null);
   const spec = lesson.stretch;
 
   useEffect(() => {
     void (async () => {
-      const clips = (await host.store.videos(lesson.number)).filter((v) => v.kind === "stretch");
+      const settings = await host.store.settings();
+      const since = seasonSince(settings, lesson.track);
+      const clips = (await host.store.videos(lesson.number)).filter(
+        (v) => v.kind === "stretch" && v.created_at >= since,
+      );
       const latest = clips.find((v) => v.status === "complete") ?? clips[0];
       setStretch(latest);
       setBlobs({
         before: baseline ? await host.store.videoBlob(baseline.id) : undefined,
         after: latest ? await host.store.videoBlob(latest.id) : undefined,
       });
-      setPhotos(await host.store.photos(lesson.number));
-      setBefore(
-        (await host.store.reviews(lesson.number)).filter((r) => r.phase === "before").pop(),
+      setPhotos((await host.store.photos(lesson.number)).filter((p) => p.at >= since));
+      const reviews = (await host.store.reviews(lesson.number)).filter((r) => r.phase === "before");
+      setBefore(reviews.filter((r) => r.at >= since).pop());
+      // A track in its second season or later can also compare with the
+      // baselines and counts of the seasons before.
+      const now = currentSeason(settings, lesson.track);
+      if (!baseline || now < 2) return;
+      const baselines = (await host.store.videos(baseline.lesson)).filter(
+        (v) => v.kind === "baseline",
       );
+      const earlier: Season[] = [];
+      for (let n = 1; n < now; n++) {
+        const { from, to } = seasonSpan(settings, lesson.track, n);
+        const within = baselines.filter((v) => v.created_at >= from && v.created_at < to);
+        const video = within.find((v) => v.status === "complete") ?? within[0];
+        if (!video) continue;
+        earlier.push({
+          n,
+          video,
+          review: reviews.filter((r) => r.at >= from && r.at < to).pop(),
+        });
+      }
+      setSeasons(earlier);
+      setSeason(now);
+      setAgainst(now);
     })();
-  }, [baseline, host.store, lesson.number]);
+  }, [baseline, host.store, lesson.number, lesson.track]);
+
+  // Switching the baseline to an earlier season's.
+  const chosen = seasons.find((x) => x.n === against);
+  const [earlierBlob, setEarlierBlob] = useState<Blob | undefined>();
+  useEffect(() => {
+    if (!chosen) return setEarlierBlob(undefined);
+    void host.store.videoBlob(chosen.video.id).then(setEarlierBlob);
+  }, [chosen, host.store]);
+  const beforeReview = chosen ? chosen.review : before;
 
   // Pace: each card's read, trimmed of silence, against the passage's words.
   useEffect(() => {
@@ -240,17 +320,29 @@ export function Compare({
         <PhotoGrid lesson={lesson} photos={photos} />
       ) : (
         <>
+          {seasons.length > 0 && against !== null && (
+            <SeasonSwitch
+              current={season}
+              earlier={seasons.map((x) => x.n)}
+              against={against}
+              onChange={setAgainst}
+            />
+          )}
           {look && <ModeSwitch modes={look.modes} mode={mode} onChange={setMode} />}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Player blob={blobs.before} mode={mode} label="Before: your baseline" />
+            <Player
+              blob={chosen ? earlierBlob : blobs.before}
+              mode={mode}
+              label={chosen ? `Before: your Season ${chosen.n} baseline` : "Before: your baseline"}
+            />
             <Player blob={blobs.after} mode={mode} label="After: today's practice" />
           </div>
         </>
       )}
-      {reads && reads.length > 0 && <PaceTable reads={reads} guess={before?.guess ?? null} />}
+      {reads && reads.length > 0 && <PaceTable reads={reads} guess={beforeReview?.guess ?? null} />}
       {after ? (
         <>
-          <Delta before={before} after={after} />
+          <Delta before={beforeReview} after={after} />
           <button type="button" className={primary} onClick={onDone}>
             {nextLabel} <ArrowRight size={14} />
           </button>
