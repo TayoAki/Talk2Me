@@ -2,7 +2,14 @@
 // streak, missions), the video library, progress, sparks and settings.
 // Shared by the iPhone app and the Mac app.
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, CalendarCheck, Library as LibraryIcon, Settings, Sparkles } from "lucide-react";
+import {
+  BarChart3,
+  CalendarCheck,
+  Library as LibraryIcon,
+  Lock,
+  Settings,
+  Sparkles,
+} from "lucide-react";
 import { Baseline } from "./Baseline";
 import { LessonFlow } from "./LessonFlow";
 import { useHost } from "./host";
@@ -15,6 +22,7 @@ import { SettingsView } from "./SettingsView";
 import { Sparks } from "./Sparks";
 import { Today } from "./Today";
 import type { PracticeSettings } from "./types";
+import { primary } from "./ui";
 
 type Tab = "today" | "library" | "progress" | "sparks" | "settings";
 
@@ -32,6 +40,7 @@ export function PracticeApp() {
   const [tab, setTab] = useState<Tab>("today");
   const [composeSpark, setComposeSpark] = useState(false);
   const [openLesson, setOpenLessonState] = useState<number | null>(null);
+  const [open, setOpen] = useState(true);
   // Coming back from a lesson shows Today only once it's read afresh.
   const setOpenLesson = (n: number | null) => {
     setPicture(null);
@@ -39,6 +48,7 @@ export function PracticeApp() {
   };
 
   const refresh = useCallback(async () => {
+    if (host.access) setOpen((await host.access()).open);
     let p = await readPicture(host);
     // Practice from before onboarding existed carries on without it.
     if (!p.settings.onboarded && p.events.length > 0) {
@@ -69,6 +79,31 @@ export function PracticeApp() {
     );
   }
   if (!picture) return null;
+  if (!open) {
+    return (
+      <div className="space-y-6" data-practice-locked>
+        <div className="space-y-3 rounded-lg border border-logo-primary/40 bg-logo-primary/5 p-5">
+          <p className="flex items-center gap-2 font-semibold">
+            <Lock size={16} /> Practice needs a license
+          </p>
+          <p className="text-sm text-ink-2">
+            Your free trial has ended. A lifetime license opens Practice again, along with the AI
+            features. Your recordings, notes and progress are all still here.
+          </p>
+          {host.openLicense && (
+            <button type="button" className={primary} onClick={() => host.openLicense?.()}>
+              Buy or enter a license
+            </button>
+          )}
+        </div>
+        <SettingsView
+          settings={picture.settings}
+          onChange={saveSettings}
+          onRestored={() => void refresh()}
+        />
+      </div>
+    );
+  }
   if (!picture.settings.onboarded) {
     return (
       <Onboarding

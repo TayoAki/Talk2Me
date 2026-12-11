@@ -36,6 +36,11 @@ export interface PracticeHost {
   saveFile(name: string, blob: Blob): Promise<"saved" | "cancelled">;
   /** The Mac app opening at login, so reminders can show. */
   launchAtLogin?: { get(): Promise<boolean>; set(on: boolean): Promise<void> };
+  /** Whether Practice is open: in the desktop app, during the trial or with a
+   * license. Apps without it are always open. */
+  access?(): Promise<{ open: boolean }>;
+  /** Opens where a license is bought or entered. */
+  openLicense?(): void;
 }
 
 const HostContext = createContext<PracticeHost | null>(null);

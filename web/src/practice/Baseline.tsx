@@ -5,6 +5,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Circle, Lock, Square } from "lucide-react";
 import { BASELINE_MAX_MS, BASELINE_MIN_MS } from "./lessons";
+
+/** How long this baseline must run and may run. */
+const limits = (lesson: Lesson) =>
+  lesson.recordMs ?? { min: BASELINE_MIN_MS, max: BASELINE_MAX_MS };
 import { CameraProblem, SpaceWarning, cameraErrorOf } from "./CameraProblem";
 import { clockSpeed, closeCamera, openCamera, startTake, type Take } from "./camera";
 import { FramingGuide } from "./FramingGuide";
@@ -30,6 +34,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
   const [retakeUsed, setRetakeUsed] = useState(false);
   const take = useRef<Take | null>(null);
   const speed = clockSpeed();
+  const { min: minMs, max: maxMs } = limits(lesson);
 
   const connect = useCallback(async () => {
     setCameraError(null);
@@ -84,7 +89,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
     setPhase({ name: "saving" });
     const { blob, duration_ms, mime } = await current.stop();
     const reached = duration_ms * speed;
-    const finished = reached >= BASELINE_MIN_MS;
+    const finished = reached >= minMs;
     await host.store.addVideo(
       {
         lesson: lesson.number,
@@ -112,7 +117,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
       setRetakeUsed(true);
       setPhase({ name: "short", reached_ms: reached });
     }
-  }, [finish, host, lesson.number, lesson.track, retakeUsed, speed]);
+  }, [finish, host, lesson.number, lesson.track, minMs, retakeUsed, speed]);
 
   const start = async () => {
     const live = stream?.getTracks().every((t) => t.readyState === "live")
@@ -146,13 +151,13 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
       if (!t) return;
       const ms = (performance.now() - t.started) * speed;
       setElapsed(ms);
-      if (ms >= BASELINE_MAX_MS) void stop();
+      if (ms >= maxMs) void stop();
     }, 200);
     return () => clearInterval(tick);
-  }, [phase.name, speed, stop]);
+  }, [maxMs, phase.name, speed, stop]);
 
   const recording = phase.name === "recording";
-  const canStop = elapsed >= BASELINE_MIN_MS;
+  const canStop = elapsed >= minMs;
 
   return (
     <section className="space-y-4" data-practice-lesson={lesson.number}>
@@ -201,7 +206,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
                   data-recording
                 >
                   <Circle size={10} className="fill-red-500 text-red-500" /> {clock(elapsed)} /{" "}
-                  {clock(BASELINE_MAX_MS)}
+                  {clock(maxMs)}
                 </span>
               </div>
             )}
@@ -209,7 +214,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
               <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
                 <div
                   className="h-full bg-logo-primary transition-[width] duration-200"
-                  style={{ width: `${Math.min(100, (elapsed / BASELINE_MAX_MS) * 100)}%` }}
+                  style={{ width: `${Math.min(100, (elapsed / maxMs) * 100)}%` }}
                 />
               </div>
             )}

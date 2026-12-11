@@ -8,8 +8,11 @@ import type {
   PracticeEvent,
   PracticeSettings,
   Progress,
+  Reframe,
   Review,
   Spark,
+  StoryDraft,
+  StoryEntry,
   Video,
 } from "./types";
 
@@ -38,6 +41,13 @@ export interface PracticeStore {
   addSpark(spark: Spark, audio?: Blob): Promise<number>;
   sparkAudio(id: number): Promise<Blob | undefined>;
   deleteSpark(id: number): Promise<void>;
+  stories(): Promise<StoryEntry[]>;
+  saveStory(entry: StoryEntry): Promise<number>;
+  deleteStory(id: number): Promise<void>;
+  drafts(): Promise<StoryDraft[]>;
+  saveDraft(draft: StoryDraft): Promise<number>;
+  reframes(): Promise<Reframe[]>;
+  saveReframe(r: Reframe): Promise<number>;
   settings(): Promise<PracticeSettings>;
   saveSettings(s: PracticeSettings): Promise<void>;
   /** Everything, for "delete all". */
@@ -77,6 +87,9 @@ const STORES: [string, IDBObjectStoreParameters | null][] = [
   ["sparks", { keyPath: "id", autoIncrement: true }],
   ["spark_files", null],
   ["settings", null],
+  ["stories", { keyPath: "id", autoIncrement: true }],
+  ["story_drafts", { keyPath: "id", autoIncrement: true }],
+  ["reframes", { keyPath: "id", autoIncrement: true }],
 ];
 
 /** The stores that hold files, beside the records that describe them. */
@@ -86,7 +99,7 @@ export function indexedDbStore(name = DB): PracticeStore {
   let db: Promise<IDBDatabase> | null = null;
   const open = () =>
     (db ??= new Promise((resolve, reject) => {
-      const request = indexedDB.open(name, 2);
+      const request = indexedDB.open(name, 3);
       request.onupgradeneeded = () => {
         const d = request.result;
         for (const [store, options] of STORES) {
@@ -185,6 +198,32 @@ export function indexedDbStore(name = DB): PracticeStore {
         tx.objectStore("spark_files").delete(id);
       });
     },
+    stories: async () => (await all<StoryEntry>("stories")).sort((a, b) => a.at - b.at),
+    saveStory: async (entry) =>
+      Number(
+        await run<IDBValidKey>(["stories"], "readwrite", (tx) =>
+          tx.objectStore("stories").put(entry),
+        ),
+      ),
+    deleteStory: async (id) => {
+      await run(["stories"], "readwrite", (tx) => {
+        tx.objectStore("stories").delete(id);
+      });
+    },
+    drafts: async () => newestFirst(await all<StoryDraft>("story_drafts")),
+    saveDraft: async (draft) =>
+      Number(
+        await run<IDBValidKey>(["story_drafts"], "readwrite", (tx) =>
+          tx.objectStore("story_drafts").put(draft),
+        ),
+      ),
+    reframes: async () => newestFirst(await all<Reframe>("reframes")),
+    saveReframe: async (r) =>
+      Number(
+        await run<IDBValidKey>(["reframes"], "readwrite", (tx) =>
+          tx.objectStore("reframes").put(r),
+        ),
+      ),
     settings: async () => ({
       ...DEFAULT_SETTINGS,
       ...((await get<PracticeSettings>("settings", "settings")) ?? {}),

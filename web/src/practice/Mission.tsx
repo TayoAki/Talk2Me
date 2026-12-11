@@ -8,6 +8,8 @@ import { localMs } from "./rules";
 import type { CheckIn, Lesson, MissionRecord, MissionSpec, MissionStatus } from "./types";
 import { primary, secondary } from "./ui";
 
+const NO_TRAP = "None today";
+
 export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: () => void }) {
   const host = useHost();
   const spec = lesson.mission as MissionSpec;
@@ -20,12 +22,34 @@ export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: ()
   const [slot, setSlot] = useState<string>("");
   const [reflection, setReflection] = useState("");
   const [skipNote, setSkipNote] = useState("");
+  const [person, setPerson] = useState(spec.people?.[0] ?? "");
+  const [trap, setTrap] = useState<string | null>(null);
+  const [spark, setSpark] = useState("");
 
   const load = useCallback(async () => {
     const day = await host.rules.activityDay(localMs(host.now()));
     setToday(day);
     const rec = (await host.store.mission(lesson.number)) ?? null;
-    const list = (await host.store.checkIns(lesson.number)).sort((a, b) => a.at - b.at);
+    let list = (await host.store.checkIns(lesson.number)).sort((a, b) => a.at - b.at);
+    // The spark-collecting week: a day counts when it has a spark, kept here
+    // or in the Sparks tab.
+    if (rec && spec.fromSparks) {
+      const fromSparks: CheckIn[] = [];
+      for (const spark of await host.store.sparks()) {
+        const sparkDay = await host.rules.activityDay(localMs(spark.at));
+        if (sparkDay < rec.started_on || fromSparks.some((c) => c.day === sparkDay)) continue;
+        fromSparks.push({
+          lesson: lesson.number,
+          day: sparkDay,
+          did_it: true,
+          reflection: spark.text,
+          at: spark.at,
+        });
+      }
+      list = [...list, ...fromSparks.filter((c) => !list.some((x) => x.day === c.day))].sort(
+        (a, b) => a.at - b.at,
+      );
+    }
     setRecord(rec);
     setCheckIns(list);
     if (rec) {
@@ -43,7 +67,7 @@ export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: ()
       setStatus(s);
       setSlot(s.slots_left[0] ?? "");
     }
-  }, [host, lesson.number, spec.kind]);
+  }, [host, lesson.number, spec.kind, spec.fromSparks]);
 
   useEffect(() => {
     void load();
@@ -149,6 +173,33 @@ export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: ()
             Write your One Thing
           </button>
         </div>
+      ) : spec.fromSparks && !status.checked_in_today ? (
+        <form
+          className="space-y-3 rounded-lg border border-line p-4"
+          data-spark-checkin
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!spark.trim()) return;
+            const at = host.now();
+            await host.store.addSpark({ text: spark.trim(), has_audio: false, emotion: null, at });
+            await host.store.logEvent({ name: "spark", at, day: today });
+            setSpark("");
+            await load();
+          }}
+        >
+          <p className="font-medium">{spec.question}</p>
+          <textarea
+            value={spark}
+            onChange={(e) => setSpark(e.target.value)}
+            rows={2}
+            placeholder="The moment, in a line, while it's fresh"
+            aria-label="Today's spark"
+            className="w-full rounded-md border border-line-strong bg-background p-2 text-sm"
+          />
+          <button type="submit" className={primary} disabled={!spark.trim()}>
+            Keep this spark
+          </button>
+        </form>
       ) : status.checked_in_today ? (
         <p
           className="flex items-center gap-2 rounded-lg border border-line p-4 text-sm"
@@ -168,8 +219,9 @@ export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: ()
               day: today,
               did_it: didIt,
               ease: ease,
-              slot: kind.type === "count" ? slot : null,
+              slot: kind.type === "count" ? slot : spec.people ? person : null,
               level: kind.type === "ladder" ? status.level : null,
+              trap: spec.traps && trap && trap !== NO_TRAP ? trap : null,
               reflection,
               at: host.now(),
             });
@@ -181,6 +233,7 @@ export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: ()
             });
             setDidIt(null);
             setEase(null);
+            setTrap(null);
             setReflection("");
             await load();
           }}
@@ -199,6 +252,39 @@ export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: ()
               </button>
             ))}
           </div>
+          {spec.people && (
+            <label className="block space-y-1 text-sm">
+              <span className="text-ink-3">Who with</span>
+              <select
+                value={person}
+                onChange={(e) => setPerson(e.target.value)}
+                className="w-full rounded-md border border-line-strong bg-background p-2"
+              >
+                {spec.people.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {spec.traps && (
+            <fieldset className="space-y-1" data-traps>
+              <legend className="text-sm text-ink-3">Which trap pulled you away today?</legend>
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Listening trap">
+                {[...spec.traps, NO_TRAP].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={trap === t}
+                    onClick={() => setTrap(t)}
+                    className={`cursor-pointer rounded-full border px-2.5 py-1 text-sm ${trap === t ? "border-logo-primary bg-logo-primary/15 font-medium" : "border-line-strong hover:bg-wash"}`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
           {kind.type === "count" && status.slots_left.length > 0 && (
             <label className="block space-y-1 text-sm">
               <span className="text-ink-3">Who with</span>
@@ -243,7 +329,7 @@ export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: ()
           <button
             type="submit"
             className={primary}
-            disabled={didIt === null || (didIt && ease === null)}
+            disabled={didIt === null || (didIt && ease === null) || (!!spec.traps && trap === null)}
           >
             Check in
           </button>
@@ -302,6 +388,7 @@ export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: ()
               <span>
                 {c.did_it ? `Done${c.ease ? `, ease ${c.ease}/5` : ""}` : "Not today"}
                 {c.slot ? ` · ${c.slot}` : ""}
+                {c.trap ? ` · ${c.trap}` : ""}
                 {c.reflection ? ` · ${c.reflection}` : ""}
               </span>
             </li>

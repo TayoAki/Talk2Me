@@ -98,12 +98,21 @@ function Preview({
   );
 }
 
-export function Stretch({ lesson, onDone }: { lesson: Lesson; onDone: () => void }) {
+export function Stretch({
+  lesson,
+  onDone,
+  script,
+}: {
+  lesson: Lesson;
+  onDone: () => void;
+  /** A script written in the lesson (a story), in place of the lesson's own. */
+  script?: string;
+}) {
   const spec = lesson.stretch as StretchSpec;
   return spec.kind === "photos" ? (
     <PhotoStretch lesson={lesson} spec={spec} onDone={onDone} />
   ) : (
-    <CardStretch lesson={lesson} spec={spec} onDone={onDone} />
+    <CardStretch lesson={lesson} spec={script ? { ...spec, script } : spec} onDone={onDone} />
   );
 }
 

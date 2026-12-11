@@ -6,6 +6,8 @@ export const TRACKS: { track: Track; title: string }[] = [
   { track: "voice", title: "Voice" },
   { track: "body", title: "Body" },
   { track: "bridge", title: "Into the real world" },
+  { track: "stories", title: "Stories" },
+  { track: "listening", title: "Listening" },
 ];
 
 const BASELINE_PROMPT =
@@ -52,7 +54,7 @@ const voiceLook = (
   ...extra,
 });
 
-export const LESSONS: Lesson[] = [
+const CORE: Lesson[] = [
   {
     number: 1,
     track: "voice",
@@ -431,6 +433,318 @@ export const LESSONS: Lesson[] = [
     },
   },
 ];
+
+/** The Stories track: collect moments, bank them, then shape and tell them. */
+export const STORIES: Lesson[] = [
+  {
+    number: 14,
+    track: "stories",
+    title: "Spark collecting",
+    kind: "mission",
+    minutes: 2,
+    skill: "stories",
+    summary: "A week of keeping the small moments that made you feel something.",
+    setup: [
+      "A spark is a moment that moved you: a laugh, a scare, a small win, something someone said.",
+      "Keep at least one a day, in a line or a quick voice memo, while it's fresh.",
+    ],
+    mission: {
+      kind: { type: "daily", days: 7 },
+      fromSparks: true,
+      brief: [
+        "Each day, keep one spark. A day counts as soon as it has one.",
+        "Don't judge them: small and ordinary is fine. Stories grow from them later.",
+        "Sparks you add from the Sparks tab count too.",
+      ],
+      question: "Keep today's spark",
+    },
+  },
+  {
+    number: 15,
+    track: "stories",
+    title: "Story banks",
+    kind: "practice",
+    minutes: 20,
+    skill: "stories",
+    story: "bank",
+    summary: "Three banks of one-line stories: high stakes, vulnerable and funny.",
+    setup: [
+      'Write each story as one line you\'d recognise later: "The night the car broke down outside Leeds."',
+      "Aim for three in each bank. Your sparks are there to borrow from.",
+      "For each vulnerable story, mark whether it still hurts (a wound) or has healed enough to tell (a scar). Only tell scars.",
+    ],
+  },
+  {
+    number: 16,
+    track: "stories",
+    title: "Story baseline",
+    kind: "baseline",
+    minutes: 10,
+    framing: "head_and_shoulders",
+    camera: "front",
+    summary: 'Your weakest story, told as you\'d tell it today: your "before" for stories.',
+    setup: [
+      "Pick the story from your banks that you find hardest to tell well.",
+      "Tell it once, without preparing, up to three minutes. It stays sealed until the next lesson.",
+    ],
+    prompt:
+      "Tell the story you picked, as you would to a friend. Don't plan it, and don't stop to fix anything.",
+    recordMs: { min: 45_000, max: 180_000 },
+  },
+  {
+    number: 17,
+    track: "stories",
+    title: "Story structure",
+    kind: "practice",
+    minutes: 45,
+    lens: "The spark, the details, the point",
+    framing: "head_and_shoulders",
+    camera: "front",
+    skill: "storytelling",
+    story: "build",
+    summary: "Rebuild the story around its spark, its details and its point, then tell it again.",
+    setup: [
+      "Watch your story baseline first, then rebuild the same story step by step.",
+      "You'll write a short script and read it to the camera.",
+    ],
+    look: {
+      modes: ["normal", "audio_only"],
+      questions: [
+        "Where is the moment it turns: the spark?",
+        "Can you see who, where and when, or is it vague?",
+        "Is there a point at the end, or does it just stop?",
+      ],
+      guess: "How well does the story land, from 1 to 10?",
+    },
+    stretch: {
+      kind: "cards",
+      cards: [
+        { title: "Tell it", say: "Read your script to the lens, slowly, as if to one person." },
+      ],
+      selfViewOff: true,
+    },
+  },
+  {
+    number: 18,
+    track: "stories",
+    title: "Linking a story",
+    kind: "practice",
+    minutes: 20,
+    skill: "storytelling",
+    story: "link",
+    summary:
+      "Find what your story is about, then a sentence that brings it into two different conversations.",
+    setup: [
+      "Pick a story you've built. List what it's about in single words.",
+      "Then write a bridge sentence that would lead into it in two different situations.",
+    ],
+  },
+  {
+    number: 19,
+    track: "stories",
+    title: "Reframing a hard memory",
+    kind: "practice",
+    minutes: 15,
+    skill: "reflection",
+    story: "reframe",
+    optional: true,
+    summary: "An optional, private page for a memory that still hurts. You can skip it.",
+    setup: [
+      "This one is optional. It's for a story you marked as a wound, if you want to look at it again.",
+      "What you write stays on this device. It's never shared, and you can stop at any point.",
+    ],
+  },
+];
+
+/** The Listening track: practice in real conversations, checked in daily. */
+const LISTENING_TRAPS = [
+  "Judging what they say",
+  "Jumping in with advice",
+  "Topping their story with mine",
+  "Guessing what they mean",
+  "Drifting off",
+];
+
+export const LISTENING: Lesson[] = [
+  {
+    number: 20,
+    track: "listening",
+    title: "Go deeper with people",
+    kind: "mission",
+    minutes: 5,
+    skill: "listening",
+    summary: "A week of small talk that goes one step further, with two people you know.",
+    setup: [
+      "Pick two people: one you see often, one you'd like to know better.",
+      "Each day, take one conversation with one of them a step past the usual.",
+    ],
+    mission: {
+      kind: { type: "daily", days: 7 },
+      brief: [
+        'When someone asks how you are, give a real answer: one true detail instead of "fine".',
+        'When you ask them, follow up with a question that invites a story: "What was the best part?", "How did that happen?"',
+        "Over a meal, try a round of the day's high, low and one surprising thing.",
+      ],
+      question: "Did you take a conversation a step deeper today?",
+      people: ["Someone I see often", "Someone I'd like to know better"],
+    },
+  },
+  {
+    number: 21,
+    track: "listening",
+    title: "Three questions first",
+    kind: "mission",
+    minutes: 5,
+    skill: "listening",
+    summary: "Three conversations where you ask three questions before you share anything.",
+    setup: [
+      "You'll need three conversations: with someone close, a colleague, and someone you don't know well.",
+    ],
+    mission: {
+      kind: {
+        type: "count",
+        slots: ["Someone close to me", "A colleague", "Someone I don't know well"],
+      },
+      brief: [
+        "In each conversation, ask three questions before you say anything about yourself.",
+        "Mix them: one about what happened, one about how they felt, one about what's next.",
+        "If you catch yourself about to share, turn it into a question instead.",
+      ],
+      question: "Did you ask three questions before sharing?",
+      steps: [
+        "Someone close to you: a partner, friend or family member.",
+        "A colleague or classmate.",
+        "Someone you don't know well: a neighbour, a shop owner, a new acquaintance.",
+      ],
+    },
+  },
+  {
+    number: 22,
+    track: "listening",
+    title: "Spot your listening trap",
+    kind: "mission",
+    minutes: 3,
+    skill: "listening",
+    summary: "A week of noticing which habit pulls you out of listening.",
+    setup: [
+      "Each evening, think back to one conversation and name the trap you fell into, if any.",
+    ],
+    mission: {
+      kind: { type: "daily", days: 7 },
+      brief: [
+        "Everyone has a habit that pulls them away from the other person. This week, find yours.",
+        "Warning signs: you're planning your reply, you're itching to fix it, you've stopped hearing the words.",
+        "The app counts your picks and names your most common trap.",
+      ],
+      question: "Did you notice your listening today?",
+      traps: LISTENING_TRAPS,
+    },
+  },
+  {
+    number: 23,
+    track: "listening",
+    title: "Listening for words",
+    kind: "mission",
+    minutes: 5,
+    skill: "listening",
+    summary: "A week of catching the word that carries weight, and asking about it.",
+    setup: ["In conversations this week, listen for the word someone leans on or repeats."],
+    mission: {
+      kind: { type: "daily", days: 7 },
+      brief: [
+        "Notice: a word said with extra weight, said twice, or that seems chosen with care.",
+        'Say it back: "Exhausting?" and let them carry on.',
+        'Ask about it: "What made it exhausting?" The word is usually the door to what matters.',
+      ],
+      question: "Did you catch a weighted word and ask about it today?",
+      steps: ["Notice the word.", "Say it back to them.", "Ask about it."],
+    },
+  },
+  {
+    number: 24,
+    track: "listening",
+    title: "Listening for emotion",
+    kind: "mission",
+    minutes: 5,
+    skill: "listening",
+    summary: "Three conversations where you listen for the feeling under the facts.",
+    setup: [
+      "Warm up with a word game: each person says a word starting with the last letter of the other's word. It trains you to listen to the end.",
+    ],
+    mission: {
+      kind: {
+        type: "count",
+        slots: ["Conversation 1", "Conversation 2", "Conversation 3"],
+      },
+      brief: [
+        'Listen for the feeling, not just the story. Name it gently: "That sounds frustrating."',
+        'Before you respond, ask: "Do you want help with it, or do you want me to just listen?"',
+        "Keep the cue card open to recognise what you hear.",
+      ],
+      question: "Did you name a feeling and ask whether they wanted help or a listener?",
+      reference: {
+        title: "Emotion cues",
+        lines: [
+          'Frustrated: clipped words, sighs, "again" and "always".',
+          "Worried: questions about what if, a faster pace.",
+          "Sad: a lower, slower voice, trailing off.",
+          "Excited: speeding up, louder, more detail.",
+          "Proud: lingering on what they did, a small smile.",
+          "Hurt: going quiet, short answers after something was said.",
+          'Overwhelmed: lists, "so much", losing the thread.',
+          "Embarrassed: laughing it off, changing the subject.",
+          "Lonely: mentioning being on their own, long pauses.",
+          'Relieved: a long breath out, "finally".',
+        ],
+      },
+    },
+  },
+  {
+    number: 25,
+    track: "listening",
+    title: "Listening for voice cues",
+    kind: "mission",
+    minutes: 5,
+    skill: "listening",
+    summary: "A week of hearing what changes in someone's voice, and following it.",
+    setup: ["Listen for the moment someone's voice shifts: faster, slower, softer, flatter."],
+    mission: {
+      kind: { type: "daily", days: 7 },
+      brief: [
+        "Notice: a change in pace, pitch or volume, or a pause that's longer than usual.",
+        'Reflect it lightly: "You slowed down when you mentioned your sister."',
+        "Follow it: ask one more question about that part and let them take it where they want.",
+      ],
+      question: "Did you notice a change in someone's voice and follow it today?",
+      steps: ["Notice the change.", "Say what you heard.", "Ask about it."],
+    },
+  },
+  {
+    number: 26,
+    track: "listening",
+    title: "Listening for body cues",
+    kind: "mission",
+    minutes: 5,
+    skill: "listening",
+    summary: "A week of noticing what someone's body says, then the course's last One Thing.",
+    setup: [
+      "Watch for shifts: crossed arms, a turned shoulder, a face that changes before the words do.",
+    ],
+    mission: {
+      kind: { type: "daily", days: 7 },
+      brief: [
+        "Notice: posture, hands and face, especially when they change.",
+        'Name it kindly, if it fits: "You lit up when you talked about that."',
+        "Give it room: a pause, a nod, and no rush to fill the silence.",
+      ],
+      question: "Did you notice a body cue and give it room today?",
+      steps: ["Notice the change.", "Name it kindly.", "Leave space."],
+    },
+  },
+];
+
+/** The whole course, in book order. */
+export const LESSONS: Lesson[] = [...CORE, ...STORIES, ...LISTENING];
 
 export const lessonOf = (n: number) => LESSONS.find((l) => l.number === n);
 

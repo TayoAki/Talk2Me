@@ -4,7 +4,7 @@
 /** A local calendar day, counted from 1970-01-01. */
 export type Day = number;
 
-export type Track = "voice" | "body" | "bridge";
+export type Track = "voice" | "body" | "bridge" | "stories" | "listening";
 
 /** How the camera frames the person for a lesson. */
 export type Framing = "head_and_shoulders" | "full_body";
@@ -89,6 +89,49 @@ export interface Lesson {
   mission?: MissionSpec;
   /** Read your One Thing notes before starting (lesson 13). */
   reviewNotes?: boolean;
+  /** How long a baseline may run, when not the usual 60 to 90 seconds. */
+  recordMs?: { min: number; max: number };
+  /** The Stories track's writing steps. */
+  story?: "bank" | "build" | "link" | "reframe";
+  /** A lesson you may skip, with no streak pressure (the reframing journal). */
+  optional?: boolean;
+}
+
+export type StoryBank = "stakes" | "vulnerable" | "funny";
+
+/** One story in your banks, as a one-liner. */
+export interface StoryEntry {
+  id?: number;
+  bank: StoryBank;
+  line: string;
+  /** For vulnerable stories: still hurts (wound) or healed enough to tell (scar). */
+  flag?: "wound" | "scar" | null;
+  at: number;
+}
+
+/** A story built out for telling (lesson 17) and linked to situations (lesson 18). */
+export interface StoryDraft {
+  id?: number;
+  lesson: number;
+  entry_id: number | null;
+  spark: string;
+  who: string;
+  where: string;
+  when: string;
+  what: string;
+  point: string;
+  script: string;
+  keywords: string[];
+  bridges: { audience: string; sentence: string }[];
+  at: number;
+}
+
+/** The private reframing journal (lesson 19). Text only, never shared. */
+export interface Reframe {
+  id?: number;
+  entry_id: number | null;
+  answers: string[];
+  at: number;
 }
 
 export type MissionKind =
@@ -98,6 +141,8 @@ export type MissionKind =
 
 export interface MissionSpec {
   kind: MissionKind;
+  /** A day counts when a spark was kept that day (lesson 14). */
+  fromSparks?: boolean;
   brief: string[];
   /** Asked at each check-in. */
   question: string;
@@ -105,6 +150,10 @@ export interface MissionSpec {
   steps?: string[];
   /** A reference card shown during the mission. */
   reference?: { title: string; lines: string[] };
+  /** For daily missions: who the practice was with, picked at check-in. */
+  people?: string[];
+  /** Listening traps to pick from at check-in; the most picked is shown. */
+  traps?: string[];
 }
 
 export interface Progress {

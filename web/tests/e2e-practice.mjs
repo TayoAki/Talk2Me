@@ -572,6 +572,191 @@ check(
 );
 await fresh.browser.close();
 
+// Stories and Listening: a fresh learner with lessons 1 to 13 done.
+const later = await start();
+page = later.page;
+await onboard(page);
+await markDone(page, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+const openLater = async (day) => (await start({ dayOffset: day, context: later })).page;
+
+// Lesson 14: a day of the spark week counts as soon as it has a spark.
+page = await openLater(1);
+check("the Stories track opens after lesson 13", await shows(page, 14, "opens_now"));
+await openLesson(page, 14);
+await page.getByRole("button", { name: "Start the lesson" }).click();
+await page.getByRole("button", { name: "Start the mission" }).click();
+await page.getByLabel("Today's spark").fill("The barista remembered my name");
+await page.getByRole("button", { name: "Keep this spark" }).click();
+await page.locator("[data-checked-in]").waitFor();
+check("keeping a spark checks in the spark week", (await count(page, "sparks")) === 1);
+page = await openLater(2);
+await page.locator("[data-today] [data-add-spark]").click();
+await page.getByLabel("What happened?").fill("A stranger held the lift for me");
+await page.getByRole("button", { name: "Keep this spark" }).click();
+await page.locator('[data-sparks="2"]').waitFor();
+await tab(page, "today");
+await openLesson(page, 14);
+check(
+  "a spark from the Sparks tab counts for the week too",
+  (await page.locator("[data-mission]").getAttribute("data-mission")) === "2",
+);
+await markDone(page, [14]);
+
+// Lesson 15: three banks, the vulnerable story marked.
+page = await openLater(3);
+await openLesson(page, 15);
+await page.getByRole("button", { name: "Start the lesson" }).click();
+await page.locator("[data-story-bank]").waitFor();
+for (const [bank, line] of [
+  ["high stakes", "The pitch the night before the launch"],
+  ["vulnerable", "Forgetting my lines at the school play"],
+  ["funny", "The dog that ate the wedding cake"],
+]) {
+  await page.getByLabel(`Add a ${bank} story`).fill(line);
+  await page.getByLabel(`Add a ${bank} story`).press("Enter");
+}
+const ready = page.getByRole("button", { name: "My banks are ready" });
+check("the banks wait for the vulnerable story's mark", await ready.isDisabled());
+await page.getByRole("radio", { name: "Healed enough to tell (a scar)" }).click();
+await page.screenshot({ path: `${shots}/practice-story-bank.png`, fullPage: true });
+await ready.click();
+check("three stories are banked", (await count(page, "stories")) === 3);
+await page.getByLabel("What to work on").fill("starting at the spark");
+await page.getByRole("button", { name: "Save and finish the lesson" }).click();
+await page.locator("[data-lesson-done]").waitFor();
+
+// Lesson 16: the story baseline runs longer than the others.
+page = await openLater(4);
+await openLesson(page, 16);
+await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+await page.getByRole("button", { name: "Start recording" }).click();
+await page.locator("[data-sealed]").waitFor({ timeout: 30_000 });
+const storyBaseline = (await videos(page)).find((v) => v.lesson === 16);
+check(
+  "the story baseline is sealed and up to three minutes",
+  storyBaseline?.sealed &&
+    storyBaseline.status === "complete" &&
+    storyBaseline.duration_ms * 30 > 90_000,
+);
+
+// Lesson 17: build the story, then read it from the teleprompter.
+page = await openLater(5);
+await openLesson(page, 17);
+await page.getByRole("button", { name: "Start the lesson" }).click();
+await guess(page, 4);
+await page.getByRole("button", { name: "Done looking" }).click();
+await page.locator("[data-story-build]").waitFor();
+await page.locator('[data-field="spark"]').fill("The curtain went up and my mind went blank.");
+await page.locator('[data-field="when"]').fill("when I was nine");
+await page.locator('[data-field="where"]').fill("at the school hall");
+await page.locator('[data-field="point"]').fill("Now I know the room is rooting for you.");
+await page.getByRole("button", { name: "Put the parts together" }).click();
+check(
+  "the parts make a first script",
+  (await page.locator('[data-field="script"]').inputValue()).includes("my mind went blank"),
+);
+await page.screenshot({ path: `${shots}/practice-story-build.png`, fullPage: true });
+await page.getByRole("button", { name: "Save and record it" }).click();
+await page.locator("[data-stretch] [data-script]").waitFor();
+check(
+  "the teleprompter shows your story",
+  (await page.locator("[data-script]").innerText()).includes("rooting for you"),
+);
+await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+await page.getByRole("button", { name: "Start recording" }).click();
+await page.waitForTimeout(400);
+await page.getByRole("button", { name: "Finish" }).click();
+await guess(page, 6);
+await page.getByRole("button", { name: "Save the comparison" }).click();
+await page.getByRole("button", { name: /Write your One Thing/ }).click();
+await page.getByLabel("What to work on").fill("ending on the point");
+await page.getByRole("button", { name: "Save and finish the lesson" }).click();
+await page.locator("[data-lesson-done]").waitFor();
+
+// Lesson 18: what it's about, and two bridges into it.
+page = await openLater(6);
+await openLesson(page, 18);
+await page.getByRole("button", { name: "Start the lesson" }).click();
+await page.locator("[data-story-link]").waitFor();
+for (const w of ["nerves", "courage", "childhood", "performing", "support"]) {
+  await page.getByLabel("Add a word").fill(w);
+  await page.getByLabel("Add a word").press("Enter");
+}
+for (const [i, audience] of ["A job interview", "Dinner with friends"].entries()) {
+  await page.getByLabel(`Situation ${i + 1}`).fill(audience);
+  await page
+    .locator(`[data-bridge="${i}"]`)
+    .getByRole("button", { name: "Start it for me" })
+    .click();
+}
+check(
+  "a bridge sentence starts from a keyword and the story",
+  (await page.getByLabel("Bridge sentence 1").inputValue()).startsWith(
+    "When people talk about nerves",
+  ),
+);
+await page.getByRole("button", { name: "Save the links" }).click();
+await page.getByLabel("What to work on").fill("using one bridge this week");
+await page.getByRole("button", { name: "Save and finish the lesson" }).click();
+await page.locator("[data-lesson-done]").waitFor();
+
+// Lesson 19: optional and private; skipping it finishes it.
+page = await openLater(7);
+await openLesson(page, 19);
+check(
+  "the reframing lesson shows where to find support",
+  await page.locator("[data-support]").isVisible(),
+);
+await page.screenshot({ path: `${shots}/practice-reframe-brief.png`, fullPage: true });
+await page.locator("[data-skip]").click();
+await page.locator("[data-lesson-done]").waitFor();
+check("skipping it finishes the lesson and keeps nothing", (await count(page, "reframes")) === 0);
+
+// Lesson 20: who you practised with is kept with the check-in.
+page = await openLater(8);
+check("the Listening track opens after the Stories track", await shows(page, 20, "opens_now"));
+await openLesson(page, 20);
+await page.getByRole("button", { name: "Start the lesson" }).click();
+await page.getByRole("button", { name: "Start the mission" }).click();
+await page.getByRole("button", { name: "Yes" }).click();
+await page.getByRole("radio", { name: "4", exact: true }).click();
+await page.locator("[data-check-in] select").selectOption("Someone I'd like to know better");
+await page.getByRole("button", { name: "Check in" }).click();
+await page.locator("[data-checked-in]").waitFor();
+check(
+  "the history says who it was with",
+  (await page.locator("[data-history]").innerText()).includes("Someone I'd like to know better"),
+);
+await markDone(page, [20, 21]);
+
+// Lesson 22: the trap picked most often is named.
+page = await openLater(10);
+await openLesson(page, 22);
+await page.getByRole("button", { name: "Start the lesson" }).click();
+await page.getByRole("button", { name: "Start the mission" }).click();
+for (const day of [10, 11]) {
+  if (day === 11) {
+    page = await openLater(day);
+    await openLesson(page, 22);
+  }
+  await page.getByRole("button", { name: "Yes" }).click();
+  await page.getByRole("radio", { name: "3", exact: true }).click();
+  const checkInButton = page.getByRole("button", { name: "Check in" });
+  if (day === 10)
+    check("a check-in waits for a trap to be picked", await checkInButton.isDisabled());
+  await page.getByRole("radio", { name: "Jumping in with advice" }).click();
+  await checkInButton.click();
+  await page.locator("[data-checked-in]").waitFor();
+}
+check(
+  "your #1 trap is named",
+  (await page.locator("[data-mission]").innerText()).includes(
+    "Your #1 trap: Jumping in with advice",
+  ),
+);
+await page.screenshot({ path: `${shots}/practice-listening-trap.png`, fullPage: true });
+await later.browser.close();
+
 // A blocked camera says where to allow it, and Try again picks it up.
 const blocked = await start();
 page = blocked.page;

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { type } from "@tauri-apps/plugin-os";
@@ -8,7 +8,9 @@ import { indexedDbStore } from "@practice/store";
 
 /** Practice in the Mac app: the iPhone app's screens, with the rules from
  * the app's native core and records kept in its web view. */
-const desktopHost = async (): Promise<PracticeHost> => ({
+const desktopHost = async (
+  openLicense?: () => void,
+): Promise<PracticeHost> => ({
   rules: {
     lessonStates: (count, progress, today) =>
       commands.practiceLessonStates(count, progress, today),
@@ -47,6 +49,12 @@ const desktopHost = async (): Promise<PracticeHost> => ({
     await writeFile(path, blob.stream());
     return "saved";
   },
+  // Practice is part of the paid app: open during the trial and with a license.
+  access: async () => {
+    const status = await commands.getLicenseStatus();
+    return { open: status.entitlement.kind !== "expired" };
+  },
+  openLicense,
   launchAtLogin: {
     get: async () => {
       const settings = await commands.getAppSettings();
@@ -60,8 +68,13 @@ const desktopHost = async (): Promise<PracticeHost> => ({
   },
 });
 
-export const PracticeSettings: React.FC = () => (
-  <div className="max-w-3xl w-full mx-auto">
-    <Practice host={desktopHost} />
-  </div>
-);
+export const PracticeSettings: React.FC<{ onOpenLicense?: () => void }> = ({
+  onOpenLicense,
+}) => {
+  const host = useCallback(() => desktopHost(onOpenLicense), [onOpenLicense]);
+  return (
+    <div className="max-w-3xl w-full mx-auto">
+      <Practice host={host} />
+    </div>
+  );
+};

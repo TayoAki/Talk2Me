@@ -25,7 +25,11 @@ import {
   clearOnboardingProgress,
   type OnboardingStep as OnboardingPreviewStep,
 } from "./components/onboarding/onboardingStore";
-import { DebugSettings, ModelsSettings } from "./components/settings";
+import {
+  DebugSettings,
+  ModelsSettings,
+  PracticeSettings,
+} from "./components/settings";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FileDropOverlay } from "./components/FileDropOverlay";
 import { Sidebar, SidebarSection, SECTIONS_CONFIG } from "./components/Sidebar";
@@ -55,6 +59,11 @@ const renderSettingsContent = (
   if (section === "models") {
     return (
       <ModelsSettings onChangeLanguages={() => onSectionChange("general")} />
+    );
+  }
+  if (section === "practice") {
+    return (
+      <PracticeSettings onOpenLicense={() => onSectionChange("license")} />
     );
   }
   if (section === "debug") {

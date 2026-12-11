@@ -11,26 +11,48 @@ import { MissionView } from "./Mission";
 import { ReviewPanel } from "./Review";
 import { localDay, localMs } from "./rules";
 import { Stretch } from "./Stretch";
+import { ReframeStep, StoryBankStep, StoryBuildStep, StoryLinkStep, SupportNote } from "./Stories";
 import type { FocusNote, Lesson, Progress, Video } from "./types";
 import { ghost, primary } from "./ui";
 
-type Step = "brief" | "notes" | "look" | "stretch" | "compare" | "mission" | "one_thing" | "done";
+type Step =
+  | "brief"
+  | "notes"
+  | "look"
+  | "bank"
+  | "build"
+  | "link"
+  | "reframe"
+  | "stretch"
+  | "compare"
+  | "mission"
+  | "one_thing"
+  | "done";
 
 const STEP_LABEL: Partial<Record<Step, string>> = {
   notes: "Your notes",
   look: "Look back",
+  bank: "Your banks",
+  build: "Build it",
+  link: "Link it",
+  reframe: "Reframe",
   stretch: "Practise",
   compare: "Compare",
   mission: "Mission",
   one_thing: "One Thing",
 };
 
-const BASELINE_OF = { voice: 1, body: 7, bridge: null } as const;
+const BASELINE_OF = { voice: 1, body: 7, bridge: null, stories: 16, listening: null } as const;
 
 function stepsOf(lesson: Lesson): Step[] {
+  // The private journal is its own whole lesson, with no One Thing after it.
+  if (lesson.story === "reframe") return ["reframe"];
   const steps: Step[] = [];
   if (lesson.reviewNotes) steps.push("notes");
   if (lesson.look) steps.push("look");
+  if (lesson.story === "bank") steps.push("bank");
+  if (lesson.story === "build") steps.push("build");
+  if (lesson.story === "link") steps.push("link");
   if (lesson.stretch) steps.push("stretch", "compare");
   if (lesson.mission) steps.push("mission");
   steps.push("one_thing");
@@ -116,6 +138,7 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
   const [baselineBlob, setBaselineBlob] = useState<Blob | undefined>();
   const [notes, setNotes] = useState<FocusNote[]>([]);
   const [progress, setProgress] = useState<Progress | undefined>();
+  const [script, setScript] = useState<string | undefined>();
 
   const log = useCallback(
     async (name: "lesson_started" | "step_done" | "lesson_done") =>
@@ -159,8 +182,18 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
           ? photos.filter((x) => x.phase === "warm").length >= lesson.stretch.cards.length
           : clips.length > 0;
       const mission = lesson.mission ? await host.store.mission(lesson.number) : undefined;
-      if (lesson.reviewNotes && !mission) setStep("notes");
+      const draft = (await host.store.drafts()).find((d) => d.lesson === lesson.number);
+      setScript(draft?.script || undefined);
+      const stories = lesson.story === "bank" ? await host.store.stories() : [];
+      const banked = ["stakes", "vulnerable", "funny"].every((b) =>
+        stories.some((e) => e.bank === b),
+      );
+      if (lesson.story === "reframe") setStep("reframe");
+      else if (lesson.reviewNotes && !mission) setStep("notes");
       else if (lesson.look && !reviews.some((r) => r.phase === "before")) setStep("look");
+      else if (lesson.story === "bank" && !banked) setStep("bank");
+      else if (lesson.story === "build" && !draft) setStep("build");
+      else if (lesson.story === "link" && !draft) setStep("link");
       else if (lesson.stretch && !stretched) setStep("stretch");
       else if (lesson.stretch && !reviews.some((r) => r.phase === "after")) setStep("compare");
       else if (lesson.mission) setStep("mission");
@@ -243,9 +276,17 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
             ))}
           </ul>
           <p className="text-sm text-ink-3">About {lesson.minutes} minutes.</p>
-          <button type="button" className={primary} onClick={() => void start()}>
-            Start the lesson
-          </button>
+          {lesson.optional && <SupportNote />}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={primary} onClick={() => void start()}>
+              Start the lesson
+            </button>
+            {lesson.optional && (
+              <button type="button" className={ghost} onClick={() => void finish()} data-skip>
+                Skip this lesson
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -287,7 +328,28 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
         </div>
       )}
 
-      {step === "stretch" && <Stretch lesson={lesson} onDone={() => void go("compare")} />}
+      {step === "bank" && <StoryBankStep onDone={() => void go(after("bank"))} />}
+
+      {step === "build" && (
+        <StoryBuildStep
+          lesson={lesson}
+          onDone={async () => {
+            const saved = (await host.store.drafts()).find((d) => d.lesson === lesson.number);
+            setScript(saved?.script || undefined);
+            await go(after("build"));
+          }}
+        />
+      )}
+
+      {step === "link" && <StoryLinkStep lesson={lesson} onDone={() => void go(after("link"))} />}
+
+      {step === "reframe" && (
+        <ReframeStep onDone={() => void finish()} onSkip={() => void finish()} />
+      )}
+
+      {step === "stretch" && (
+        <Stretch lesson={lesson} script={script} onDone={() => void go("compare")} />
+      )}
 
       {step === "compare" && (
         <Compare
