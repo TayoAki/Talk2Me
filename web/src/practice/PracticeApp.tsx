@@ -20,6 +20,7 @@ import { planReminder, readPicture, type Picture } from "./picture";
 import { ProgressView } from "./ProgressView";
 import { SeatingContext, seatedLesson } from "./seating";
 import { SettingsView } from "./SettingsView";
+import { syncPractice } from "./sync";
 import { Sparks } from "./Sparks";
 import { Today } from "./Today";
 import type { Lesson, PracticeSettings } from "./types";
@@ -34,6 +35,10 @@ const TABS: { tab: Tab; label: string; icon: typeof Settings }[] = [
   { tab: "sparks", label: "Sparks", icon: Sparkles },
   { tab: "settings", label: "Settings", icon: Settings },
 ];
+
+/** Opening Practice syncs at most this often. */
+const AUTO_SYNC_EVERY_MS = 2 * 60_000;
+let lastAutoSync = 0;
 
 export function PracticeApp() {
   const host = useHost();
@@ -59,6 +64,13 @@ export function PracticeApp() {
     }
     setPicture(p);
     void planReminder(host, p);
+    // Then a sync, if a folder is set up, and the picture again if it brought anything.
+    if (host.syncFolder && Date.now() - lastAutoSync > AUTO_SYNC_EVERY_MS) {
+      lastAutoSync = Date.now();
+      const folder = await host.syncFolder().catch(() => null);
+      const result = folder ? await syncPractice(host, folder).catch(() => null) : null;
+      if (result?.pulled) setPicture(await readPicture(host));
+    }
   }, [host]);
 
   useEffect(() => {

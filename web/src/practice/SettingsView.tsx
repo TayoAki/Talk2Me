@@ -8,6 +8,7 @@ import { useHost, type ReminderPermission } from "./host";
 import { PRACTICE_LANGUAGES, languageOf } from "./languages";
 import { megabytes } from "./Library";
 import { ModelManager } from "./coach/ModelManager";
+import { SyncSection } from "./SyncSection";
 import { DEFAULT_REMINDER, GOALS, WEEKLY_GOALS } from "./options";
 import type { Dump } from "./store";
 import type { PracticeSettings } from "./types";
@@ -271,6 +272,8 @@ export function SettingsView({
           </div>
         </fieldset>
       </div>
+
+      <SyncSection onSynced={onRestored} />
 
       <ModelManager />
 

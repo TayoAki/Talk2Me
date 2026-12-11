@@ -1366,9 +1366,11 @@ fn remove_placed(folder: &Path, place: &str) {
     }
 }
 
-/// Folders the walk through the sync folder skips: the inbox, and hidden ones.
+/// Folders the walk through the sync folder skips: the inbox, Practice's
+/// own folder, and hidden ones.
 fn skipped(name: &str, at_top: bool) -> bool {
-    name.starts_with('.') || (at_top && name == INBOX)
+    name.starts_with('.')
+        || (at_top && (name == INBOX || name == crate::commands::practice::PRACTICE_SYNC_DIR))
 }
 
 /// The folders inside `folder`, as paths from it (`02 Work/01 Maple Court

@@ -1352,6 +1352,47 @@ async practiceFillers(words: PracticeWord[], fillerWords: string[], nonWords: st
     return await TAURI_INVOKE("practice_fillers", { words, fillerWords, nonWords });
 },
 /**
+ * Where Practice syncs, for showing: the notes sync folder's Practice folder,
+ * or none when no notes sync folder is set.
+ */
+async practiceSyncFolder() : Promise<string | null> {
+    return await TAURI_INVOKE("practice_sync_folder");
+},
+/**
+ * The names in a folder inside the Practice sync folder. Files iCloud hasn't
+ * downloaded yet (hidden placeholders) aren't listed, so they're waited for.
+ */
+async practiceSyncList(dir: string) : Promise<Result<string[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("practice_sync_list", { dir }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A file in the Practice sync folder, base64, or none when it isn't there.
+ */
+async practiceSyncRead(path: string) : Promise<Result<string | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("practice_sync_read", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Writes a file (base64) into the Practice sync folder, whole or not at all.
+ */
+async practiceSyncWrite(path: string, data: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("practice_sync_write", { path, data }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Moves an inbox file where `filing` says. Returns where it went, from the
  * top of the sync folder.
  */

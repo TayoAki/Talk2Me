@@ -307,6 +307,8 @@ export interface PracticeSettings {
   language?: string;
   /** The Body track opens before the Voice track. */
   body_first?: boolean;
+  /** When these settings last changed, so a sync keeps the newer. */
+  updated_at?: number;
   /** Lesson 3's gears on your own scale, for a language other than English. */
   pace_scale?: { slow: number; fast: number };
 }

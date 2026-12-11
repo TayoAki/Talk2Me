@@ -123,6 +123,7 @@ public class WatchInboxPlugin: CAPPlugin, CAPBridgedPlugin {
 class ViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(WatchInboxPlugin())
+        bridge?.registerPluginInstance(PracticeFolderPlugin())
         bridge?.registerPluginInstance(QuickActionsPlugin())
     }
 }

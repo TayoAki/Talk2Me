@@ -1,6 +1,7 @@
 // Practice in the iPhone app and in the browser: the WebAssembly rules and
 // this device's IndexedDB. The iPhone app adds its daily reminder (local
 // notifications) and saves files through the share sheet.
+import { canSyncFolder, chooseSyncFolder, currentSyncFolder } from "./syncFolders";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { LocalNotifications } from "@capacitor/local-notifications";
@@ -125,5 +126,6 @@ export async function webHost(): Promise<PracticeHost> {
     reminders: native ? phoneReminders : undefined,
     saveFile: native ? shareFile : download,
     transcribe: transcribeInPage,
+    ...(canSyncFolder() ? { syncFolder: currentSyncFolder, chooseSyncFolder } : {}),
   };
 }

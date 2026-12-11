@@ -57,6 +57,15 @@ export interface PracticeStore {
   modelIds(): Promise<string[]>;
   settings(): Promise<PracticeSettings>;
   saveSettings(s: PracticeSettings): Promise<void>;
+  /** For sync between devices (sync.ts): any store's records, read and written as they are. */
+  records(store: string): Promise<{ key: IDBValidKey; value: Record<string, unknown> }[]>;
+  putRecord(store: string, value: unknown, key?: IDBValidKey): Promise<IDBValidKey>;
+  deleteRecord(store: string, key: IDBValidKey): Promise<void>;
+  file(store: string, key: IDBValidKey): Promise<Blob | undefined>;
+  putFile(store: string, key: IDBValidKey, blob: Blob): Promise<void>;
+  /** The sync ids of records deleted here, so a sync doesn't bring them back. */
+  deleted(): Promise<string[]>;
+  setDeleted(uids: string[]): Promise<void>;
   /** Everything, for "delete all". */
   clear(): Promise<void>;
   /** Bytes the recordings take. */
@@ -160,6 +169,13 @@ export function indexedDbStore(name = DB): PracticeStore {
       tx.onabort = () => reject(tx.error);
     });
   };
+  /** Remembers a record's sync id as deleted, before it goes. */
+  const forget = async (store: string, key: IDBValidKey) => {
+    const value = await get<{ uid?: string }>(store, key);
+    if (!value?.uid) return;
+    const gone = (await get<string[]>("settings", "deleted")) ?? [];
+    await put("settings", [...gone, value.uid], "deleted");
+  };
   const newestFirst = <T extends { at?: number; created_at?: number }>(list: T[]) =>
     list.sort((a, b) => (b.at ?? b.created_at ?? 0) - (a.at ?? a.created_at ?? 0));
 
@@ -179,6 +195,7 @@ export function indexedDbStore(name = DB): PracticeStore {
     },
     videoBlob: (id) => get<Blob>("video_files", id),
     deleteVideo: async (id) => {
+      await forget("videos", id);
       await run(["videos", "video_files"], "readwrite", (tx) => {
         tx.objectStore("videos").delete(id);
         tx.objectStore("video_files").delete(id);
@@ -208,6 +225,7 @@ export function indexedDbStore(name = DB): PracticeStore {
     addSpark: (spark, audio) => addWithFile("sparks", "spark_files", spark, audio),
     sparkAudio: (id) => get<Blob>("spark_files", id),
     deleteSpark: async (id) => {
+      await forget("sparks", id);
       await run(["sparks", "spark_files"], "readwrite", (tx) => {
         tx.objectStore("sparks").delete(id);
         tx.objectStore("spark_files").delete(id);
@@ -221,6 +239,7 @@ export function indexedDbStore(name = DB): PracticeStore {
         ),
       ),
     deleteStory: async (id) => {
+      await forget("stories", id);
       await run(["stories"], "readwrite", (tx) => {
         tx.objectStore("stories").delete(id);
       });
@@ -256,7 +275,34 @@ export function indexedDbStore(name = DB): PracticeStore {
       ...DEFAULT_SETTINGS,
       ...((await get<PracticeSettings>("settings", "settings")) ?? {}),
     }),
-    saveSettings: (s) => put("settings", s, "settings"),
+    saveSettings: (s) => put("settings", { ...s, updated_at: Date.now() }, "settings"),
+    records: async (store) => {
+      const d = await open();
+      return new Promise((resolve, reject) => {
+        const tx = d.transaction([store], "readonly");
+        const out: { key: IDBValidKey; value: Record<string, unknown> }[] = [];
+        const cursor = tx.objectStore(store).openCursor();
+        cursor.onsuccess = () => {
+          const c = cursor.result;
+          if (!c) return;
+          out.push({ key: c.key, value: c.value as Record<string, unknown> });
+          c.continue();
+        };
+        tx.oncomplete = () => resolve(out);
+        tx.onerror = () => reject(tx.error);
+      });
+    },
+    putRecord: (store, value, key) =>
+      run<IDBValidKey>([store], "readwrite", (tx) => tx.objectStore(store).put(value, key)),
+    deleteRecord: async (store, key) => {
+      await run([store], "readwrite", (tx) => {
+        tx.objectStore(store).delete(key);
+      });
+    },
+    file: (store, key) => get<Blob>(store, key),
+    putFile: (store, key, blob) => put(store, blob, key),
+    deleted: async () => (await get<string[]>("settings", "deleted")) ?? [],
+    setDeleted: (uids) => put("settings", uids, "deleted"),
     clear: async () => {
       const names = STORES.map(([s]) => s);
       await run(names, "readwrite", (tx) => {

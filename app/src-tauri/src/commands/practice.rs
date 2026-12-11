@@ -58,8 +58,6 @@ pub async fn practice_transcribe(
     app: tauri::AppHandle,
     pcm16: String,
 ) -> Result<Vec<crate::managers::transcription::SpokenWord>, String> {
-    use base64::Engine as _;
-    use tauri::Manager;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(pcm16.as_bytes())
         .map_err(|_| "bad_audio".to_string())?;
@@ -99,4 +97,124 @@ pub fn practice_fillers(
             .collect(),
     };
     fillers::find_fillers(&words, &non_words, &filler_words)
+}
+
+// --- Sync between devices -------------------------------------------------------
+
+use base64::Engine as _;
+use tauri::{AppHandle, Manager};
+
+/// The folder inside the notes sync folder that Practice syncs through.
+pub const PRACTICE_SYNC_DIR: &str = "Marshmemos Practice";
+
+fn practice_sync_root(app: &AppHandle) -> Option<std::path::PathBuf> {
+    let folder = std::path::PathBuf::from(
+        crate::settings::get_settings(app)
+            .notes_sync_folder
+            .trim()
+            .to_string(),
+    );
+    (!folder.as_os_str().is_empty() && folder.is_dir()).then(|| folder.join(PRACTICE_SYNC_DIR))
+}
+
+/// `path` ("devices/abc.json") inside `root`, refusing any way out of it.
+fn inside(root: &std::path::Path, path: &str) -> Result<std::path::PathBuf, String> {
+    let mut out = root.to_path_buf();
+    for part in path.split('/').filter(|p| !p.is_empty()) {
+        if part == "." || part == ".." || part.contains(['\\', ':', '\0']) {
+            return Err(format!("not a path inside the sync folder: {path}"));
+        }
+        out.push(part);
+    }
+    Ok(out)
+}
+
+/// Where Practice syncs, for showing: the notes sync folder's Practice folder,
+/// or none when no notes sync folder is set.
+#[tauri::command]
+#[specta::specta]
+pub fn practice_sync_folder(app: AppHandle) -> Option<String> {
+    let root = practice_sync_root(&app)?;
+    let shown = root.display().to_string();
+    Some(match app.path().home_dir() {
+        Ok(home) => shown.replacen(&home.display().to_string(), "~", 1),
+        Err(_) => shown,
+    })
+}
+
+/// The names in a folder inside the Practice sync folder. Files iCloud hasn't
+/// downloaded yet (hidden placeholders) aren't listed, so they're waited for.
+#[tauri::command]
+#[specta::specta]
+pub fn practice_sync_list(app: AppHandle, dir: String) -> Result<Vec<String>, String> {
+    let Some(root) = practice_sync_root(&app) else {
+        return Ok(Vec::new());
+    };
+    let Ok(entries) = std::fs::read_dir(inside(&root, &dir)?) else {
+        return Ok(Vec::new());
+    };
+    Ok(entries
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| !n.starts_with('.'))
+        .collect())
+}
+
+/// A file in the Practice sync folder, base64, or none when it isn't there.
+#[tauri::command]
+#[specta::specta]
+pub fn practice_sync_read(app: AppHandle, path: String) -> Result<Option<String>, String> {
+    let Some(root) = practice_sync_root(&app) else {
+        return Ok(None);
+    };
+    match std::fs::read(inside(&root, &path)?) {
+        Ok(bytes) => Ok(Some(
+            base64::engine::general_purpose::STANDARD.encode(bytes),
+        )),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Writes a file (base64) into the Practice sync folder, whole or not at all.
+#[tauri::command]
+#[specta::specta]
+pub fn practice_sync_write(app: AppHandle, path: String, data: String) -> Result<(), String> {
+    let root = practice_sync_root(&app).ok_or("No notes sync folder is set")?;
+    let target = inside(&root, &path)?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|e| e.to_string())?;
+    let parent = target.parent().ok_or("not a file path")?;
+    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let name = target
+        .file_name()
+        .ok_or("not a file path")?
+        .to_string_lossy()
+        .into_owned();
+    let partial = parent.join(format!(".{name}.part"));
+    std::fs::write(&partial, bytes).map_err(|e| e.to_string())?;
+    std::fs::rename(&partial, &target).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod sync_tests {
+    use super::inside;
+    use std::path::Path;
+
+    #[test]
+    fn paths_stay_inside_the_sync_folder() {
+        let root = Path::new("/sync/Marshmemos Practice");
+        assert_eq!(
+            inside(root, "devices/a.json").unwrap(),
+            root.join("devices").join("a.json")
+        );
+        assert!(inside(root, "../notes.md").is_err());
+        assert!(inside(root, "files/..").is_err());
+        assert!(inside(root, "files/a\\b").is_err());
+        assert_eq!(
+            inside(root, "/files//x").unwrap(),
+            root.join("files").join("x")
+        );
+    }
 }

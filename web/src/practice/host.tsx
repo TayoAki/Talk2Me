@@ -1,6 +1,7 @@
 // What each app gives the Practice screens: the rules, where records are
 // kept, and which device it is. The iPhone and web app pass the WebAssembly
 // rules; the Mac app passes the same rules from its native core.
+import type { SyncFolder } from "./sync";
 import { createContext, useContext, type ReactNode } from "react";
 import type { PracticeRules } from "./rules";
 import type { PracticeStore } from "./store";
@@ -41,6 +42,13 @@ export interface PracticeHost {
   access?(): Promise<{ open: boolean }>;
   /** Opens where a license is bought or entered. */
   openLicense?(): void;
+  /** The folder Practice syncs through, once one is set up; null until then. */
+  syncFolder?(): Promise<SyncFolder | null>;
+  /** Asks the person for a folder to sync through (where the app can't use
+   * one it already knows). Null if they cancel. */
+  chooseSyncFolder?(): Promise<SyncFolder | null>;
+  /** Where to set the folder up, when the app takes it from elsewhere. */
+  syncFolderHelp?: string;
   /** A transcript with every um kept, from 16 kHz mono samples, on this
    * device. Apps without a speech model leave it out. */
   transcribe?(

@@ -5,6 +5,7 @@ import { type } from "@tauri-apps/plugin-os";
 import { commands } from "@/bindings";
 import { Practice, type PracticeHost } from "@practice/index";
 import { indexedDbStore } from "@practice/store";
+import { base64ToBlob, blobToBase64 } from "@practice/base64";
 
 /** Practice in the Mac app: the iPhone app's screens, with the rules from
  * the app's native core and records kept in its web view. */
@@ -83,6 +84,31 @@ const desktopHost = async (
     if (result.status === "error") throw new Error(result.error);
     return result.data;
   },
+  // Practice syncs through a folder inside the notes sync folder (in iCloud
+  // Drive, say); the iPhone app is pointed at the same folder.
+  syncFolder: async () => {
+    const label = await commands.practiceSyncFolder();
+    if (!label) return null;
+    const ok = <T,>(
+      r: { status: "ok"; data: T } | { status: "error"; error: string },
+    ) => {
+      if (r.status === "error") throw new Error(r.error);
+      return r.data;
+    };
+    return {
+      label,
+      list: async (dir) => ok(await commands.practiceSyncList(dir)),
+      read: async (path) => {
+        const data = ok(await commands.practiceSyncRead(path));
+        return data === null ? null : base64ToBlob(data);
+      },
+      write: async (path, blob) => {
+        ok(await commands.practiceSyncWrite(path, await blobToBase64(blob)));
+      },
+    };
+  },
+  syncFolderHelp:
+    "Practice syncs through your notes sync folder, in a folder called Marshmemos Practice. Set a notes sync folder (in iCloud Drive, say) under Notes, then on your iPhone choose that Marshmemos Practice folder.",
   launchAtLogin: {
     get: async () => {
       const settings = await commands.getAppSettings();

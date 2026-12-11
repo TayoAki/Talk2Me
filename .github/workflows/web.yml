@@ -114,8 +114,14 @@ jobs:
       - name: Practice coach measures
         run: node --experimental-strip-types --test tests/coach.test.mts
 
+      - name: Practice sync merge rules
+        run: node --experimental-strip-types --test tests/sync.test.mts
+
       - name: Practice end to end (fake camera)
         run: node tests/e2e-practice.mjs "$RUNNER_TEMP/shots" "$RUNNER_TEMP/speech/ums.wav"
+
+      - name: Practice sync between two devices
+        run: node tests/e2e-practice-sync.mjs "$RUNNER_TEMP/shots"
 
       - name: Meeting notes end to end (shared tab audio, no bot)
         run: xvfb-run -a node tests/e2e-meeting.mjs "$RUNNER_TEMP/speech/me.wav" "$RUNNER_TEMP/speech/others.wav" "$RUNNER_TEMP/shots"
