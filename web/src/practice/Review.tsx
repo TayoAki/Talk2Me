@@ -70,38 +70,6 @@ export function ReviewPanel({
           <Player blob={blob} mode={mode} label={label} seekTo={seek} />
         </>
       )}
-      {look.coach && (
-        <CoachPanel
-          lenses={look.coach}
-          blob={blob}
-          durationMs={durationMs}
-          onReport={(report) => {
-            setMeasures(report.measures);
-            setCounts((c) => {
-              const next = { ...c };
-              for (const [counter, measure] of Object.entries(look.coachCounters ?? {})) {
-                if (!next[counter] && report.measures[measure] !== undefined) {
-                  next[counter] = report.measures[measure];
-                }
-              }
-              return next;
-            });
-          }}
-        />
-      )}
-      {look.fillers && (
-        <TranscriptPanel
-          blob={blob}
-          onSeek={hidePlayer ? undefined : setSeek}
-          onCounts={({ nonWords, fillers }) =>
-            setCounts((c) => ({
-              ...c,
-              [NON_WORDS]: c[NON_WORDS] || nonWords,
-              [FILLERS]: c[FILLERS] || fillers,
-            }))
-          }
-        />
-      )}
       <ul className="list-disc space-y-1 pl-5 text-sm">
         {look.questions.map((q) => (
           <li key={q}>{q}</li>
@@ -146,6 +114,38 @@ export function ReviewPanel({
           Measured from the sound: {measured} {measured === 1 ? "silence" : "silences"} of a second
           or more. The counter starts there; change it if you heard it differently.
         </p>
+      )}
+      {look.coach && (
+        <CoachPanel
+          lenses={look.coach}
+          blob={blob}
+          durationMs={durationMs}
+          onReport={(report) => {
+            setMeasures(report.measures);
+            setCounts((c) => {
+              const next = { ...c };
+              for (const [counter, measure] of Object.entries(look.coachCounters ?? {})) {
+                if (!next[counter] && report.measures[measure] !== undefined) {
+                  next[counter] = report.measures[measure];
+                }
+              }
+              return next;
+            });
+          }}
+        />
+      )}
+      {look.fillers && (
+        <TranscriptPanel
+          blob={blob}
+          onSeek={hidePlayer ? undefined : setSeek}
+          onCounts={({ nonWords, fillers }) =>
+            setCounts((c) => ({
+              ...c,
+              [NON_WORDS]: c[NON_WORDS] || nonWords,
+              [FILLERS]: c[FILLERS] || fillers,
+            }))
+          }
+        />
       )}
       <fieldset className="space-y-2">
         <legend className="text-sm">{look.guess}</legend>
