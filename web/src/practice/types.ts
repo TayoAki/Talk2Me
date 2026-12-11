@@ -7,7 +7,7 @@ export type Day = number;
 export type Track = "voice" | "body" | "bridge" | "stories" | "listening";
 
 /** How the camera frames the person for a lesson. */
-export type Framing = "head_and_shoulders" | "full_body";
+export type Framing = "head_and_shoulders" | "full_body" | "seated";
 
 export type LessonKind =
   /** Records and seals the "before" video of a track. */
@@ -99,6 +99,8 @@ export interface Lesson {
   story?: "bank" | "build" | "link" | "reframe";
   /** A lesson you may skip, with no streak pressure (the reframing journal). */
   optional?: boolean;
+  /** For full-body lessons done sitting down: what changes. */
+  seated?: { summary?: string; setup?: string[]; cards?: string[] };
 }
 
 export type StoryBank = "stakes" | "vulnerable" | "funny";
@@ -202,6 +204,8 @@ export interface Video {
   mime: string;
   /** Stretch clips: when each card started, in ms from the start. */
   marks?: number[];
+  /** Recorded from the microphone alone (the camera was off). */
+  audio_only?: boolean;
 }
 
 /** A look at a recording through the lesson's lens: before (the baseline)
@@ -295,6 +299,10 @@ export interface PracticeSettings {
   weekly_goal: number;
   /** Each time a track started again with a new baseline. */
   seasons?: SeasonStart[];
+  /** Full-body lessons done sitting down. */
+  seated?: boolean;
+  /** Teleprompter text size, 0 (small) to 3 (largest). */
+  script_size?: number;
 }
 
 /** A track starting again: Season 2 and on. The season before keeps its

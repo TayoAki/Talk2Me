@@ -6,10 +6,33 @@ import { Check, Flag } from "lucide-react";
 import { useHost } from "./host";
 import { sinceFor } from "./seasons";
 import { localMs } from "./rules";
-import type { CheckIn, Lesson, MissionRecord, MissionSpec, MissionStatus } from "./types";
+import type { CheckIn, Lesson, MissionRecord, MissionSpec, MissionStatus, Track } from "./types";
 import { primary, secondary } from "./ui";
 
 const NO_TRAP = "None today";
+
+/** Other ways to do a mission when there's no one around, by track. */
+const ALTERNATIVES: Partial<Record<Track, string[]>> = {
+  body: [
+    "A video call counts: look at the camera while you talk, and at their eyes while you listen.",
+    "A short exchange with shop staff, a barista or a receptionist is enough for one day.",
+    "No one at all today? Hold the lens for a minute while you talk to the camera, and say so in your check-in.",
+  ],
+  bridge: [
+    "Shop staff, a barista, a receptionist or a neighbour all count.",
+    "A class, a club or a queue gives you people to greet without planning it.",
+    "A video call with someone you don't know well, like a work call, counts for the conversation step.",
+  ],
+  stories: [
+    "A message or a voice note counts: give one true detail instead of a one-word answer.",
+    "A video call with a friend or family member counts.",
+  ],
+  listening: [
+    "A video call counts: their words, pace and face are all there on the screen.",
+    "Voice notes from friends: listen once for the words, then again for how they're said.",
+    "No one to talk to today? An interview or a podcast with two people talking works for noticing.",
+  ],
+};
 
 export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: () => void }) {
   const host = useHost();
@@ -161,6 +184,17 @@ export function MissionView({ lesson, onFinish }: { lesson: Lesson; onFinish: ()
           <summary className="cursor-pointer font-medium">{spec.reference.title}</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {spec.reference.lines.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {!spec.fromSparks && ALTERNATIVES[lesson.track] && (
+        <details className="rounded-lg border border-line p-4 text-sm" data-alternatives>
+          <summary className="cursor-pointer font-medium">No one to practise with today?</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {ALTERNATIVES[lesson.track]!.map((l) => (
               <li key={l}>{l}</li>
             ))}
           </ul>

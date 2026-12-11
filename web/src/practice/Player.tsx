@@ -74,6 +74,8 @@ export function Player({
       void ref.current.play().catch(() => undefined);
     }
   }, [seekTo]);
+  // A recording with no picture plays as listening only.
+  const listening = mode === "audio_only" || !!blob?.type.startsWith("audio/");
   return (
     <figure className="space-y-1">
       <div className="relative aspect-video overflow-hidden rounded-lg bg-black" data-player={mode}>
@@ -84,10 +86,10 @@ export function Player({
             controls
             playsInline
             muted={mode === "muted"}
-            className={`h-full w-full object-contain ${mode === "audio_only" ? "opacity-0" : ""}`}
+            className={`h-full w-full object-contain ${listening ? "opacity-0" : ""}`}
           />
         )}
-        {mode === "audio_only" && (
+        {listening && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-sm text-white/80">
             <Ear size={16} /> Listening only
           </div>

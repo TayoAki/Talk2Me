@@ -18,10 +18,11 @@ import { Library } from "./Library";
 import { Onboarding } from "./Onboarding";
 import { planReminder, readPicture, type Picture } from "./picture";
 import { ProgressView } from "./ProgressView";
+import { SeatingContext, seatedLesson } from "./seating";
 import { SettingsView } from "./SettingsView";
 import { Sparks } from "./Sparks";
 import { Today } from "./Today";
-import type { PracticeSettings } from "./types";
+import type { Lesson, PracticeSettings } from "./types";
 import { primary } from "./ui";
 
 type Tab = "today" | "library" | "progress" | "sparks" | "settings";
@@ -70,14 +71,7 @@ export function PracticeApp() {
   };
 
   const lesson = openLesson === null ? null : lessonOf(openLesson);
-  if (lesson) {
-    const back = () => setOpenLesson(null);
-    return lesson.kind === "baseline" ? (
-      <Baseline lesson={lesson} onBack={back} />
-    ) : (
-      <LessonFlow lesson={lesson} onBack={back} />
-    );
-  }
+  if (lesson) return <OpenLesson lesson={lesson} onBack={() => setOpenLesson(null)} />;
   if (!picture) return null;
   if (!open) {
     return (
@@ -167,5 +161,29 @@ export function PracticeApp() {
         />
       )}
     </div>
+  );
+}
+
+/** A lesson, standing or seated as last chosen. */
+function OpenLesson({ lesson, onBack }: { lesson: Lesson; onBack: () => void }) {
+  const host = useHost();
+  const [seated, setSeated] = useState<boolean | null>(null);
+  useEffect(() => {
+    void host.store.settings().then((s) => setSeated(!!s.seated));
+  }, [host]);
+  if (seated === null) return null;
+  const set = (value: boolean) => {
+    setSeated(value);
+    void host.store.settings().then((s) => host.store.saveSettings({ ...s, seated: value }));
+  };
+  const shown = seatedLesson(lesson, seated);
+  return (
+    <SeatingContext.Provider value={{ seated, set }}>
+      {shown.kind === "baseline" ? (
+        <Baseline lesson={shown} onBack={onBack} />
+      ) : (
+        <LessonFlow lesson={shown} onBack={onBack} />
+      )}
+    </SeatingContext.Provider>
   );
 }

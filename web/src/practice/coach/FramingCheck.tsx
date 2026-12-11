@@ -6,7 +6,7 @@ import { useEffect, useState, type RefObject } from "react";
 import { Check } from "lucide-react";
 import { useHost } from "../host";
 import type { Framing } from "../types";
-import { bodyFraming, boxOf, faceFraming, type FramingHint } from "./measures";
+import { bodyFraming, boxOf, faceFraming, seatedFraming, type FramingHint } from "./measures";
 import { faceLandmarker, missingModels, poseLandmarker } from "./vision";
 
 const EVERY_MS = 500;
@@ -18,6 +18,16 @@ const SAY: Record<Framing, Record<FramingHint, string>> = {
     step_back: "Step back until all of you is in view",
     feet: "Step back until your feet are in view",
     head: "Step back until your head is in view",
+    centre: "Move to the middle of the frame",
+    closer: "Move a little closer",
+    farther: "Move back a little",
+  },
+  seated: {
+    ok: "You're in frame",
+    no_one: "Sit where the camera can see you",
+    step_back: "Move back until your shoulders are in view",
+    feet: "Move back a little",
+    head: "Move back until your head is in view",
     centre: "Move to the middle of the frame",
     closer: "Move a little closer",
     farther: "Move back a little",
@@ -40,14 +50,15 @@ async function checker(
   store: Parameters<typeof missingModels>[0],
   framing: Framing,
 ): Promise<{ check: Check; close: () => void } | null> {
-  const model = framing === "full_body" ? "pose" : "face";
+  const model = framing === "head_and_shoulders" ? "face" : "pose";
   if ((await missingModels(store, [model])).length) return null;
-  if (framing === "full_body") {
+  if (model === "pose") {
     const pose = await poseLandmarker(store, "VIDEO");
+    const rule = framing === "seated" ? seatedFraming : bodyFraming;
     return {
       check: (video, at) => {
         const lm = pose.detectForVideo(video, at).landmarks?.[0];
-        return bodyFraming(lm ? lm.map((p) => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) : null);
+        return rule(lm ? lm.map((p) => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) : null);
       },
       close: () => pose.close(),
     };

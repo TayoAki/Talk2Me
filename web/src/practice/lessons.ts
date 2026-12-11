@@ -244,6 +244,15 @@ const CORE: Lesson[] = [
       "Talk for at least a minute; it stops by itself at a minute and a half.",
       "It stays sealed until lesson 8.",
     ],
+    seated: {
+      summary: '90 seconds sitting, head to knees in frame: your "before" for the body lessons.',
+      setup: [
+        "Sit on a firm chair without arms, feet flat. Put the camera at chest height, two or three steps away.",
+        "Fit yourself, head to knees, inside the outline.",
+        "Talk for at least a minute; it stops by itself at a minute and a half.",
+        "It stays sealed until lesson 8.",
+      ],
+    },
     prompt: BASELINE_PROMPT,
   },
   {
@@ -356,6 +365,15 @@ const CORE: Lesson[] = [
     skill: "movement",
     summary: "Three answers from three spots on the floor, quiet while you move.",
     setup: ["Mark three spots in front of the camera: left, middle and right."],
+    seated: {
+      summary: "Three answers, each facing a different spot, quiet while you turn.",
+      setup: ["Pick three spots to face from your chair: left, middle and right."],
+      cards: [
+        "Turn toward the left spot and settle, then say why your topic matters.",
+        "Turn to the middle without talking. Settle, then say what happened.",
+        "Turn to the right without talking. Settle, then say what's next.",
+      ],
+    },
     look: {
       modes: ["muted", "normal"],
       questions: ["Do your feet move with purpose, or drift and shuffle?"],
@@ -762,3 +780,14 @@ export const lessonOf = (n: number) => LESSONS.find((l) => l.number === n);
 /** Baselines record and seal at least this long, and stop at the maximum. */
 export const BASELINE_MIN_MS = 60_000;
 export const BASELINE_MAX_MS = 90_000;
+
+/** Lessons that only need the voice: with the camera off, they record sound alone. */
+export const voiceOnlyOk = (lesson: Lesson) =>
+  lesson.track === "voice" || lesson.track === "stories";
+
+/** A lens for a recording with no picture: the sound-off pass is dropped. */
+export function lookForSound(look: LookSpec, audioOnly: boolean | undefined): LookSpec {
+  if (!audioOnly) return look;
+  const modes = look.modes.filter((m) => m !== "muted");
+  return { ...look, modes: modes.length ? modes : ["normal"] };
+}

@@ -183,6 +183,51 @@ export function SettingsView({
         </fieldset>
       </div>
 
+      <div className="space-y-3 rounded-lg border border-line p-4" data-settings-practise>
+        <h3 className="font-medium">How you practise</h3>
+        <fieldset className="space-y-1 text-sm">
+          <legend>Body lessons</legend>
+          <div className="flex gap-1.5" role="radiogroup">
+            {[
+              { seated: false, label: "Standing" },
+              { seated: true, label: "Seated" },
+            ].map((o) => (
+              <button
+                key={o.label}
+                type="button"
+                role="radio"
+                aria-checked={!!settings.seated === o.seated}
+                onClick={() => void onChange({ ...settings, seated: o.seated })}
+                className={`h-9 cursor-pointer rounded-md border px-3 ${!!settings.seated === o.seated ? "border-logo-primary bg-logo-primary text-white" : "border-line-strong hover:bg-wash"}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-ink-3">
+            Seated, the outline runs head to knees, and lessons that move about turn from the chair
+            instead.
+          </p>
+        </fieldset>
+        <fieldset className="space-y-1 text-sm">
+          <legend>Teleprompter text</legend>
+          <div className="flex gap-1.5" role="radiogroup">
+            {["Small", "Medium", "Large", "Largest"].map((label, n) => (
+              <button
+                key={label}
+                type="button"
+                role="radio"
+                aria-checked={(settings.script_size ?? 1) === n}
+                onClick={() => void onChange({ ...settings, script_size: n })}
+                className={`h-9 cursor-pointer rounded-md border px-3 ${(settings.script_size ?? 1) === n ? "border-logo-primary bg-logo-primary text-white" : "border-line-strong hover:bg-wash"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+
       <ModelManager />
 
       <div className="space-y-2 rounded-lg border border-line p-4">

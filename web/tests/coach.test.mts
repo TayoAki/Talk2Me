@@ -8,6 +8,7 @@ import {
   boxOf,
   eyeContact,
   faceFraming,
+  seatedFraming,
   expressiveness,
   gestures,
   movement,
@@ -194,4 +195,31 @@ test("head-and-shoulders framing checks the face's size and place", () => {
   assert.equal(faceFraming(box(0.4, 0.0, 0.25)), "farther");
   assert.equal(faceFraming(box(0.05, 0.2, 0.25)), "centre");
   assert.equal(faceFraming(box(0.4, 0.6, 0.25)), "centre");
+});
+
+test("seated framing needs the head and shoulders, not the feet", () => {
+  const seated = (over: Record<number, { x: number; y: number; v?: number }>) => {
+    const points = Array.from({ length: 33 }, () => ({ x: 0.5, y: 1.2, v: 0.1 }));
+    points[POSE.nose] = { x: 0.5, y: 0.15, v: 0.9 };
+    points[POSE.leftShoulder] = { x: 0.4, y: 0.35, v: 0.9 };
+    points[POSE.rightShoulder] = { x: 0.6, y: 0.35, v: 0.9 };
+    for (const [i, p] of Object.entries(over)) points[Number(i)] = { v: 0.9, ...p };
+    return points;
+  };
+  assert.equal(seatedFraming(null), "no_one");
+  assert.equal(seatedFraming(seated({})), "ok");
+  assert.equal(seatedFraming(seated({ [POSE.nose]: { x: 0.5, y: -0.1, v: 0.2 } })), "head");
+  assert.equal(
+    seatedFraming(seated({ [POSE.leftShoulder]: { x: 0.4, y: 0.95, v: 0.9 } })),
+    "step_back",
+  );
+  assert.equal(
+    seatedFraming(
+      seated({
+        [POSE.leftShoulder]: { x: 0.05, y: 0.35 },
+        [POSE.rightShoulder]: { x: 0.2, y: 0.35 },
+      }),
+    ),
+    "centre",
+  );
 });

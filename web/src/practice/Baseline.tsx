@@ -4,17 +4,20 @@
 // technical retake; the unfinished take is kept.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Circle, Lock, Square } from "lucide-react";
-import { BASELINE_MAX_MS, BASELINE_MIN_MS } from "./lessons";
+import { BASELINE_MAX_MS, BASELINE_MIN_MS, voiceOnlyOk } from "./lessons";
 
 /** How long this baseline must run and may run. */
 const limits = (lesson: Lesson) =>
   lesson.recordMs ?? { min: BASELINE_MIN_MS, max: BASELINE_MAX_MS };
 import { CameraProblem, SpaceWarning, cameraErrorOf } from "./CameraProblem";
-import { clockSpeed, closeCamera, openCamera, startTake, type Take } from "./camera";
+import { AmbientCheck } from "./AmbientCheck";
+import { clockSpeed, closeCamera, isAudioOnly, openCamera, startTake, type Take } from "./camera";
+import { VoiceOnly } from "./VoiceOnly";
 import { FramingCheck } from "./coach/FramingCheck";
 import { FramingGuide } from "./FramingGuide";
 import { useHost } from "./host";
 import { sinceFor } from "./seasons";
+import { SeatingSwitch } from "./seating";
 import { localDay, localMs } from "./rules";
 import type { Lesson, Progress } from "./types";
 import { clock, ghost, primary } from "./ui";
@@ -41,14 +44,14 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
   const connect = useCallback(async () => {
     setCameraError(null);
     try {
-      const s = await openCamera(lesson.camera ?? "front");
+      const s = await openCamera(lesson.camera ?? "front", { audioOnly: voiceOnlyOk(lesson) });
       setStream(s);
       return s;
     } catch (e) {
       setCameraError(cameraErrorOf(e));
       return null;
     }
-  }, [lesson.camera]);
+  }, [lesson]);
 
   useEffect(() => {
     void connect();
@@ -108,6 +111,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
         status: finished ? "complete" : "partial",
         retake: retakeUsed,
         mime,
+        ...(isAudioOnly(stream) ? { audio_only: true } : {}),
       },
       blob,
     );
@@ -123,7 +127,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
       setRetakeUsed(true);
       setPhase({ name: "short", reached_ms: reached });
     }
-  }, [finish, host, lesson.number, lesson.track, minMs, retakeUsed, speed]);
+  }, [finish, host, lesson.number, lesson.track, minMs, retakeUsed, speed, stream]);
 
   const start = async () => {
     const live = stream?.getTracks().every((t) => t.readyState === "live")
@@ -194,7 +198,9 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
         </div>
       ) : (
         <>
-          <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-black sm:aspect-video">
+          <div
+            className={`relative overflow-hidden rounded-lg bg-black ${isAudioOnly(stream) ? "h-56" : "aspect-[3/4] sm:aspect-video"}`}
+          >
             {stream && (
               <video
                 ref={video}
@@ -204,9 +210,15 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
                 className={`h-full w-full object-cover ${lesson.camera === "back" && host.platform === "iphone" ? "" : "-scale-x-100"}`}
               />
             )}
-            {lesson.framing && <FramingGuide framing={lesson.framing} />}
-            {lesson.framing && stream && (
-              <FramingCheck framing={lesson.framing} video={video} paused={recording} />
+            {isAudioOnly(stream) ? (
+              <VoiceOnly />
+            ) : (
+              <>
+                {lesson.framing && <FramingGuide framing={lesson.framing} />}
+                {lesson.framing && stream && (
+                  <FramingCheck framing={lesson.framing} video={video} paused={recording} />
+                )}
+              </>
             )}
             {recording && (
               <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3 text-sm text-white">
@@ -238,6 +250,8 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
             </div>
           )}
 
+          {phase.name === "setup" && voiceOnlyOk(lesson) && <AmbientCheck stream={stream} />}
+          {phase.name === "setup" && <SeatingSwitch lesson={lesson} />}
           {phase.name === "setup" && (
             <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-2">
               {lesson.setup.map((step) => (

@@ -124,6 +124,14 @@ check(
   (await page.locator('[data-framing="head_and_shoulders"]').count()) === 1,
 );
 await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+check(
+  "a voice lesson checks the room's sound first",
+  await page
+    .locator('[data-ambient="quiet"], [data-ambient="noisy"]')
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false),
+);
 await page.screenshot({ path: `${shots}/practice-baseline-setup.png` });
 await page.getByRole("button", { name: "Start recording" }).click();
 await page.locator("[data-recording]").waitFor();
@@ -295,6 +303,12 @@ check(
     .then(() => true)
     .catch(() => false),
 );
+await page.getByRole("button", { name: "Larger text" }).click();
+check(
+  "the teleprompter text gets larger",
+  (await page.locator("[data-script-size]").getAttribute("data-script-size")) === "2" &&
+    (await page.locator("[data-stretch] [data-script]").getAttribute("class")).includes("text-2xl"),
+);
 await page.getByRole("button", { name: "Start recording" }).click();
 check("self-view is off while reading", await page.locator("[data-self-view-off]").isVisible());
 for (const _ of [1, 2]) {
@@ -417,6 +431,14 @@ await guess(page, 6);
 await page.getByRole("button", { name: "Save the comparison" }).click();
 await page.getByRole("button", { name: /On to the mission/ }).click();
 await page.getByRole("button", { name: "Start the mission" }).click();
+check(
+  "the mission says what to do with no one around",
+  await page
+    .locator("[data-alternatives]")
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false),
+);
 const checkIn = async (p, ease) => {
   await p.getByRole("button", { name: "Yes" }).click();
   await p.getByRole("radio", { name: String(ease), exact: true }).click();
@@ -445,6 +467,7 @@ for (const day of [5, 6, 7]) {
 }
 page = await open(10);
 await openLesson(page, 12);
+await page.locator("[data-mission-heading]").waitFor();
 check(
   "the mission can't finish before its week is over",
   (await page.locator("[data-can-finish]").count()) === 0,
@@ -453,7 +476,11 @@ page = await open(11);
 await openLesson(page, 12);
 check(
   "4 of 7 days after the week lets the lesson finish",
-  await page.locator("[data-can-finish]").isVisible(),
+  await page
+    .locator("[data-can-finish]")
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false),
 );
 await page.getByRole("button", { name: "Write your One Thing" }).click();
 await page.getByLabel("What to work on").fill("looking back up after I think");
@@ -934,6 +961,65 @@ if (umsWav) {
   await page.screenshot({ path: `${shots}/practice-transcript.png`, fullPage: true });
   await umsRun.browser.close();
 }
+
+// The camera refused but the microphone allowed: voice lessons record
+// sound alone and skip the sound-off pass; body lessons wait for the camera.
+const voiceOnly = await start();
+await voiceOnly.context.addInitScript(() => {
+  const media = navigator.mediaDevices;
+  const real = media.getUserMedia.bind(media);
+  media.getUserMedia = (constraints) =>
+    constraints?.video
+      ? Promise.reject(new DOMException("Permission denied", "NotAllowedError"))
+      : real(constraints);
+});
+page = await voiceOnly.context.newPage();
+await page.addInitScript(() => localStorage.setItem("marshmemos.practice.testClock", "fast"));
+await page.goto(`${base}?coachModels=/models/coach/`);
+await page.getByRole("tab", { name: "Practice" }).click();
+await onboard(page);
+await page.getByRole("button", { name: "Start", exact: true }).click();
+await page.locator("[data-audio-only]").waitFor({ timeout: 10_000 });
+check(
+  "with the camera refused, the voice baseline records sound alone",
+  (await page.getByRole("button", { name: "Start recording" }).isEnabled()) &&
+    (await page.locator("[data-framing]").count()) === 0,
+);
+await page.screenshot({ path: `${shots}/practice-voice-only.png` });
+await page.getByRole("button", { name: "Start recording" }).click();
+await page.locator("[data-sealed]").waitFor({ timeout: 20_000 });
+const soundOnly = (await videos(page))[0];
+check(
+  "and keeps it as a sound recording",
+  soundOnly?.audio_only === true && soundOnly.mime.startsWith("audio/") && soundOnly.bytes > 1_000,
+);
+await markDone(page, [2, 3, 4, 5, 6]);
+const voiceOnlyNext = await start({ dayOffset: 1, context: voiceOnly });
+page = voiceOnlyNext.page;
+await page.locator('[data-lesson="7"]').click();
+await page.locator("[data-camera-problem]").waitFor({ timeout: 10_000 });
+check(
+  "a body lesson waits for the camera",
+  await page.getByRole("button", { name: "Start recording" }).isDisabled(),
+);
+await page.getByRole("button", { name: "Seated" }).click();
+check(
+  "body lessons can be done seated, with their own outline and setup",
+  (await page.locator('[data-seating="seated"]').count()) === 1 &&
+    (await page.getByText(/Sit on a firm chair/).count()) === 1,
+);
+await page.reload();
+await page.getByRole("tab", { name: "Practice" }).click();
+await page.locator('[data-lesson="7"]').click();
+check(
+  "and seated is remembered",
+  await page
+    .locator('[data-seating="seated"]')
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false),
+);
+await voiceOnly.browser.close();
 
 // A blocked camera says where to allow it, and Try again picks it up.
 const blocked = await start();

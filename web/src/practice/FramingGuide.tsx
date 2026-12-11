@@ -1,7 +1,7 @@
 import type { Framing } from "./types";
 
-/** The outline the person lines up with before a baseline: head and
- * shoulders when seated, the whole body when standing. */
+/** The outline the person lines up with before recording: head and
+ * shoulders, the whole body standing, or head to knees sitting down. */
 export function FramingGuide({ framing }: { framing: Framing }) {
   return (
     <svg
@@ -16,6 +16,12 @@ export function FramingGuide({ framing }: { framing: Framing }) {
           <>
             <ellipse cx="50" cy="38" rx="13" ry="17" />
             <path d="M14 100 C 16 74, 34 64, 50 64 C 66 64, 84 74, 86 100" />
+          </>
+        ) : framing === "seated" ? (
+          <>
+            <circle cx="50" cy="16" r="7" />
+            <path d="M50 23 L50 60 M36 29 C 43 26, 57 26, 64 29 L68 56 M36 29 L32 56 M42 60 L42 86 M58 60 L58 86" />
+            <path d="M30 62 L70 62" strokeDasharray="1 2" />
           </>
         ) : (
           <>

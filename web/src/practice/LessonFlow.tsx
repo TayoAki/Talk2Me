@@ -6,8 +6,9 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Check, RotateCcw } from "lucide-react";
 import { Compare } from "./Compare";
 import { sinceFor } from "./seasons";
+import { SeatingSwitch } from "./seating";
 import { useHost } from "./host";
-import { LESSONS } from "./lessons";
+import { LESSONS, lookForSound } from "./lessons";
 import { MissionView } from "./Mission";
 import { ReviewPanel } from "./Review";
 import { localDay, localMs } from "./rules";
@@ -277,6 +278,7 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
               {lesson.lens}
             </p>
           )}
+          <SeatingSwitch lesson={lesson} />
           <ul className="list-disc space-y-1 pl-5 text-sm">
             {lesson.setup.map((s) => (
               <li key={s}>{s}</li>
@@ -309,7 +311,7 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
                   : "Your baseline, through this lesson's lens."}
               </p>
               <ReviewPanel
-                look={lesson.look}
+                look={lookForSound(lesson.look, baseline.audio_only)}
                 blob={baselineBlob}
                 label="Your baseline"
                 saveLabel="Done looking"

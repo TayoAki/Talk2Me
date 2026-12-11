@@ -263,6 +263,23 @@ export function bodyFraming(points: Point[] | null): FramingHint {
   return "ok";
 }
 
+/** Seated framing from one frame of the body model: head and both
+ * shoulders in view, the shoulders near the middle. The feet can be out. */
+export function seatedFraming(points: Point[] | null): FramingHint {
+  if (!points) return "no_one";
+  const nose = points[POSE.nose];
+  const l = points[POSE.leftShoulder];
+  const r = points[POSE.rightShoulder];
+  const headIn = visible(nose) && nose.y >= 0.03;
+  const shouldersIn = visible(l) && visible(r) && Math.max(l.y, r.y) <= 0.9;
+  if (!headIn && !shouldersIn) return "step_back";
+  if (!headIn) return "head";
+  if (!shouldersIn) return "step_back";
+  const x = (l.x + r.x) / 2;
+  if (x < 0.3 || x > 0.7) return "centre";
+  return "ok";
+}
+
 /** The box around the face model's landmarks. */
 export interface Box {
   left: number;

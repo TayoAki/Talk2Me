@@ -5,20 +5,26 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Camera, ChevronRight, Circle, EyeOff, Square } from "lucide-react";
 import { CameraProblem, SpaceWarning, cameraErrorOf } from "./CameraProblem";
-import { closeCamera, openCamera, startTake, type Take } from "./camera";
+import { AmbientCheck } from "./AmbientCheck";
+import { closeCamera, isAudioOnly, openCamera, startTake, type Take } from "./camera";
+import { VoiceOnly } from "./VoiceOnly";
 import { FramingCheck } from "./coach/FramingCheck";
 import { FramingGuide } from "./FramingGuide";
 import { useHost } from "./host";
 import { sinceFor } from "./seasons";
+import { SeatingSwitch } from "./seating";
+import { voiceOnlyOk } from "./lessons";
 import { localMs } from "./rules";
 import type { Lesson, StretchSpec } from "./types";
 import { clock, primary, secondary } from "./ui";
 
+const SCRIPT_SIZES = ["text-base", "text-lg", "text-2xl", "text-3xl"];
+
 /** A script with its pause marks drawn as beats. */
-export function Script({ text }: { text: string }) {
+export function Script({ text, size = 1 }: { text: string; size?: number }) {
   const parts = text.split(/(\/{1,3})/);
   return (
-    <p className="text-lg leading-relaxed" data-script>
+    <p className={`${SCRIPT_SIZES[size] ?? "text-lg"} leading-relaxed`} data-script>
       {parts.map((p, i) =>
         /^\/{1,3}$/.test(p) ? (
           <span
@@ -36,25 +42,68 @@ export function Script({ text }: { text: string }) {
   );
 }
 
-function useCamera(facing: "front" | "back") {
+function useCamera(facing: "front" | "back", audioOnly = false) {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
   const connect = useCallback(async () => {
     setError(null);
     try {
-      const s = await openCamera(facing);
+      const s = await openCamera(facing, { audioOnly });
       setStream(s);
       return s;
     } catch (e) {
       setError(cameraErrorOf(e));
       return null;
     }
-  }, [facing]);
+  }, [facing, audioOnly]);
   useEffect(() => {
     void connect();
   }, [connect]);
   useEffect(() => () => closeCamera(stream), [stream]);
   return { stream, error, connect };
+}
+
+/** The teleprompter, with its text size kept between lessons. */
+function ScriptPanel({ text }: { text: string }) {
+  const host = useHost();
+  const [size, setSize] = useState<number | null>(null);
+  useEffect(() => {
+    void host.store.settings().then((s) => setSize(s.script_size ?? 1));
+  }, [host]);
+  if (size === null) return null;
+  const change = (by: number) => {
+    const next = Math.max(0, Math.min(SCRIPT_SIZES.length - 1, size + by));
+    setSize(next);
+    void host.store.settings().then((s) => host.store.saveSettings({ ...s, script_size: next }));
+  };
+  return (
+    <div className="rounded-lg border border-line p-4" data-script-size={size}>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <p className="text-xs text-ink-3">Read</p>
+        <div className="flex gap-1" role="group" aria-label="Text size">
+          <button
+            type="button"
+            className={`${secondary} px-2 py-0.5 text-xs`}
+            onClick={() => change(-1)}
+            disabled={size === 0}
+            aria-label="Smaller text"
+          >
+            A−
+          </button>
+          <button
+            type="button"
+            className={`${secondary} px-2 py-0.5 text-base`}
+            onClick={() => change(1)}
+            disabled={size === SCRIPT_SIZES.length - 1}
+            aria-label="Larger text"
+          >
+            A+
+          </button>
+        </div>
+      </div>
+      <Script text={text} size={size} />
+    </div>
+  );
 }
 
 function Preview({
@@ -79,7 +128,9 @@ function Preview({
     if (videoRef.current && stream) videoRef.current.srcObject = stream;
   }, [stream, videoRef, hidden]);
   return (
-    <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-black sm:aspect-video">
+    <div
+      className={`relative overflow-hidden rounded-lg bg-black ${isAudioOnly(stream) ? "h-56" : "aspect-[3/4] sm:aspect-video"}`}
+    >
       {stream && (
         <video
           ref={videoRef}
@@ -89,17 +140,23 @@ function Preview({
           className={`h-full w-full object-cover ${mirror ? "-scale-x-100" : ""} ${hidden ? "invisible" : ""}`}
         />
       )}
-      {hidden && (
-        <div
-          className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-white/70"
-          data-self-view-off
-        >
-          <EyeOff size={16} /> Self-view is off: look at the script
-        </div>
-      )}
-      {lesson.framing && !hidden && <FramingGuide framing={lesson.framing} />}
-      {lesson.framing && stream && (
-        <FramingCheck framing={lesson.framing} video={videoRef} paused={recording || hidden} />
+      {isAudioOnly(stream) ? (
+        <VoiceOnly />
+      ) : (
+        <>
+          {hidden && (
+            <div
+              className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-white/70"
+              data-self-view-off
+            >
+              <EyeOff size={16} /> Self-view is off: look at the script
+            </div>
+          )}
+          {lesson.framing && !hidden && <FramingGuide framing={lesson.framing} />}
+          {lesson.framing && stream && (
+            <FramingCheck framing={lesson.framing} video={videoRef} paused={recording || hidden} />
+          )}
+        </>
       )}
       {children}
     </div>
@@ -135,7 +192,7 @@ function CardStretch({
 }) {
   const host = useHost();
   const facing = lesson.camera ?? "front";
-  const { stream, error, connect } = useCamera(facing);
+  const { stream, error, connect } = useCamera(facing, voiceOnlyOk(lesson));
   const video = useRef<HTMLVideoElement>(null);
   const take = useRef<Take | null>(null);
   const marks = useRef<number[]>([]);
@@ -165,6 +222,7 @@ function CardStretch({
           retake: false,
           mime,
           marks: marks.current,
+          ...(isAudioOnly(stream) ? { audio_only: true } : {}),
         },
         blob,
       );
@@ -179,7 +237,7 @@ function CardStretch({
       if (cut) setInterrupted(true);
       else onDone();
     },
-    [host, lesson.number, lesson.track, onDone],
+    [host, lesson.number, lesson.track, onDone, stream],
   );
 
   const start = async () => {
@@ -218,6 +276,8 @@ function CardStretch({
   return (
     <div className="space-y-4" data-stretch>
       {!recording && <SpaceWarning />}
+      {!recording && <SeatingSwitch lesson={lesson} />}
+      {!recording && lesson.track === "voice" && <AmbientCheck stream={stream} />}
       {!recording && spec.before && (
         <div className="rounded-lg border border-line p-4">
           <p className="mb-2 text-sm font-medium">First</p>
@@ -268,12 +328,7 @@ function CardStretch({
         </ol>
       )}
 
-      {spec.script && (
-        <div className="rounded-lg border border-line p-4">
-          <p className="mb-1 text-xs text-ink-3">Read</p>
-          <Script text={spec.script} />
-        </div>
-      )}
+      {spec.script && <ScriptPanel text={spec.script} />}
 
       {interrupted && (
         <p className="rounded-lg bg-warning-wash p-3 text-sm" data-interrupted>

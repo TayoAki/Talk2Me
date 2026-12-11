@@ -8,7 +8,7 @@ import { decodeAudio, frameLevels, speechIn, wordCount } from "./audio";
 import { PhotoCoach } from "./coach/PhotoCoach";
 import { currentSeason, seasonSince, seasonSpan } from "./seasons";
 import { useHost } from "./host";
-import { GEARS } from "./lessons";
+import { GEARS, lookForSound } from "./lessons";
 import { ModeSwitch, Player } from "./Player";
 import { ReviewPanel } from "./Review";
 import type { Lesson, Pace, Photo, PlayMode, Review, Video } from "./types";
@@ -313,7 +313,14 @@ export function Compare({
     })();
   }, [blobs.after, host.rules, spec, stretch]);
 
-  const look = lesson.look;
+  // With either recording sound only, the sound-off pass is dropped.
+  const look =
+    lesson.look &&
+    lookForSound(
+      lesson.look,
+      baseline?.audio_only || stretch?.audio_only || chosen?.video.audio_only,
+    );
+  const shown = look && !look.modes.includes(mode) ? look.modes[0] : mode;
   return (
     <div className="space-y-4" data-compare>
       {spec?.kind === "photos" ? (
@@ -328,14 +335,14 @@ export function Compare({
               onChange={setAgainst}
             />
           )}
-          {look && <ModeSwitch modes={look.modes} mode={mode} onChange={setMode} />}
+          {look && <ModeSwitch modes={look.modes} mode={shown} onChange={setMode} />}
           <div className="grid gap-3 sm:grid-cols-2">
             <Player
               blob={chosen ? earlierBlob : blobs.before}
-              mode={mode}
+              mode={shown}
               label={chosen ? `Before: your Season ${chosen.n} baseline` : "Before: your baseline"}
             />
-            <Player blob={blobs.after} mode={mode} label="After: today's practice" />
+            <Player blob={blobs.after} mode={shown} label="After: today's practice" />
           </div>
         </>
       )}
