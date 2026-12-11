@@ -355,6 +355,19 @@ check(
   (await page.locator("[data-photo-grid] img").count()) === 14,
 );
 await page.screenshot({ path: `${shots}/practice-photo-grid.png` });
+check(
+  "the photo coach says which model it needs and how big it is",
+  (await page.locator('[data-photo-coach="idle"]').innerText()).includes(
+    "downloads the Face model (3.8 MB)",
+  ),
+);
+await page.getByRole("button", { name: "Measure the photos" }).click();
+await page.locator('[data-photo-coach="done"]').waitFor({ timeout: 120_000 });
+check(
+  "it measures each card before and after, with an average",
+  (await page.locator('[data-photo-coach="done"] tbody tr').count()) === 8 &&
+    (await page.locator("[data-photo-average]").count()) === 1,
+);
 await guess(page, 6);
 await page.getByRole("button", { name: "Save the comparison" }).click();
 await page.getByRole("button", { name: /Write your One Thing/ }).click();
@@ -368,10 +381,8 @@ page = await open(4);
 await openLesson(page, 12);
 await page.getByRole("button", { name: "Start the lesson" }).click();
 check(
-  "the coach says which model it needs and how big it is",
-  (await page.locator('[data-coach="idle"]').innerText()).includes(
-    "downloads the Face model (3.8 MB)",
-  ),
+  "the Face model downloaded for lesson 10 isn't asked for again",
+  !(await page.locator('[data-coach="idle"]').innerText()).includes("downloads"),
 );
 await page.getByRole("button", { name: "Measure with the coach" }).click();
 await page.locator('[data-coach="done"]').waitFor({ timeout: 120_000 });
@@ -389,8 +400,18 @@ await page.screenshot({ path: `${shots}/practice-coach.png`, fullPage: true });
 await guess(page, 5);
 await page.getByRole("button", { name: "Done looking" }).click();
 await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+await page.locator("[data-framing-check]").waitFor({ timeout: 30_000 });
+check(
+  "with the Face model on the device, setup checks the framing (no face in the test camera)",
+  (await page.locator("[data-framing-check]").getAttribute("data-framing-check")) === "no_one" &&
+    (await page.locator("[data-framing-check]").innerText()).includes("Face the camera"),
+);
 await page.getByRole("button", { name: "Start recording" }).click();
 await page.waitForTimeout(500);
+check(
+  "and stops checking while recording",
+  (await page.locator("[data-framing-check]").count()) === 0,
+);
 await page.getByRole("button", { name: "Finish" }).click();
 await guess(page, 6);
 await page.getByRole("button", { name: "Save the comparison" }).click();

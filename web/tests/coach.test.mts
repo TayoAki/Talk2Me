@@ -4,7 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   POSE,
+  bodyFraming,
+  boxOf,
   eyeContact,
+  faceFraming,
   expressiveness,
   gestures,
   movement,
@@ -149,4 +152,46 @@ test("the voice measures read pitch range, falling endings and loudness spread",
   assert.ok(v.pitchRangeSt >= 4 && v.pitchRangeSt <= 6, String(v.pitchRangeSt));
   assert.deepEqual(v.endings, { falling: 1, rising: 1, level: 0 });
   assert.ok(v.loudnessRangeDb >= 8, String(v.loudnessRangeDb));
+});
+
+test("full-body framing asks for the feet, the head or the middle", () => {
+  const body = (over: Record<number, { x: number; y: number; v?: number }>) => {
+    const points = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, v: 0.9 }));
+    points[POSE.nose] = { x: 0.5, y: 0.12, v: 0.9 };
+    points[POSE.leftAnkle] = { x: 0.47, y: 0.9, v: 0.9 };
+    points[POSE.rightAnkle] = { x: 0.53, y: 0.9, v: 0.9 };
+    for (const [i, p] of Object.entries(over)) points[Number(i)] = { v: 0.9, ...p };
+    return points;
+  };
+  assert.equal(bodyFraming(null), "no_one");
+  assert.equal(bodyFraming(body({})), "ok");
+  const offFeet = {
+    [POSE.leftAnkle]: { x: 0.47, y: 1.1, v: 0.1 },
+    [POSE.rightAnkle]: { x: 0.53, y: 1.1, v: 0.1 },
+  };
+  assert.equal(bodyFraming(body(offFeet)), "feet");
+  assert.equal(bodyFraming(body({ [POSE.nose]: { x: 0.5, y: -0.05, v: 0.2 } })), "head");
+  assert.equal(
+    bodyFraming(body({ ...offFeet, [POSE.nose]: { x: 0.5, y: -0.05, v: 0.2 } })),
+    "step_back",
+  );
+  assert.equal(
+    bodyFraming(body({ [POSE.leftHip]: { x: 0.12, y: 0.5 }, [POSE.rightHip]: { x: 0.2, y: 0.5 } })),
+    "centre",
+  );
+});
+
+test("head-and-shoulders framing checks the face's size and place", () => {
+  const box = (left: number, top: number, size: number) =>
+    boxOf([
+      { x: left, y: top },
+      { x: left + size * 0.8, y: top + size },
+    ]);
+  assert.equal(faceFraming(null), "no_one");
+  assert.equal(faceFraming(box(0.4, 0.2, 0.25)), "ok");
+  assert.equal(faceFraming(box(0.45, 0.25, 0.08)), "closer");
+  assert.equal(faceFraming(box(0.3, 0.1, 0.7)), "farther");
+  assert.equal(faceFraming(box(0.4, 0.0, 0.25)), "farther");
+  assert.equal(faceFraming(box(0.05, 0.2, 0.25)), "centre");
+  assert.equal(faceFraming(box(0.4, 0.6, 0.25)), "centre");
 });

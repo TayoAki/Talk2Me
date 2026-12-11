@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { decodeAudio, frameLevels, speechIn, wordCount } from "./audio";
+import { PhotoCoach } from "./coach/PhotoCoach";
 import { useHost } from "./host";
 import { GEARS } from "./lessons";
 import { ModeSwitch, Player } from "./Player";
@@ -76,45 +77,55 @@ function PhotoGrid({ lesson, photos }: { lesson: Lesson; photos: Photo[] }) {
   const cards = lesson.stretch?.kind === "photos" ? lesson.stretch.cards : [];
   const of = (phase: Photo["phase"], card: number) =>
     photos.filter((p) => p.phase === phase && p.card === card).sort((a, b) => b.at - a.at)[0];
+  const pairs = cards.map((c, i) => ({
+    title: c.title,
+    before: of("cold", i)?.id,
+    after: of("warm", i)?.id,
+  }));
   return (
-    <div className="overflow-x-auto" data-photo-grid>
-      <table className="text-xs">
-        <thead>
-          <tr>
-            <th />
-            {cards.map((c) => (
-              <th key={c.title} className="px-1 pb-1 font-normal text-ink-3">
-                {c.title}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {(["cold", "warm"] as const).map((phase) => (
-            <tr key={phase}>
-              <th className="pr-2 text-right font-normal text-ink-3">
-                {phase === "cold" ? "Before" : "After"}
-              </th>
-              {cards.map((c, i) => {
-                const p = of(phase, i);
-                return (
-                  <td key={c.title} className="p-1">
-                    {p && urls[p.id!] ? (
-                      <img
-                        src={urls[p.id!]}
-                        alt={`${c.title}, ${phase === "cold" ? "before" : "after"}`}
-                        className="h-20 w-16 rounded object-cover"
-                      />
-                    ) : (
-                      <div className="h-20 w-16 rounded bg-wash" />
-                    )}
-                  </td>
-                );
-              })}
+    <div className="space-y-3">
+      <div className="overflow-x-auto" data-photo-grid>
+        <table className="text-xs">
+          <thead>
+            <tr>
+              <th />
+              {cards.map((c) => (
+                <th key={c.title} className="px-1 pb-1 font-normal text-ink-3">
+                  {c.title}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(["cold", "warm"] as const).map((phase) => (
+              <tr key={phase}>
+                <th className="pr-2 text-right font-normal text-ink-3">
+                  {phase === "cold" ? "Before" : "After"}
+                </th>
+                {cards.map((c, i) => {
+                  const p = of(phase, i);
+                  return (
+                    <td key={c.title} className="p-1">
+                      {p && urls[p.id!] ? (
+                        <img
+                          src={urls[p.id!]}
+                          alt={`${c.title}, ${phase === "cold" ? "before" : "after"}`}
+                          className="h-20 w-16 rounded object-cover"
+                        />
+                      ) : (
+                        <div className="h-20 w-16 rounded bg-wash" />
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {pairs.some((p) => p.before !== undefined || p.after !== undefined) && (
+        <PhotoCoach pairs={pairs} />
+      )}
     </div>
   );
 }

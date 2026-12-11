@@ -231,3 +231,65 @@ export function expressiveness(blendshapes: { name: string; score: number }[]): 
     .filter((b) => !/^eye(Blink|Look)|_neutral/.test(b.name))
     .reduce((m, b) => Math.max(m, b.score), 0);
 }
+
+/** What a live framing check tells the person while they set up. */
+export type FramingHint =
+  | "ok"
+  | "no_one"
+  | "step_back"
+  | "feet"
+  | "head"
+  | "centre"
+  | "closer"
+  | "farther";
+
+/** Full-body framing from one frame of the body model: feet and head in
+ * view, and the hips near the middle. */
+export function bodyFraming(points: Point[] | null): FramingHint {
+  if (!points) return "no_one";
+  const ankles = [points[POSE.leftAnkle], points[POSE.rightAnkle]];
+  const feetIn = ankles.some((p) => visible(p) && p.y <= 0.97);
+  const nose = points[POSE.nose];
+  const headIn = visible(nose) && nose.y >= 0.03;
+  if (!feetIn && !headIn) return "step_back";
+  if (!feetIn) return "feet";
+  if (!headIn) return "head";
+  const l = points[POSE.leftHip];
+  const r = points[POSE.rightHip];
+  if (visible(l) && visible(r)) {
+    const x = (l.x + r.x) / 2;
+    if (x < 0.3 || x > 0.7) return "centre";
+  }
+  return "ok";
+}
+
+/** The box around the face model's landmarks. */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export const boxOf = (points: Point[]): Box =>
+  points.reduce(
+    (b, p) => ({
+      left: Math.min(b.left, p.x),
+      top: Math.min(b.top, p.y),
+      right: Math.max(b.right, p.x),
+      bottom: Math.max(b.bottom, p.y),
+    }),
+    { left: 1, top: 1, right: 0, bottom: 0 },
+  );
+
+/** Head-and-shoulders framing from the face's box: the face whole, not too
+ * small or large, high enough for the shoulders to show, near the middle. */
+export function faceFraming(face: Box | null): FramingHint {
+  if (!face) return "no_one";
+  const height = face.bottom - face.top;
+  if (face.top < 0.02 || height > 0.55) return "farther";
+  if (height < 0.12) return "closer";
+  const x = (face.left + face.right) / 2;
+  if (x < 0.3 || x > 0.7 || face.bottom > 0.8) return "centre";
+  return "ok";
+}

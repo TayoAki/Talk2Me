@@ -11,6 +11,7 @@ const limits = (lesson: Lesson) =>
   lesson.recordMs ?? { min: BASELINE_MIN_MS, max: BASELINE_MAX_MS };
 import { CameraProblem, SpaceWarning, cameraErrorOf } from "./CameraProblem";
 import { clockSpeed, closeCamera, openCamera, startTake, type Take } from "./camera";
+import { FramingCheck } from "./coach/FramingCheck";
 import { FramingGuide } from "./FramingGuide";
 import { useHost } from "./host";
 import { localDay, localMs } from "./rules";
@@ -199,6 +200,9 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
               />
             )}
             {lesson.framing && <FramingGuide framing={lesson.framing} />}
+            {lesson.framing && stream && (
+              <FramingCheck framing={lesson.framing} video={video} paused={recording} />
+            )}
             {recording && (
               <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3 text-sm text-white">
                 <span

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { Camera, ChevronRight, Circle, EyeOff, Square } from "lucide-react";
 import { CameraProblem, SpaceWarning, cameraErrorOf } from "./CameraProblem";
 import { closeCamera, openCamera, startTake, type Take } from "./camera";
+import { FramingCheck } from "./coach/FramingCheck";
 import { FramingGuide } from "./FramingGuide";
 import { useHost } from "./host";
 import { localMs } from "./rules";
@@ -61,6 +62,7 @@ function Preview({
   hidden,
   lesson,
   videoRef,
+  recording,
   children,
 }: {
   stream: MediaStream | null;
@@ -68,6 +70,8 @@ function Preview({
   hidden: boolean;
   lesson: Lesson;
   videoRef: RefObject<HTMLVideoElement>;
+  /** While recording, the framing check stops. */
+  recording?: boolean;
   children?: ReactNode;
 }) {
   useEffect(() => {
@@ -93,6 +97,9 @@ function Preview({
         </div>
       )}
       {lesson.framing && !hidden && <FramingGuide framing={lesson.framing} />}
+      {lesson.framing && stream && (
+        <FramingCheck framing={lesson.framing} video={videoRef} paused={recording || hidden} />
+      )}
       {children}
     </div>
   );
@@ -226,6 +233,7 @@ function CardStretch({
         hidden={recording && !!spec.selfViewOff}
         lesson={lesson}
         videoRef={video}
+        recording={recording}
       >
         {recording && (
           <span
