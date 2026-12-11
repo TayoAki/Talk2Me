@@ -7,6 +7,13 @@ import { Camera, ChevronRight, Circle, EyeOff, Square } from "lucide-react";
 import { CameraProblem, SpaceWarning, cameraErrorOf } from "./CameraProblem";
 import { AmbientCheck } from "./AmbientCheck";
 import { closeCamera, isAudioOnly, openCamera, startTake, type Take } from "./camera";
+import {
+  OverlayControls,
+  OverlayPanel,
+  OverlayTop,
+  overlayButton,
+  overlayNote,
+} from "./RecorderOverlay";
 import { VoiceOnly } from "./VoiceOnly";
 import { FramingCheck } from "./coach/FramingCheck";
 import { FramingGuide } from "./FramingGuide";
@@ -63,7 +70,7 @@ function useCamera(facing: "front" | "back", audioOnly = false) {
   return { stream, error, connect };
 }
 
-/** The teleprompter, with its text size kept between lessons. */
+/** The teleprompter, on the preview, with its text size kept between lessons. */
 function ScriptPanel({ text }: { text: string }) {
   const host = useHost();
   const [size, setSize] = useState<number | null>(null);
@@ -77,13 +84,13 @@ function ScriptPanel({ text }: { text: string }) {
     void host.store.settings().then((s) => host.store.saveSettings({ ...s, script_size: next }));
   };
   return (
-    <div className="rounded-lg border border-line p-4" data-script-size={size}>
+    <div data-script-size={size}>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <p className="text-xs text-ink-3">Read</p>
+        <p className="text-xs text-white/70">Read</p>
         <div className="flex gap-1" role="group" aria-label="Text size">
           <button
             type="button"
-            className={`${secondary} px-2 py-0.5 text-xs`}
+            className={overlayButton}
             onClick={() => change(-1)}
             disabled={size === 0}
             aria-label="Smaller text"
@@ -92,7 +99,7 @@ function ScriptPanel({ text }: { text: string }) {
           </button>
           <button
             type="button"
-            className={`${secondary} px-2 py-0.5 text-base`}
+            className={overlayButton}
             onClick={() => change(1)}
             disabled={size === SCRIPT_SIZES.length - 1}
             aria-label="Larger text"
@@ -129,7 +136,7 @@ function Preview({
   }, [stream, videoRef, hidden]);
   return (
     <div
-      className={`relative overflow-hidden rounded-lg bg-black ${isAudioOnly(stream) ? "h-56" : "aspect-[3/4] sm:aspect-video"}`}
+      className={`relative overflow-hidden rounded-lg bg-black ${isAudioOnly(stream) ? "h-96" : "aspect-[3/4] sm:aspect-video"}`}
     >
       {stream && (
         <video
@@ -145,11 +152,10 @@ function Preview({
       ) : (
         <>
           {hidden && (
-            <div
-              className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-white/70"
-              data-self-view-off
-            >
-              <EyeOff size={16} /> Self-view is off: look at the script
+            <div className="pointer-events-none absolute top-3 right-3 z-[1]" data-self-view-off>
+              <span className={`${overlayNote} flex items-center gap-1.5`}>
+                <EyeOff size={14} /> Self-view is off: look at the script
+              </span>
             </div>
           )}
           {lesson.framing && !hidden && <FramingGuide framing={lesson.framing} />}
@@ -275,6 +281,81 @@ function CardStretch({
   const current = recording ? spec.cards[card] : null;
   return (
     <div className="space-y-4" data-stretch>
+      <Preview
+        stream={stream}
+        mirror={mirror}
+        hidden={recording && !!spec.selfViewOff}
+        lesson={lesson}
+        videoRef={video}
+        recording={recording}
+      >
+        <OverlayTop>
+          {recording && (
+            <span
+              className="flex items-center gap-1.5 rounded bg-black/50 px-2 py-0.5 text-sm text-white"
+              data-recording
+            >
+              <Circle size={10} className="fill-red-500 text-red-500" /> {clock(elapsed)}
+            </span>
+          )}
+          {(current || spec.script) && (
+            <OverlayPanel data-card={current ? (card ?? undefined) : undefined}>
+              {current && (
+                <div className={spec.script ? "mb-2 border-b border-white/20 pb-2" : ""}>
+                  <p className="text-xs text-white/70">
+                    {card! + 1} of {spec.cards.length}
+                  </p>
+                  <p className="text-2xl font-semibold">{current.title}</p>
+                  {current.say && <p className="mt-1 text-sm text-white/80">{current.say}</p>}
+                </div>
+              )}
+              {spec.script && <ScriptPanel text={spec.script} />}
+            </OverlayPanel>
+          )}
+        </OverlayTop>
+        <OverlayControls>
+          {recording ? (
+            <button type="button" className={primary} onClick={next}>
+              {card! + 1 >= spec.cards.length ? (
+                <>
+                  <Square size={14} /> Finish
+                </>
+              ) : (
+                <>
+                  Next card <ChevronRight size={14} />
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={primary}
+              onClick={() => void start()}
+              disabled={saving || !!error}
+            >
+              <Circle size={14} /> {interrupted ? "Record again" : "Start recording"}
+            </button>
+          )}
+          {saving && <span className={overlayNote}>Saving…</span>}
+        </OverlayControls>
+        {error && <CameraProblem error={error} onRetry={() => void connect()} />}
+      </Preview>
+
+      {interrupted && (
+        <p className="rounded-lg bg-warning-wash p-3 text-sm" data-interrupted>
+          That take stopped early. It's kept in your library; record it again when you're ready.
+        </p>
+      )}
+
+      {!recording && (
+        <ol className="flex flex-wrap gap-1.5 text-xs text-ink-3">
+          {spec.cards.map((c, i) => (
+            <li key={`${c.title}-${i}`} className="rounded-full border border-line px-2 py-0.5">
+              {c.title}
+            </li>
+          ))}
+        </ol>
+      )}
       {!recording && <SpaceWarning />}
       {!recording && <SeatingSwitch lesson={lesson} />}
       {!recording && lesson.track === "voice" && <AmbientCheck stream={stream} />}
@@ -288,79 +369,6 @@ function CardStretch({
           </ol>
         </div>
       )}
-      <Preview
-        stream={stream}
-        mirror={mirror}
-        hidden={recording && !!spec.selfViewOff}
-        lesson={lesson}
-        videoRef={video}
-        recording={recording}
-      >
-        {recording && (
-          <span
-            className="absolute top-3 left-3 flex items-center gap-1.5 rounded bg-black/50 px-2 py-0.5 text-sm text-white"
-            data-recording
-          >
-            <Circle size={10} className="fill-red-500 text-red-500" /> {clock(elapsed)}
-          </span>
-        )}
-        {error && <CameraProblem error={error} onRetry={() => void connect()} />}
-      </Preview>
-
-      {current ? (
-        <div
-          className="rounded-lg border border-logo-primary/40 bg-logo-primary/5 p-4"
-          data-card={card}
-        >
-          <p className="text-xs text-ink-3">
-            {card! + 1} of {spec.cards.length}
-          </p>
-          <p className="text-2xl font-semibold">{current.title}</p>
-          {current.say && <p className="mt-1 text-sm text-ink-2">{current.say}</p>}
-        </div>
-      ) : (
-        <ol className="flex flex-wrap gap-1.5 text-xs text-ink-3">
-          {spec.cards.map((c, i) => (
-            <li key={`${c.title}-${i}`} className="rounded-full border border-line px-2 py-0.5">
-              {c.title}
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {spec.script && <ScriptPanel text={spec.script} />}
-
-      {interrupted && (
-        <p className="rounded-lg bg-warning-wash p-3 text-sm" data-interrupted>
-          That take stopped early. It's kept in your library; record it again when you're ready.
-        </p>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        {recording ? (
-          <button type="button" className={primary} onClick={next}>
-            {card! + 1 >= spec.cards.length ? (
-              <>
-                <Square size={14} /> Finish
-              </>
-            ) : (
-              <>
-                Next card <ChevronRight size={14} />
-              </>
-            )}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={primary}
-            onClick={() => void start()}
-            disabled={saving || !!error}
-          >
-            <Circle size={14} /> {interrupted ? "Record again" : "Start recording"}
-          </button>
-        )}
-        {saving && <span className="self-center text-sm text-ink-3">Saving…</span>}
-      </div>
     </div>
   );
 }

@@ -12,6 +12,7 @@ const limits = (lesson: Lesson) =>
 import { CameraProblem, SpaceWarning, cameraErrorOf } from "./CameraProblem";
 import { AmbientCheck } from "./AmbientCheck";
 import { clockSpeed, closeCamera, isAudioOnly, openCamera, startTake, type Take } from "./camera";
+import { OverlayControls, OverlayPanel, OverlayTop, overlayNote } from "./RecorderOverlay";
 import { VoiceOnly } from "./VoiceOnly";
 import { FramingCheck } from "./coach/FramingCheck";
 import { FramingGuide } from "./FramingGuide";
@@ -199,7 +200,7 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
       ) : (
         <>
           <div
-            className={`relative overflow-hidden rounded-lg bg-black ${isAudioOnly(stream) ? "h-56" : "aspect-[3/4] sm:aspect-video"}`}
+            className={`relative overflow-hidden rounded-lg bg-black ${isAudioOnly(stream) ? "h-96" : "aspect-[3/4] sm:aspect-video"}`}
           >
             {stream && (
               <video
@@ -220,17 +221,48 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
                 )}
               </>
             )}
-            {recording && (
-              <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3 text-sm text-white">
+            <OverlayTop>
+              {recording && (
                 <span
-                  className="flex items-center gap-1.5 rounded bg-black/50 px-2 py-0.5"
+                  className="flex items-center gap-1.5 rounded bg-black/50 px-2 py-0.5 text-sm text-white"
                   data-recording
                 >
                   <Circle size={10} className="fill-red-500 text-red-500" /> {clock(elapsed)} /{" "}
                   {clock(maxMs)}
                 </span>
-              </div>
-            )}
+              )}
+              {lesson.prompt && (
+                <OverlayPanel data-prompt>
+                  <p className="text-xs text-white/70">Talk about</p>
+                  <p className="mt-1">{lesson.prompt}</p>
+                </OverlayPanel>
+              )}
+            </OverlayTop>
+            <OverlayControls>
+              {recording ? (
+                <>
+                  <button
+                    type="button"
+                    className={primary}
+                    onClick={() => void stop()}
+                    disabled={!canStop}
+                  >
+                    <Square size={14} /> Stop
+                  </button>
+                  {!canStop && <span className={overlayNote}>Keep going: at least a minute</span>}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className={primary}
+                  onClick={() => void start()}
+                  disabled={phase.name === "saving" || !!cameraError}
+                >
+                  <Circle size={14} /> {phase.name === "short" ? "Record again" : "Start recording"}
+                </button>
+              )}
+              {phase.name === "saving" && <span className={overlayNote}>Saving…</span>}
+            </OverlayControls>
             {recording && (
               <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
                 <div
@@ -243,12 +275,6 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
           </div>
 
           {phase.name === "setup" && <SpaceWarning />}
-          {lesson.prompt && (
-            <div className="rounded-lg border border-line p-4">
-              <p className="text-xs text-ink-3">Talk about</p>
-              <p className="mt-1">{lesson.prompt}</p>
-            </div>
-          )}
 
           {phase.name === "setup" && voiceOnlyOk(lesson) && <AmbientCheck stream={stream} />}
           {phase.name === "setup" && <SeatingSwitch lesson={lesson} />}
@@ -266,34 +292,6 @@ export function Baseline({ lesson, onBack }: { lesson: Lesson; onBack: () => voi
               your baseline. You have one technical retake; the unfinished take is kept.
             </p>
           )}
-
-          <div className="flex flex-wrap items-center gap-3">
-            {recording ? (
-              <>
-                <button
-                  type="button"
-                  className={primary}
-                  onClick={() => void stop()}
-                  disabled={!canStop}
-                >
-                  <Square size={14} /> Stop
-                </button>
-                {!canStop && (
-                  <span className="text-sm text-ink-3">Keep going: at least a minute</span>
-                )}
-              </>
-            ) : (
-              <button
-                type="button"
-                className={primary}
-                onClick={() => void start()}
-                disabled={phase.name === "saving" || !!cameraError}
-              >
-                <Circle size={14} /> {phase.name === "short" ? "Record again" : "Start recording"}
-              </button>
-            )}
-            {phase.name === "saving" && <span className="text-sm text-ink-3">Saving…</span>}
-          </div>
         </>
       )}
     </section>
