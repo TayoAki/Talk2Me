@@ -7,6 +7,7 @@ import { ArrowLeft, Check, RotateCcw } from "lucide-react";
 import { Compare } from "./Compare";
 import { sinceFor } from "./seasons";
 import { SeatingSwitch } from "./seating";
+import { TrackMilestone, finishesTrack } from "./TrackReel";
 import { useHost } from "./host";
 import { LESSONS, lookForSound, pathOrder } from "./lessons";
 import { MissionView } from "./Mission";
@@ -377,6 +378,8 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
       {step === "mission" && <MissionView lesson={lesson} onFinish={() => void go("one_thing")} />}
 
       {step === "one_thing" && <OneThing lesson={lesson} onSaved={() => void finish()} />}
+
+      {step === "done" && finishesTrack(lesson) && <TrackMilestone track={lesson.track} />}
 
       {step === "done" && (
         <div className="space-y-3 rounded-lg border border-line p-4" data-lesson-done>

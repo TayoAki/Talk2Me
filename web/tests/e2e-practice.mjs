@@ -878,6 +878,13 @@ await page.screenshot({ path: `${shots}/practice-reframe-brief.png`, fullPage: t
 await page.locator("[data-skip]").click();
 await page.locator("[data-lesson-done]").waitFor();
 check("skipping it finishes the lesson and keeps nothing", (await count(page, "reframes")) === 0);
+await page.locator('[data-milestone="stories"]').waitFor();
+check(
+  "finishing the Stories track shows its reel: the baseline, then the latest practice",
+  (await page.locator('[data-milestone="stories"] video').count()) === 1 &&
+    (await page.locator("[data-reel-clip]").innerText()).startsWith("Before"),
+);
+await page.screenshot({ path: `${shots}/practice-milestone.png`, fullPage: true });
 
 // Lesson 20: who you practised with is kept with the check-in.
 page = await openLater(8);
