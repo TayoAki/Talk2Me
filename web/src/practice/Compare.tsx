@@ -165,9 +165,17 @@ function Delta({ before, after }: { before?: Review; after: Review }) {
     <div className="space-y-2 rounded-lg border border-line p-4" data-delta>
       <p className="font-medium">What changed</p>
       <table className="w-full text-sm">
+        <thead className="text-xs text-ink-3" data-delta-head>
+          <tr>
+            <th className="py-1 font-normal" />
+            <th className="py-1 text-right font-normal">Before</th>
+            <th />
+            <th className="py-1 text-right font-normal">After</th>
+          </tr>
+        </thead>
         <tbody>
           {names.map((n) => (
-            <tr key={n} className="border-t border-line first:border-0">
+            <tr key={n} className="border-t border-line">
               <td className="py-1">{n}</td>
               <td className="py-1 text-right tabular-nums">{before?.counts[n] ?? "–"}</td>
               <td className="px-2 text-ink-3">→</td>
@@ -175,7 +183,7 @@ function Delta({ before, after }: { before?: Review; after: Review }) {
             </tr>
           ))}
           {measured.map((n) => (
-            <tr key={n} className="border-t border-line first:border-0" data-measured-row={n}>
+            <tr key={n} className="border-t border-line" data-measured-row={n}>
               <td className="py-1 text-ink-2">Coach: {n}</td>
               <td className="py-1 text-right tabular-nums">{before?.measures?.[n] ?? "–"}</td>
               <td className="px-2 text-ink-3">→</td>
@@ -184,7 +192,7 @@ function Delta({ before, after }: { before?: Review; after: Review }) {
               </td>
             </tr>
           ))}
-          <tr className="border-t border-line first:border-0">
+          <tr className="border-t border-line">
             <td className="py-1">Your rating</td>
             <td className="py-1 text-right tabular-nums" data-before-guess>
               {before?.guess ?? "–"}
@@ -395,7 +403,7 @@ export function Compare({
             />
           )}
           {look && <ModeSwitch modes={look.modes} mode={shown} onChange={setMode} />}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3" data-compare-players>
             <Player
               blob={chosen ? earlierBlob : blobs.before}
               mode={shown}
