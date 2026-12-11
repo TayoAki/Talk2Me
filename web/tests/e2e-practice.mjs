@@ -1067,6 +1067,19 @@ check(
   (await page.locator('[data-seating="seated"]').count()) === 1 &&
     (await page.getByText(/Sit on a firm chair/).count()) === 1,
 );
+// The choice is saved before the app goes away.
+await page.waitForFunction(
+  () =>
+    new Promise((resolve) => {
+      const open = indexedDB.open("marshmemos-practice");
+      open.onsuccess = () => {
+        const get = open.result.transaction("settings").objectStore("settings").get("settings");
+        get.onsuccess = () => resolve(get.result?.seated === true);
+        get.onerror = () => resolve(false);
+      };
+      open.onerror = () => resolve(false);
+    }),
+);
 await page.reload();
 await page.getByRole("tab", { name: "Practice" }).click();
 await page.locator('[data-lesson="7"]').click();
