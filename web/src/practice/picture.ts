@@ -1,7 +1,7 @@
 // What the Today, Progress and reminder screens read: the lesson states,
 // the streak and the days practised, worked out once from the store.
 import type { PracticeHost } from "./host";
-import { LESSONS } from "./lessons";
+import { LESSONS, pathOrder } from "./lessons";
 import { localDay, localMs } from "./rules";
 import { seasonSince } from "./seasons";
 import type {
@@ -60,10 +60,22 @@ export async function readPicture(host: PracticeHost): Promise<Picture> {
     host.store.notes(),
   ]);
   const activeDays = [...new Set(events.map((e) => e.day))].sort((a, b) => a - b);
-  const [states, streak] = await Promise.all([
-    host.rules.lessonStates(LESSONS.length, progress, localDay(host.now())),
+  // The rules open lessons in number order; the path's own order (Body
+  // first, if chosen) maps lessons to those numbers and back.
+  const order = pathOrder(!!settings.body_first);
+  const at = (lesson: number) => order.indexOf(lesson) + 1;
+  const [inOrder, streak] = await Promise.all([
+    host.rules.lessonStates(
+      LESSONS.length,
+      progress.map((p) => ({ ...p, lesson: at(p.lesson) })),
+      localDay(host.now()),
+    ),
     host.rules.streak(activeDays, today),
   ]);
+  const states: LessonState[] = LESSONS.map((l) => {
+    const s = inOrder[at(l.number) - 1];
+    return s.state === "locked" ? { state: "locked", after: order[s.after - 1] } : s;
+  });
   const missions: ActiveMission[] = [];
   for (const lesson of LESSONS) {
     if (!lesson.mission) continue;

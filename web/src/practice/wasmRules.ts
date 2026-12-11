@@ -18,7 +18,7 @@ export const wasmRules = async (): Promise<PracticeRules> => {
       ),
     pace: async (words, speech, table) =>
       JSON.parse(wasm.practicePace(words, JSON.stringify(speech), JSON.stringify(table))),
-    fillers: async (words, fillerWords) =>
+    fillers: async (words, fillerWords, nonWords) =>
       JSON.parse(
         wasm.practiceFillers(
           JSON.stringify(
@@ -28,7 +28,7 @@ export const wasmRules = async (): Promise<PracticeRules> => {
               end_ms: Math.max(0, Math.round(w.end_ms)),
             })),
           ),
-          "[]",
+          JSON.stringify(nonWords ?? []),
           JSON.stringify(fillerWords),
         ),
       ),

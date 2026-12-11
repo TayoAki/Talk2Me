@@ -82,13 +82,21 @@ pub async fn practice_transcribe(
 }
 
 /// Lesson 6's two passes over a transcript: the sounds that aren't words
-/// (um, uh), then the words used as filler from `filler_words`.
+/// (`non_words`, or English's um and uh when none are given), then the words
+/// used as filler from `filler_words`.
 #[tauri::command]
 #[specta::specta]
-pub fn practice_fillers(words: Vec<Word>, filler_words: Vec<String>) -> Vec<FillerHit> {
-    let non_words: Vec<String> = fillers::DEFAULT_NON_WORDS
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
+pub fn practice_fillers(
+    words: Vec<Word>,
+    filler_words: Vec<String>,
+    non_words: Option<Vec<String>>,
+) -> Vec<FillerHit> {
+    let non_words: Vec<String> = match non_words {
+        Some(list) if !list.is_empty() => list,
+        _ => fillers::DEFAULT_NON_WORDS
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+    };
     fillers::find_fillers(&words, &non_words, &filler_words)
 }

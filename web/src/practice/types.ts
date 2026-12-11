@@ -303,6 +303,12 @@ export interface PracticeSettings {
   seated?: boolean;
   /** Teleprompter text size, 0 (small) to 3 (largest). */
   script_size?: number;
+  /** The language you practise in ("en" when unset). */
+  language?: string;
+  /** The Body track opens before the Voice track. */
+  body_first?: boolean;
+  /** Lesson 3's gears on your own scale, for a language other than English. */
+  pace_scale?: { slow: number; fast: number };
 }
 
 /** A track starting again: Season 2 and on. The season before keeps its

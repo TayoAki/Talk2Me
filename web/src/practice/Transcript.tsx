@@ -6,22 +6,9 @@ import { useState } from "react";
 import { FileText } from "lucide-react";
 import { to16kMono } from "./audio";
 import { useHost } from "./host";
+import { languageOf } from "./languages";
 import type { FillerHit, TimedWord } from "./types";
 import { secondary } from "./ui";
-
-/** Words people use as filler, for the second pass. */
-export const FILLER_WORDS = [
-  "like",
-  "you know",
-  "so",
-  "basically",
-  "actually",
-  "literally",
-  "i mean",
-  "kind of",
-  "sort of",
-  "right",
-];
 
 export interface TranscriptCounts {
   nonWords: number;
@@ -54,7 +41,8 @@ export function TranscriptPanel({
       const words = await host.transcribe!(samples, (note, fraction) =>
         setState({ name: "working", note, fraction }),
       );
-      const hits = await host.rules.fillers(words, FILLER_WORDS);
+      const language = languageOf((await host.store.settings()).language);
+      const hits = await host.rules.fillers(words, language.fillers, language.nonWords);
       setState({ name: "done", words, hits });
       onCounts({
         nonWords: hits.filter((h) => h.kind === "non_word").length,

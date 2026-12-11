@@ -962,6 +962,65 @@ if (umsWav) {
   await umsRun.browser.close();
 }
 
+// Practising in French: lesson 3's gears wait until the slow and fast
+// reads set your own scale. And Body first opens lesson 7 before lesson 1.
+const elsewhere = await start();
+page = elsewhere.page;
+await onboard(page);
+await tab(page, "settings");
+await page.locator("[data-practice-language]").selectOption("fr");
+await page.getByRole("radio", { name: "Body first" }).click();
+await tab(page, "today");
+check(
+  "Body first opens lesson 7 before lesson 1",
+  (await shows(page, 7, "opens_now")) && (await shows(page, 1, "locked")),
+);
+await tab(page, "settings");
+await page.getByRole("radio", { name: "Voice first" }).click();
+await tab(page, "today");
+await page.getByRole("button", { name: "Start", exact: true }).click();
+await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+await page.getByRole("button", { name: "Start recording" }).click();
+await page.locator("[data-sealed]").waitFor({ timeout: 20_000 });
+await markDone(page, [2]);
+const readThree = async (p) => {
+  await p.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+  await p.getByRole("button", { name: "Start recording" }).click();
+  for (const ms of [1_200, 2_400]) {
+    await p.waitForTimeout(ms);
+    await p.getByRole("button", { name: /Next card/ }).click();
+  }
+  await p.waitForTimeout(1_000);
+  await p.getByRole("button", { name: "Finish" }).click();
+  await p.locator("[data-pace-note]").waitFor({ timeout: 20_000 });
+};
+page = (await start({ dayOffset: 1, context: elsewhere })).page;
+await openLesson(page, 3);
+await page.getByRole("button", { name: "Start the lesson" }).click();
+await guess(page, 5);
+await page.getByRole("button", { name: "Done looking" }).click();
+await readThree(page);
+check(
+  "in French, lesson 3 hides the English gears and sets your own scale",
+  (await page.locator("[data-pace-note]").innerText()).includes("hidden for Français") &&
+    (await page.locator("[data-gear]").count()) === 0,
+);
+await page.screenshot({ path: `${shots}/practice-pace-own-scale.png` });
+await guess(page, 6);
+await page.getByRole("button", { name: "Save the comparison" }).click();
+await page.getByRole("button", { name: /Write your One Thing/ }).click();
+await page.getByLabel("What to work on").fill("ralentir");
+await page.getByRole("button", { name: "Save and finish the lesson" }).click();
+await page.locator("[data-lesson-done]").waitFor();
+await page.getByRole("button", { name: "Practise again" }).click();
+await readThree(page);
+check(
+  "the next reads show gears on your own scale",
+  (await page.locator("[data-pace-note]").innerText()).includes("your own scale") &&
+    (await page.locator("[data-gear]").count()) === 3,
+);
+await elsewhere.browser.close();
+
 // The camera refused but the microphone allowed: voice lessons record
 // sound alone and skip the sound-off pass; body lessons wait for the camera.
 const voiceOnly = await start();

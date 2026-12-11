@@ -1,7 +1,7 @@
 // Today: what to do next (a lesson, a mission check-in), the streak and the
 // week, a welcome back after a long gap, then every lesson in book order.
 import { Check, ChevronDown, Clock, Flag, Flame, Lock, Play, Sparkles } from "lucide-react";
-import { LESSONS, TRACKS, lessonOf } from "./lessons";
+import { LESSONS, TRACKS, lessonOf, pathOrder } from "./lessons";
 import { NewSeason } from "./NewSeason";
 import { SEASON_BASELINE, currentSeason } from "./seasons";
 import {
@@ -153,9 +153,14 @@ export function Today({
 }) {
   const host = useHost();
   const { streak, states, today, settings } = picture;
-  const nextIndex = states.findIndex((s) => s.state === "open" || s.state === "opens_now");
+  // The next lesson in the path's order (Body first, if chosen).
+  const order = pathOrder(!!settings.body_first);
+  const stateOf = (n: number) => states[n - 1];
+  const nextNumber = order.find((n) => ["open", "opens_now"].includes(stateOf(n)?.state));
+  const nextIndex = nextNumber === undefined ? -1 : nextNumber - 1;
   const next = nextIndex >= 0 ? LESSONS[nextIndex] : null;
-  const waiting = states.findIndex((s) => s.state === "opens_tomorrow");
+  const waitingNumber = order.find((n) => stateOf(n)?.state === "opens_tomorrow");
+  const waiting = waitingNumber === undefined ? -1 : waitingNumber - 1;
   const away = daysAway(picture.activeDays, today);
   const welcomeBack = !streak.today_done && away !== null && away >= WELCOME_BACK_DAYS;
   const atRisk =
@@ -282,7 +287,10 @@ export function Today({
         <span className="font-normal text-ink-3">· a moment worth keeping</span>
       </button>
 
-      {TRACKS.map(({ track, title }) => {
+      {(settings.body_first
+        ? [...TRACKS].sort((a, b) => (b.track === "body" ? 1 : 0) - (a.track === "body" ? 1 : 0))
+        : TRACKS
+      ).map(({ track, title }) => {
         const rows = LESSONS.map((l, i) => ({ l, s: states[i] })).filter(
           ({ l }) => l.track === track,
         );

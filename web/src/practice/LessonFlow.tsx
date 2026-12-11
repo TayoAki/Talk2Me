@@ -8,7 +8,7 @@ import { Compare } from "./Compare";
 import { sinceFor } from "./seasons";
 import { SeatingSwitch } from "./seating";
 import { useHost } from "./host";
-import { LESSONS, lookForSound } from "./lessons";
+import { LESSONS, lookForSound, pathOrder } from "./lessons";
 import { MissionView } from "./Mission";
 import { ReviewPanel } from "./Review";
 import { localDay, localMs } from "./rules";
@@ -136,6 +136,7 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
   const host = useHost();
   const steps = stepsOf(lesson);
   const [step, setStep] = useState<Step | null>(null);
+  const [bodyFirst, setBodyFirst] = useState(false);
   const [baseline, setBaseline] = useState<Video | undefined>();
   const [baselineBlob, setBaselineBlob] = useState<Blob | undefined>();
   const [notes, setNotes] = useState<FocusNote[]>([]);
@@ -158,6 +159,7 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
     void (async () => {
       const p = (await host.store.progress()).find((x) => x.lesson === lesson.number);
       setProgress(p);
+      setBodyFirst(!!(await host.store.settings()).body_first);
       // Only this season's records count (see seasons.ts).
       const since = await sinceFor(host, lesson.track);
       const baselineLesson = BASELINE_OF[lesson.track];
@@ -241,7 +243,9 @@ export function LessonFlow({ lesson, onBack }: { lesson: Lesson; onBack: () => v
   };
 
   if (step === null) return null;
-  const next = LESSONS.find((l) => l.number === lesson.number + 1);
+  const order = pathOrder(bodyFirst);
+  const nextNumber = order[order.indexOf(lesson.number) + 1];
+  const next = LESSONS.find((l) => l.number === nextNumber);
   return (
     <section className="space-y-4" data-practice-lesson={lesson.number} data-step={step}>
       <button type="button" className={ghost} onClick={onBack}>

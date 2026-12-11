@@ -8,6 +8,7 @@ import { decodeAudio, frameLevels, speechIn, wordCount } from "./audio";
 import { PhotoCoach } from "./coach/PhotoCoach";
 import { currentSeason, seasonSince, seasonSpan } from "./seasons";
 import { useHost } from "./host";
+import { languageOf, ownGear, type PaceScale } from "./languages";
 import { GEARS, lookForSound } from "./lessons";
 import { ModeSwitch, Player } from "./Player";
 import { ReviewPanel } from "./Review";
@@ -19,7 +20,23 @@ interface Read {
   pace: Pace;
 }
 
-function PaceTable({ reads, guess }: { reads: Read[]; guess: number | null }) {
+function PaceTable({
+  reads,
+  guess,
+  own,
+  note,
+}: {
+  reads: Read[];
+  guess: number | null;
+  /** Gears on your own scale, or none shown (null) until there is one. */
+  own: PaceScale | null | undefined;
+  note: string | null;
+}) {
+  // English speech sets the usual gears; another language uses your own
+  // scale once lesson 3's reads have set it.
+  const gearOf = (r: Read) =>
+    own === undefined ? r.pace.gear : own === null ? null : ownGear(r.pace.words_per_minute, own);
+  const showGear = own !== null;
   return (
     <div className="space-y-2" data-pace>
       <table className="w-full text-sm">
@@ -28,7 +45,7 @@ function PaceTable({ reads, guess }: { reads: Read[]; guess: number | null }) {
             <th className="py-1 font-normal">Read</th>
             <th className="py-1 text-right font-normal">Time</th>
             <th className="py-1 text-right font-normal">Words/min</th>
-            <th className="py-1 text-right font-normal">Gear</th>
+            {showGear && <th className="py-1 text-right font-normal">Gear</th>}
           </tr>
         </thead>
         <tbody>
@@ -41,19 +58,26 @@ function PaceTable({ reads, guess }: { reads: Read[]; guess: number | null }) {
               <td className="py-1.5 text-right tabular-nums">
                 {Math.round(r.pace.words_per_minute)}
               </td>
-              <td
-                className="py-1.5 text-right font-semibold tabular-nums"
-                data-gear={r.pace.gear ?? ""}
-              >
-                {r.pace.gear ?? "–"}
-              </td>
+              {showGear && (
+                <td
+                  className="py-1.5 text-right font-semibold tabular-nums"
+                  data-gear={gearOf(r) ?? ""}
+                >
+                  {gearOf(r) ?? "–"}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
-      {guess !== null && reads[0]?.pace.gear != null && (
+      {guess !== null && reads[0] && gearOf(reads[0]) != null && (
         <p className="text-sm text-ink-2">
-          You guessed gear {guess}; your natural read came out at gear {reads[0].pace.gear}.
+          You guessed gear {guess}; your natural read came out at gear {gearOf(reads[0])}.
+        </p>
+      )}
+      {note && (
+        <p className="text-sm text-ink-3" data-pace-note>
+          {note}
         </p>
       )}
     </div>
@@ -176,6 +200,36 @@ function Delta({ before, after }: { before?: Review; after: Review }) {
   );
 }
 
+/** Which gears lesson 3 shows: English's, your own scale, or none until your
+ * slow and fast reads set one (and then it's saved). */
+async function scaleFor(
+  host: ReturnType<typeof useHost>,
+  reads: Read[],
+): Promise<{ own: PaceScale | null | undefined; note: string | null }> {
+  const settings = await host.store.settings();
+  const language = languageOf(settings.language);
+  if (language.code === "en") return { own: undefined, note: null };
+  if (settings.pace_scale) {
+    return {
+      own: settings.pace_scale,
+      note: "These gears are on your own scale, set by your first slow and fast reads.",
+    };
+  }
+  const wpm = (title: string) => reads.find((r) => r.title === title)?.pace.words_per_minute;
+  const slow = wpm("Slow");
+  const fast = wpm("Fast");
+  const set = !!slow && !!fast && fast > slow;
+  if (set) await host.store.saveSettings({ ...settings, pace_scale: { slow, fast } });
+  return {
+    own: null,
+    note: `The gears are set from English speech, so they're hidden for ${language.name}. ${
+      set
+        ? "These reads now set your own scale: next time, your slow read is gear 1 and your fast read gear 10."
+        : "Read it slow and fast again to set your own scale."
+    }`,
+  };
+}
+
 interface Season {
   n: number;
   video: Video;
@@ -233,6 +287,10 @@ export function Compare({
   const [before, setBefore] = useState<Review | undefined>();
   const [after, setAfter] = useState<Review | undefined>();
   const [reads, setReads] = useState<Read[] | null>(null);
+  const [paceScale, setPaceScale] = useState<{
+    own: PaceScale | null | undefined;
+    note: string | null;
+  }>({ own: undefined, note: null });
   const [mode, setMode] = useState<PlayMode>(lesson.look?.modes[0] ?? "normal");
   /** The seasons whose baseline today's practice can be compared with. */
   const [seasons, setSeasons] = useState<Season[]>([]);
@@ -306,12 +364,13 @@ export function Compare({
           const pace = await host.rules.pace(words, speechIn(levels, from, to), GEARS);
           out.push({ title: c.title, pace });
         }
+        setPaceScale(await scaleFor(host, out));
         setReads(out);
       } catch {
         setReads([]);
       }
     })();
-  }, [blobs.after, host.rules, spec, stretch]);
+  }, [blobs.after, host, spec, stretch]);
 
   // With either recording sound only, the sound-off pass is dropped.
   const look =
@@ -346,7 +405,14 @@ export function Compare({
           </div>
         </>
       )}
-      {reads && reads.length > 0 && <PaceTable reads={reads} guess={beforeReview?.guess ?? null} />}
+      {reads && reads.length > 0 && (
+        <PaceTable
+          reads={reads}
+          guess={beforeReview?.guess ?? null}
+          own={paceScale.own}
+          note={paceScale.note}
+        />
+      )}
       {after ? (
         <>
           <Delta before={beforeReview} after={after} />

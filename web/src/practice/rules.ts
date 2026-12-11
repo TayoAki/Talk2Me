@@ -37,7 +37,8 @@ export interface PracticeRules {
   /** Pace of a read of `words` words, given where speech was found. */
   pace(words: number, speech: [number, number][], table: Gear[]): Promise<Pace>;
   /** Lesson 6's two passes: non-words (um, uh), then `fillerWords`. */
-  fillers(words: TimedWord[], fillerWords: string[]): Promise<FillerHit[]>;
+  /** Non-words default to English's (um, uh) when not given. */
+  fillers(words: TimedWord[], fillerWords: string[], nonWords?: string[]): Promise<FillerHit[]>;
 }
 
 const DAY_MS = 86_400_000;

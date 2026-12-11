@@ -791,3 +791,13 @@ export function lookForSound(look: LookSpec, audioOnly: boolean | undefined): Lo
   const modes = look.modes.filter((m) => m !== "muted");
   return { ...look, modes: modes.length ? modes : ["normal"] };
 }
+
+/** The order lessons open in: the book's, or with the Body track first, for
+ * anyone who'd rather start with what can be seen than what's heard. */
+export function pathOrder(bodyFirst: boolean): number[] {
+  const all = LESSONS.map((l) => l.number);
+  if (!bodyFirst) return all;
+  const of = (track: Track) => LESSONS.filter((l) => l.track === track).map((l) => l.number);
+  const first = [...of("body"), ...of("voice")];
+  return [...first, ...all.filter((n) => !first.includes(n))];
+}

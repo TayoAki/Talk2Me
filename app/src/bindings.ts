@@ -1348,8 +1348,8 @@ async practiceTranscribe(pcm16: string) : Promise<Result<SpokenWord[], string>> 
  * Lesson 6's two passes over a transcript: the sounds that aren't words
  * (um, uh), then the words used as filler from `filler_words`.
  */
-async practiceFillers(words: PracticeWord[], fillerWords: string[]) : Promise<FillerHit[]> {
-    return await TAURI_INVOKE("practice_fillers", { words, fillerWords });
+async practiceFillers(words: PracticeWord[], fillerWords: string[], nonWords: string[] | null) : Promise<FillerHit[]> {
+    return await TAURI_INVOKE("practice_fillers", { words, fillerWords, nonWords });
 },
 /**
  * Moves an inbox file where `filing` says. Returns where it went, from the

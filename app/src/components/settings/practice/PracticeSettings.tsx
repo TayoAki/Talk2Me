@@ -31,7 +31,7 @@ const desktopHost = async (
         today,
       ),
     pace: (words, speech, table) => commands.practicePace(words, speech, table),
-    fillers: (words, fillerWords) =>
+    fillers: (words, fillerWords, nonWords) =>
       commands.practiceFillers(
         words.map((w) => ({
           text: w.text,
@@ -39,6 +39,7 @@ const desktopHost = async (
           end_ms: Math.max(0, Math.round(w.end_ms)),
         })),
         fillerWords,
+        nonWords ?? null,
       ),
   },
   store: indexedDbStore(),

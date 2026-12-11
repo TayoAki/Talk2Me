@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell, HardDrive, Trash2, Upload } from "lucide-react";
 import { backupName, makeBackup, readBackup, type BackupSummary } from "./backup";
 import { useHost, type ReminderPermission } from "./host";
+import { PRACTICE_LANGUAGES, languageOf } from "./languages";
 import { megabytes } from "./Library";
 import { ModelManager } from "./coach/ModelManager";
 import { DEFAULT_REMINDER, GOALS, WEEKLY_GOALS } from "./options";
@@ -209,6 +210,49 @@ export function SettingsView({
             instead.
           </p>
         </fieldset>
+        <fieldset className="space-y-1 text-sm">
+          <legend>Which track comes first</legend>
+          <div className="flex gap-1.5" role="radiogroup">
+            {[
+              { bodyFirst: false, label: "Voice first" },
+              { bodyFirst: true, label: "Body first" },
+            ].map((o) => (
+              <button
+                key={o.label}
+                type="button"
+                role="radio"
+                aria-checked={!!settings.body_first === o.bodyFirst}
+                onClick={() => void onChange({ ...settings, body_first: o.bodyFirst })}
+                className={`h-9 cursor-pointer rounded-md border px-3 ${!!settings.body_first === o.bodyFirst ? "border-logo-primary bg-logo-primary text-white" : "border-line-strong hover:bg-wash"}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-ink-3">
+            Body first suits anyone who'd rather start with what can be seen than what's heard, such
+            as people who are deaf or hard of hearing.
+          </p>
+        </fieldset>
+        <label className="block space-y-1 text-sm">
+          <span>The language you practise in</span>
+          <select
+            className="block rounded-md border border-line-strong bg-background px-2 py-1.5"
+            value={languageOf(settings.language).code}
+            onChange={(e) => void onChange({ ...settings, language: e.target.value })}
+            data-practice-language
+          >
+            {PRACTICE_LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <span className="block text-xs text-ink-3">
+            Sets which ums and filler words the transcript marks. Outside English, lesson 3's pace
+            gears wait until your own reads set your scale.
+          </span>
+        </label>
         <fieldset className="space-y-1 text-sm">
           <legend>Teleprompter text</legend>
           <div className="flex gap-1.5" role="radiogroup">
