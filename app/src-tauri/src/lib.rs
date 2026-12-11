@@ -935,6 +935,8 @@ pub fn run(cli_args: CliArgs) {
             commands::practice::practice_mission_status,
             commands::practice::practice_pace,
             practice_reminder::practice_plan_reminder,
+            commands::practice::practice_transcribe,
+            commands::practice::practice_fillers,
             commands::notes::file_inbox_file,
             commands::notes::leave_inbox_file,
             commands::notes::update_note,

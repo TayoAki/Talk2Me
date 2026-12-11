@@ -1332,6 +1332,26 @@ async practicePlanReminder(plan: ReminderPlan) : Promise<void> {
     await TAURI_INVOKE("practice_plan_reminder", { plan });
 },
 /**
+ * A Practice clip's words with their times, ums and all, for lesson 6's
+ * filler count. `pcm16` is the clip's sound as 16 kHz mono 16-bit samples,
+ * base64-encoded. Loads the speech model first if it isn't loaded.
+ */
+async practiceTranscribe(pcm16: string) : Promise<Result<SpokenWord[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("practice_transcribe", { pcm16 }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Lesson 6's two passes over a transcript: the sounds that aren't words
+ * (um, uh), then the words used as filler from `filler_words`.
+ */
+async practiceFillers(words: PracticeWord[], fillerWords: string[]) : Promise<FillerHit[]> {
+    return await TAURI_INVOKE("practice_fillers", { words, fillerWords });
+},
+/**
  * Moves an inbox file where `filing` says. Returns where it went, from the
  * top of the sync folder.
  */
@@ -2069,6 +2089,28 @@ folders: string[];
  * `2026-12-01 Maple Court HOA board meeting minutes`.
  */
 name: string }
+export type FillerHit = { kind: FillerKind; 
+/**
+ * Index of the first word matched.
+ */
+word: number; 
+/**
+ * How many words it spans ("you know" is 2).
+ */
+words: number; 
+/**
+ * The list entry it matched.
+ */
+matched: string; start_ms: number; end_ms: number }
+export type FillerKind = 
+/**
+ * Pass 1: sounds that aren't words.
+ */
+"non_word" | 
+/**
+ * Pass 2: real words used as filler.
+ */
+"filler"
 export type Note = { id: number; kind: NoteKind; 
 /**
  * How the note is written up: notes, or board minutes.
@@ -2261,6 +2303,7 @@ export type PostProcessProvider = { id: string; label: string; base_url: string;
 /**
  * Where the user is with one lesson.
  */
+export type PracticeWord = { text: string; start_ms: number; end_ms: number }
 export type Progress = { 
 /**
  * The lesson's number in book order, from 1.
@@ -2393,6 +2436,10 @@ export type Speaker =
 /**
  * Phase of the streaming overlay card, emitted to drive its UI state.
  */
+/**
+ * One word of a Practice transcript, with its time in the clip.
+ */
+export type SpokenWord = { text: string; start_ms: number; end_ms: number }
 export type Streak = { 
 /**
  * Days in the current streak (active days; frozen days hold it).

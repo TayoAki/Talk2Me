@@ -211,6 +211,7 @@ const CORE: Lesson[] = [
       {
         counters: ["Silences of a second or more", "Non-words (um, uh)", "Filler words (like, so)"],
         measureSilences: "Silences of a second or more",
+        fillers: true,
       },
     ),
     stretch: {

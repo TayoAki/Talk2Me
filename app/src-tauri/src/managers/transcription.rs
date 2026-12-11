@@ -33,7 +33,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_specta::Event;
-use transcribe_cpp::{Backend, RunOptions, Task, Transcript};
+use transcribe_cpp::{Backend, RunExtension, RunOptions, Task, Transcript, WhisperRunOptions};
 
 mod chunked;
 mod job;
@@ -1069,6 +1069,34 @@ impl TranscriptionManager {
         })
     }
 
+    /// Practice: a clip's words with their times, as the model heard them.
+    /// None of dictation's clean-up runs (no filler removal, no stutter
+    /// collapsing, no custom words), and on Whisper models a prompt written
+    /// with hesitations keeps the model writing the ums and uhs it hears.
+    pub fn transcribe_words(&self, audio: Vec<f32>) -> Result<Vec<SpokenWord>> {
+        if audio.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mark = self.engine.cancel_mark();
+        self.touch_activity();
+        let batch = self.batch_context(&audio)?;
+        let run_options = RunOptions {
+            task: Task::Transcribe,
+            family: batch.info.supports_initial_prompt.then(|| {
+                RunExtension::Whisper(WhisperRunOptions {
+                    initial_prompt: Some(DISFLUENT_PROMPT.to_string()),
+                    ..Default::default()
+                })
+            }),
+            ..Default::default()
+        };
+        let transcript = self
+            .run_batch(mark, audio, &run_options, &batch.active_model)
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        self.maybe_unload_immediately("practice transcript");
+        Ok(spoken_words(&transcript))
+    }
+
     /// Decode a whole clip with the loaded model, loading it first if a load
     /// is under way.
     fn decode_batch(&self, audio: Vec<f32>) -> Result<RunOutcome> {
@@ -1249,6 +1277,65 @@ struct BatchContext {
     settings: AppSettings,
     active_model: String,
     setup: RunSetup,
+}
+
+/// Shows Whisper hesitations written out, so it keeps writing the ones it
+/// hears instead of tidying them away.
+const DISFLUENT_PROMPT: &str = "Umm, so, uh, I was like, you know, hmm... Okay, um, let me think.";
+
+/// One word of a Practice transcript, with its time in the clip.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+pub struct SpokenWord {
+    pub text: String,
+    pub start_ms: i64,
+    pub end_ms: i64,
+}
+
+/// The transcript's words: the model's own word times where it gave them,
+/// else each segment's time shared out across its words.
+fn spoken_words(transcript: &Transcript) -> Vec<SpokenWord> {
+    let timed: Vec<SpokenWord> = transcript
+        .words
+        .iter()
+        .filter(|w| !w.text.trim().is_empty())
+        .map(|w| SpokenWord {
+            text: w.text.trim().to_string(),
+            start_ms: w.t0_ms,
+            end_ms: w.t1_ms.max(w.t0_ms),
+        })
+        .collect();
+    if !timed.is_empty() {
+        return timed;
+    }
+    let mut out = Vec::new();
+    for segment in &transcript.segments {
+        let words: Vec<&str> = segment.text.split_whitespace().collect();
+        if words.is_empty() {
+            continue;
+        }
+        let span = (segment.t1_ms - segment.t0_ms).max(0);
+        let each = span / words.len() as i64;
+        for (i, word) in words.iter().enumerate() {
+            let start = segment.t0_ms + each * i as i64;
+            out.push(SpokenWord {
+                text: (*word).to_string(),
+                start_ms: start,
+                end_ms: start + each,
+            });
+        }
+    }
+    if out.is_empty() && !transcript.text.trim().is_empty() {
+        out = transcript
+            .text
+            .split_whitespace()
+            .map(|w| SpokenWord {
+                text: w.to_string(),
+                start_ms: 0,
+                end_ms: 0,
+            })
+            .collect();
+    }
+    out
 }
 
 /// A finished transcription.

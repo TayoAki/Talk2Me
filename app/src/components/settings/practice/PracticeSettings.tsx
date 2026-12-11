@@ -31,6 +31,15 @@ const desktopHost = async (
         today,
       ),
     pace: (words, speech, table) => commands.practicePace(words, speech, table),
+    fillers: (words, fillerWords) =>
+      commands.practiceFillers(
+        words.map((w) => ({
+          text: w.text,
+          start_ms: Math.max(0, Math.round(w.start_ms)),
+          end_ms: Math.max(0, Math.round(w.end_ms)),
+        })),
+        fillerWords,
+      ),
   },
   store: indexedDbStore(),
   platform: type() === "macos" ? "mac" : "desktop",
@@ -55,6 +64,24 @@ const desktopHost = async (
     return { open: status.entitlement.kind !== "expired" };
   },
   openLicense,
+  // The app's own speech model, with dictation's clean-up off so ums stay.
+  transcribe: async (samples) => {
+    const pcm = new Int16Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+      pcm[i] = Math.max(
+        -32768,
+        Math.min(32767, Math.round(samples[i] * 32767)),
+      );
+    }
+    const bytes = new Uint8Array(pcm.buffer);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    const result = await commands.practiceTranscribe(btoa(binary));
+    if (result.status === "error") throw new Error(result.error);
+    return result.data;
+  },
   launchAtLogin: {
     get: async () => {
       const settings = await commands.getAppSettings();

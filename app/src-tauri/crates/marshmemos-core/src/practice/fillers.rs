@@ -9,6 +9,11 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_NON_WORDS: &[&str] = &["um", "uh", "er", "erm", "ah", "hmm", "mm"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "specta",
+    derive(specta::Type),
+    specta(rename = "PracticeWord")
+)]
 pub struct Word {
     pub text: String,
     pub start_ms: u64,
@@ -16,6 +21,7 @@ pub struct Word {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
 pub enum FillerKind {
     /// Pass 1: sounds that aren't words.
@@ -25,6 +31,7 @@ pub enum FillerKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct FillerHit {
     pub kind: FillerKind,
     /// Index of the first word matched.

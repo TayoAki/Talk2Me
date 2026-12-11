@@ -6,6 +6,7 @@ import { Directory, Filesystem } from "@capacitor/filesystem";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Share } from "@capacitor/share";
 import type { PracticeHost, Reminders } from "./host";
+import type { TimedWord } from "./types";
 import { localDay } from "./rules";
 import { wasmRules } from "./wasmRules";
 import { indexedDbStore } from "./store";
@@ -87,6 +88,33 @@ async function download(name: string, blob: Blob): Promise<"saved"> {
   return "saved";
 }
 
+/** Whisper in the page (the app's own notes model): chunk times, shared out
+ * across each chunk's words. */
+async function transcribeInPage(
+  samples: Float32Array,
+  onProgress?: (note: string, fraction: number) => void,
+): Promise<TimedWord[]> {
+  const { transcribe } = await import("../lib/transcribe");
+  const chunks = await transcribe(samples, {
+    onDownload: (loaded, total) =>
+      onProgress?.("Downloading the speech model", total ? loaded / total : 0),
+    onProgress: (fraction) => onProgress?.("Transcribing", fraction),
+  });
+  const words: TimedWord[] = [];
+  for (const chunk of chunks) {
+    const parts = chunk.text.split(/\s+/).filter(Boolean);
+    const each = (chunk.end_ms - chunk.start_ms) / Math.max(1, parts.length);
+    parts.forEach((text, i) =>
+      words.push({
+        text,
+        start_ms: chunk.start_ms + each * i,
+        end_ms: chunk.start_ms + each * (i + 1),
+      }),
+    );
+  }
+  return words;
+}
+
 export async function webHost(): Promise<PracticeHost> {
   const native = Capacitor.isNativePlatform();
   return {
@@ -96,5 +124,6 @@ export async function webHost(): Promise<PracticeHost> {
     now: () => Date.now() + dayOffset() * DAY_MS,
     reminders: native ? phoneReminders : undefined,
     saveFile: native ? shareFile : download,
+    transcribe: transcribeInPage,
   };
 }

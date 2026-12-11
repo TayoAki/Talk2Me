@@ -72,6 +72,24 @@ export async function measureSilences(blob: Blob): Promise<number> {
   return silences(speechIn(levels, 0, levels.length * FRAME_MS));
 }
 
+/** A recording's sound as 16 kHz mono, as the speech models want it. */
+export async function to16kMono(blob: Blob): Promise<Float32Array> {
+  const { samples, rate } = await decodeAudio(blob);
+  if (rate === 16_000) return samples;
+  const ratio = rate / 16_000;
+  const out = new Float32Array(Math.floor(samples.length / ratio));
+  for (let i = 0; i < out.length; i++) {
+    // Average the source samples this one covers, which also filters out
+    // what 16 kHz can't hold.
+    const from = Math.floor(i * ratio);
+    const to = Math.min(samples.length, Math.max(from + 1, Math.floor((i + 1) * ratio)));
+    let sum = 0;
+    for (let j = from; j < to; j++) sum += samples[j];
+    out[i] = sum / (to - from);
+  }
+  return out;
+}
+
 /** Words in a script, not counting pause marks. */
 export const wordCount = (script: string) =>
   script.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;

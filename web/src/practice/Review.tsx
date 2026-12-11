@@ -5,8 +5,13 @@ import { useEffect, useState } from "react";
 import { AudioLines, Minus, Plus } from "lucide-react";
 import { measureSilences } from "./audio";
 import { ModeSwitch, Player } from "./Player";
+import { TranscriptPanel } from "./Transcript";
 import type { LookSpec, PlayMode, Review as ReviewRecord } from "./types";
 import { primary, secondary } from "./ui";
+
+/** Lesson 6's counters the transcript fills in. */
+const NON_WORDS = "Non-words (um, uh)";
+const FILLERS = "Filler words (like, so)";
 
 export function ReviewPanel({
   look,
@@ -35,6 +40,7 @@ export function ReviewPanel({
     setCounts((c) => ({ ...c, [name]: Math.max(0, (c[name] ?? 0) + by) }));
   // Silences are measured from the sound; the count stays yours to correct.
   const [measured, setMeasured] = useState<number | null>(null);
+  const [seek, setSeek] = useState<number | undefined>();
   useEffect(() => {
     const counter = look.measureSilences;
     if (!counter || !blob) return;
@@ -56,8 +62,21 @@ export function ReviewPanel({
       {!hidePlayer && (
         <>
           <ModeSwitch modes={look.modes} mode={mode} onChange={setMode} />
-          <Player blob={blob} mode={mode} label={label} />
+          <Player blob={blob} mode={mode} label={label} seekTo={seek} />
         </>
+      )}
+      {look.fillers && (
+        <TranscriptPanel
+          blob={blob}
+          onSeek={hidePlayer ? undefined : setSeek}
+          onCounts={({ nonWords, fillers }) =>
+            setCounts((c) => ({
+              ...c,
+              [NON_WORDS]: c[NON_WORDS] || nonWords,
+              [FILLERS]: c[FILLERS] || fillers,
+            }))
+          }
+        />
       )}
       <ul className="list-disc space-y-1 pl-5 text-sm">
         {look.questions.map((q) => (

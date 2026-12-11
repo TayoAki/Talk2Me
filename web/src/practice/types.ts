@@ -289,6 +289,24 @@ export interface PracticeSettings {
   weekly_goal: number;
 }
 
+/** One word of a transcript, with its time in the recording. */
+export interface TimedWord {
+  text: string;
+  start_ms: number;
+  end_ms: number;
+}
+
+/** A non-word (um) or filler word (like) found in a transcript. */
+export interface FillerHit {
+  kind: "non_word" | "filler";
+  /** Index of the first word matched, and how many words it spans. */
+  word: number;
+  words: number;
+  matched: string;
+  start_ms: number;
+  end_ms: number;
+}
+
 export interface Pace {
   speaking_ms: number;
   words_per_minute: number;

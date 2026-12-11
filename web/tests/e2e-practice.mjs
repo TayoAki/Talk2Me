@@ -9,21 +9,28 @@ import { statSync } from "node:fs";
 import { base, launch } from "./helpers.mjs";
 
 const shots = process.argv[2] ?? ".";
+// Optional: speech full of ums, played by the fake microphone for lesson 6's
+// transcript (CI makes it with espeak-ng).
+const umsWav = process.argv[3];
 const checks = [];
 const check = (name, ok) => checks.push([name, ok]);
 
-const start = async ({ dayOffset = 0, context: existing } = {}) => {
+const start = async ({ dayOffset = 0, context: existing, microphone, query = "" } = {}) => {
   const { browser, context, page } = existing
     ? { ...existing, page: await existing.context.newPage() }
     : await launch({
-        args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        args: [
+          "--use-fake-ui-for-media-stream",
+          "--use-fake-device-for-media-stream",
+          ...(microphone ? [`--use-file-for-fake-audio-capture=${microphone}`] : []),
+        ],
       });
   await context.grantPermissions(["camera", "microphone"], { origin: base });
   await page.addInitScript((offset) => {
     localStorage.setItem("marshmemos.practice.testClock", "fast");
     localStorage.setItem("marshmemos.practice.testDayOffset", String(offset));
   }, dayOffset);
-  await page.goto(base);
+  await page.goto(`${base}${query}`);
   await page.getByRole("tab", { name: "Practice" }).click();
   await page.locator("[data-practice], [data-onboarding]").first().waitFor();
   return { browser, context, page };
@@ -756,6 +763,35 @@ check(
 );
 await page.screenshot({ path: `${shots}/practice-listening-trap.png`, fullPage: true });
 await later.browser.close();
+
+// Lesson 6's transcript: the fake microphone says "um" and "uh"; the
+// transcript marks them and starts the counter.
+if (umsWav) {
+  const umsRun = await start({ microphone: umsWav, query: "?models=/models/" });
+  page = umsRun.page;
+  await onboard(page);
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+  await page.getByRole("button", { name: "Start recording" }).click();
+  await page.locator("[data-sealed]").waitFor({ timeout: 30_000 });
+  await markDone(page, [2, 3, 4, 5]);
+  page = (await start({ dayOffset: 1, context: umsRun, query: "?models=/models/" })).page;
+  await openLesson(page, 6);
+  await page.getByRole("button", { name: "Start the lesson" }).click();
+  await page.getByRole("button", { name: "Make a transcript" }).click();
+  await page.locator('[data-transcript="done"]').waitFor({ timeout: 180_000 });
+  const heard = Number(await page.locator("[data-non-words]").getAttribute("data-non-words"));
+  check(
+    "the transcript keeps and marks the ums",
+    heard >= 1 && (await page.locator('[data-hit="non_word"]').count()) === heard,
+  );
+  check(
+    "and starts the non-words counter there",
+    (await page.locator('[data-count="Non-words (um, uh)"]').innerText()).trim() === String(heard),
+  );
+  await page.screenshot({ path: `${shots}/practice-transcript.png`, fullPage: true });
+  await umsRun.browser.close();
+}
 
 // A blocked camera says where to allow it, and Try again picks it up.
 const blocked = await start();

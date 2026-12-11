@@ -2,6 +2,8 @@
 // WebAssembly on the iPhone and the web, natively on the Mac.
 import type {
   CheckIn,
+  FillerHit,
+  TimedWord,
   Day,
   LessonState,
   MissionKind,
@@ -34,6 +36,8 @@ export interface PracticeRules {
   missionStatus(mission: MissionInput, checkIns: CheckIn[], today: Day): Promise<MissionStatus>;
   /** Pace of a read of `words` words, given where speech was found. */
   pace(words: number, speech: [number, number][], table: Gear[]): Promise<Pace>;
+  /** Lesson 6's two passes: non-words (um, uh), then `fillerWords`. */
+  fillers(words: TimedWord[], fillerWords: string[]): Promise<FillerHit[]>;
 }
 
 const DAY_MS = 86_400_000;

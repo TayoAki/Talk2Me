@@ -4,7 +4,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { PracticeRules } from "./rules";
 import type { PracticeStore } from "./store";
-import type { Day } from "./types";
+import type { Day, TimedWord } from "./types";
 
 /** "desktop" is the desktop app on Windows or Linux. */
 export type Platform = "mac" | "desktop" | "iphone" | "web";
@@ -41,6 +41,12 @@ export interface PracticeHost {
   access?(): Promise<{ open: boolean }>;
   /** Opens where a license is bought or entered. */
   openLicense?(): void;
+  /** A transcript with every um kept, from 16 kHz mono samples, on this
+   * device. Apps without a speech model leave it out. */
+  transcribe?(
+    samples: Float32Array,
+    onProgress?: (note: string, fraction: number) => void,
+  ): Promise<TimedWord[]>;
 }
 
 const HostContext = createContext<PracticeHost | null>(null);

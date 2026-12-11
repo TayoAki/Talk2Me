@@ -96,6 +96,7 @@ jobs:
           espeak-ng -v de -s 140 -w memo-de.wav "Notiz an mich selbst. Am Dienstag muss ich den Dachdecker wegen der undichten Stelle in Wohnung zwölf anrufen."
           espeak-ng -v en-us -s 150 -w me.wav "Sounds good. I will draft the newsletter and send it to the board on Monday."
           espeak-ng -v en-gb -s 145 -w others.wav "Thanks for joining, everyone. The budget review is due on Friday. Maria will send the vendor list by Thursday, and we agreed to move the pool repairs to June."
+          espeak-ng -v en-us -s 130 -w ums.wav "Um, so, uh, um, I mean, uh, um."
 
       - name: Serve the app with a stub AI endpoint
         run: |
@@ -111,7 +112,7 @@ jobs:
         run: node tests/e2e.mjs "$RUNNER_TEMP/speech/memo.wav" "$RUNNER_TEMP/shots" "$RUNNER_TEMP/speech/memo-de.wav"
 
       - name: Practice end to end (fake camera)
-        run: node tests/e2e-practice.mjs "$RUNNER_TEMP/shots"
+        run: node tests/e2e-practice.mjs "$RUNNER_TEMP/shots" "$RUNNER_TEMP/speech/ums.wav"
 
       - name: Meeting notes end to end (shared tab audio, no bot)
         run: xvfb-run -a node tests/e2e-meeting.mjs "$RUNNER_TEMP/speech/me.wav" "$RUNNER_TEMP/speech/others.wav" "$RUNNER_TEMP/shots"
